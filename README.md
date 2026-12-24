@@ -15,7 +15,7 @@ You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ o
 ```powershell
 cmake -S . -B build
 cmake --build build --config Release
-.\build\Release\vaultsearch.exe demo
+.\build\Release\vaultsearch.exe demo --open
 ```
 
 **Linux**
@@ -23,10 +23,10 @@ cmake --build build --config Release
 ```sh
 cmake -S . -B build
 cmake --build build --parallel
-./build/vaultsearch demo
+./build/vaultsearch demo --open
 ```
 
-Open http://localhost:8080 and sign in as any of the listed people. The first start reads 1,285 documents, which takes a minute or two; after that it opens in about a second.
+Your browser opens at http://localhost:8080. Sign in as any of the listed people. The demo starts in a few seconds, because the vectors for its 1,285 documents are included.
 
 Good questions to compare between people:
 
@@ -45,8 +45,8 @@ Sign in as Alex (auditor) to read the audit log of all of it.
 | Part | How it works | Code |
 | --- | --- | --- |
 | Keyword search | Inverted index with BM25, Porter stemming, and identifiers such as `AC-2(1)` kept whole | `text.cpp`, `index.cpp` |
-| Meaning search | all-MiniLM-L6-v2 implemented from scratch (tokenizer and transformer, AVX2 with a portable fallback), then an exact vector scan | `embedder.cpp`, `simd.cpp` |
-| Hybrid ranking | 0.8 × cosine similarity + 0.2 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first | `engine.cpp` |
+| Meaning search | Two small language models, all-MiniLM-L6-v2 and snowflake-arctic-embed-xs, averaged. Tokenizer and transformer are implemented from scratch (AVX2 with a portable fallback), followed by an exact vector scan | `embedder.cpp`, `simd.cpp` |
+| Hybrid ranking | 0.8 × similarity of meaning + 0.2 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first | `engine.cpp` |
 | Permissions | Classification level, allowed roles (with inheritance) and denied roles | `policy.cpp` |
 | Storage | XChaCha20-Poly1305 files, Argon2id passphrase | `vault.cpp`, `crypto.cpp` |
 | Audit log | Encrypted, chained records; an answer is released only after its record is on disk | `audit.cpp` |
@@ -66,29 +66,33 @@ Read [docs/SECURITY.md](docs/SECURITY.md) for the threat model and its limits.
 
 ### Search quality
 
-72 questions with hand-labelled answers, searched with an identity that may read everything. Settings were chosen on one half; the other half was held out.
+160 questions with hand-labelled answers, searched with an identity that may read everything. The fairest test is the last 40, written after the design was frozen and run without changing anything afterwards:
 
-| Held-out half (36 questions) | nDCG@10 | MRR | Recall@10 | First result correct |
+| 40 blind questions | nDCG@10 | MRR | Recall@10 | First result correct |
 | --- | --- | --- | --- | --- |
-| Keyword only | 0.606 | 0.675 | 0.606 | 64% |
-| Meaning only | 0.646 | 0.694 | 0.698 | 58% |
-| **Hybrid** | **0.713** | **0.786** | **0.730** | **75%** |
+| Keyword only | 0.566 | 0.616 | 0.617 | 55% |
+| Meaning only | 0.704 | 0.810 | 0.738 | 75% |
+| **Hybrid** | **0.756** | **0.867** | **0.780** | **82.5%** |
 
-This is a small set written by the same author as the fictional records, so treat it as a comparison between modes, not a promise. The rule that puts an exactly named document first was added after the held-out half had been looked at once. Meaning search is strongest on questions in plain words, and keyword search on names and identifiers; plain-word questions still fail to put a labelled answer first in about 45% of cases.
+Averaging two models was a measured choice. On the same 40 questions, the hybrid with one model alone scored 0.719 nDCG (MiniLM) and 0.688 (Arctic). Larger single models and a re-ranking model were also tried on the earlier questions, and were no better or far slower.
+
+The other 120 questions were used along the way: 36 to choose the settings, 36 held out at first, and 48 to choose the models. Hybrid scored 0.800, 0.734 and 0.738 on them.
+
+One author wrote the questions, the labels and the fictional records, and 40 questions is a small sample, so read this as a comparison between methods, not a promise. Plain-word questions remain the hard kind: across all questions outside the settings group, 32% of them did not get a labelled answer first.
 
 Reproduce it with `vaultsearch eval --vault demo-vault` (the demo passphrase is `demo-vault-not-for-real-data`), adding `--sweep` for the settings comparison.
 
 ### Speed
 
-4 virtual CPU cores with AVX2, synthetic documents, user may read half of them. Query embedding is extra: about 10 ms.
+4 virtual CPU cores with AVX2, synthetic documents, user may read half of them. Turning the question into vectors is extra: about 25 ms on one thread, less when the cores share it.
 
 | Documents | 1 thread, median | 4 threads, median | 4 threads, 99th percentile |
 | --- | --- | --- | --- |
-| 10,000 | 0.5 ms | 0.4 ms | 0.5 ms |
-| 50,000 | 1.9 ms | 0.9 ms | 1.3 ms |
-| 200,000 | 16.6 ms | 4.1 ms | 5.7 ms |
+| 10,000 | 0.9 ms | 0.7 ms | 0.8 ms |
+| 50,000 | 9.1 ms | 1.7 ms | 2.3 ms |
+| 200,000 | 30.6 ms | 10.2 ms | 12.9 ms |
 
-With 200,000 documents and simultaneous users, throughput went from 63 queries per second with one user to 315 with four. Part of that gain is the machine's cache behaviour, so do not expect more than linear scaling elsewhere. A complete web request on the demo corpus, including embedding and the durable audit record, took 15 ms (median).
+With 200,000 documents, throughput went from 32 queries per second with one user to 122 with four simultaneous users. Using two models doubles the vector work compared with one; that is the price of the better answers above. A complete web request on the demo corpus, including the language models and the durable audit record, took 11 ms (median). Gains above the thread count come from cache effects, so expect other machines to differ.
 
 Run `vaultsearch bench` on your own machine; the figures above are in `docs/benchmark.json`.
 
@@ -118,7 +122,7 @@ A role of `"*"` means every signed-in user. Changes to users, roles and document
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-50 test cases in nine groups cover the ranking maths, agreement of the model with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. There is also a libFuzzer target (`-DVS_FUZZ=ON`, Clang).
+57 test cases in nine groups cover the ranking maths, agreement of both models with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. There is also a libFuzzer target (`-DVS_FUZZ=ON`, Clang).
 
 ## Limits
 
@@ -127,4 +131,4 @@ ctest --test-dir build --output-on-failure        # add -C Release on Windows
 - The whole index is held in memory and vector search is exact, which suits up to a few hundred thousand passages.
 - This is a demonstration project and has not had an independent security audit.
 
-Licences of the bundled model, libraries and data are in [licenses/NOTICE.md](licenses/NOTICE.md).
+Licences of the bundled models, libraries and data are in [licenses/NOTICE.md](licenses/NOTICE.md).

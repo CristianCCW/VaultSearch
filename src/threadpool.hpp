@@ -51,7 +51,8 @@ public:
         run(*job);
         std::unique_lock lk(job->m);
         job->cv.wait(lk, [&] { return job->done == job->n; });
-        if (job->error) std::rethrow_exception(job->error);
+        // Taken out of the job, so that no worker still holds the exception while the caller reads it.
+        if (std::exception_ptr error = std::move(job->error)) std::rethrow_exception(std::move(error));
     }
 
 private:
@@ -81,7 +82,7 @@ private:
         if (!finished) return;
         std::lock_guard lk(j.m);
         j.done += finished;
-        if (err && !j.error) j.error = err;
+        if (err && !j.error) j.error = std::move(err);
         if (j.done == j.n) j.cv.notify_all();
     }
 

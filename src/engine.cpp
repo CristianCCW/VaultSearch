@@ -228,7 +228,7 @@ Mode parseMode(std::string_view s) {
 const char* modeName(Mode m) { return m == Mode::Hybrid ? "hybrid" : m == Mode::Keyword ? "keyword" : "semantic"; }
 
 bool isWeakMatch(const std::vector<Hit>& hits) {
-    return std::none_of(hits.begin(), hits.end(), [](const Hit& h) { return h.semantic >= 0.17 || h.coverage >= 0.5; });
+    return std::none_of(hits.begin(), hits.end(), [](const Hit& h) { return h.semantic >= 0.19 || h.coverage >= 0.5; });
 }
 
 SearchEngine::SearchEngine(std::shared_ptr<const Embedder> model, std::shared_ptr<const Index> index, ThreadPool& pool)
@@ -242,12 +242,25 @@ std::vector<Hit> SearchEngine::search(const AccessContext& who, std::string_view
     if (query.size() > SearchOptions::kMaxQueryBytes) throw Error("query is too long");
     if (!uni::isValidUtf8(query)) throw Error("query is not valid UTF-8");
     if (query.find_first_not_of(" \t\r\n") == std::string_view::npos) return {};
+    const AuthorizedView view(*index_, who);
     std::vector<float> vec;
-    if (opt.mode != Mode::Keyword) {
-        if (!model_) throw Error("no embedding model loaded");
-        vec = model_->embedQuery(query, &pool_, match);
-    }
-    return search(AuthorizedView(*index_, who), query, vec, opt);
+    if (opt.mode != Mode::Keyword) vec = questionVector(view, query, match);
+    return search(view, query, vec, opt);
+}
+
+std::vector<float> SearchEngine::questionVector(const AuthorizedView& view, std::string_view query,
+                                                Glossary::Match* match) const {
+    if (!model_) throw Error("no embedding model loaded");
+    std::vector<float> vec = model_->embedQuery(query, &pool_);
+    if (!model_->glossary()) return vec;
+    Glossary::Match m = model_->glossary()->closest(vec, *model_);
+    SearchOptions nearest;
+    nearest.mode = Mode::Semantic;
+    nearest.limit = 1;
+    const auto hits = search(view, {}, vec, nearest);
+    Glossary::link(vec, m, hits.empty() ? 0 : hits[0].semantic);
+    if (match) *match = m;
+    return vec;
 }
 
 std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_view query, const std::vector<float>& vec,

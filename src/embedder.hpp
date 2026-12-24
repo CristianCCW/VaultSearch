@@ -104,11 +104,10 @@ public:
     const std::vector<std::unique_ptr<const Encoder>>& encoders() const { return parts_; }
 
     std::vector<float> embed(std::string_view text) const;
-    // The vector to search with: the question, moved towards a matching glossary entry.
-    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr,
-                                  Glossary::Match* match = nullptr) const;
+    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr) const;
     std::vector<float> embedQuestion(std::string_view question, ThreadPool* pool = nullptr) const;  // each part unit length
     void weigh(std::vector<float>& question) const;  // so that one dot product averages the encoders
+    const Glossary* glossary() const { return glossary_ ? &*glossary_ : nullptr; }
     // Similarity on a 0..1 scale, where 0 means unrelated, from a query-passage dot product.
     double relevance(float dot) const { return std::max(0.0, static_cast<double>(dot) - offset_); }
     void normalize(std::vector<float>& passageVector) const;  // makes each encoder's part unit length

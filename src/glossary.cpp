@@ -10,8 +10,8 @@
 namespace vs {
 namespace {
 
-// Chosen on the older question sets, before the final test questions existed (see README).
-constexpr double kNone = 0.3, kFull = 0.8;  // similarity at which an entry starts to count, and counts fully
+// Chosen on the development half of the questions, see README.
+constexpr double kMargin = 0.05, kRamp = 0.45;
 
 std::string trimmed(std::string_view s) {
     const size_t b = s.find_first_not_of(" \t\r"), e = s.find_last_not_of(" \t\r");
@@ -72,23 +72,22 @@ Glossary::Glossary(const std::filesystem::path& file, const Embedder& model) : e
     }
 }
 
-Glossary::Match Glossary::apply(std::vector<float>& question, const Embedder& model) const {
-    const Entry* best = nullptr;
-    double closest = kNone;
+Glossary::Match Glossary::closest(const std::vector<float>& question, const Embedder& model) const {
+    Match best;
     for (const Entry& e : entries_)
         for (size_t i = 0; i < e.phrases.size(); ++i) {
             const double s = model.relevance(simd::dot(question.data(), &e.phraseVectors[i * question.size()], question.size()));
-            if (s > closest) {
-                closest = s;
-                best = &e;
-            }
+            if (s > best.similarity) best = {&e.terms, &e.vector, s, 0};
         }
-    if (!best) return {};
-    const double weight = std::min(1.0, (closest - kNone) / (kFull - kNone));
+    return best;
+}
+
+void Glossary::link(std::vector<float>& question, Match& match, double best) {
+    if (!match.terms) return;
+    match.weight = std::clamp((match.similarity - best - kMargin) / kRamp, 0.0, 1.0);
     // The weights add up to one, so similarities stay on the same scale.
-    const auto own = static_cast<float>(1 / (1 + weight)), added = static_cast<float>(weight / (1 + weight));
-    for (size_t i = 0; i < question.size(); ++i) question[i] = own * question[i] + added * best->vector[i];
-    return {&best->terms, weight};
+    const auto own = static_cast<float>(1 / (1 + match.weight)), added = 1 - own;
+    for (size_t i = 0; i < question.size(); ++i) question[i] = own * question[i] + added * (*match.vector)[i];
 }
 
 void Glossary::pack(const std::filesystem::path& file, const Embedder& model) {

@@ -1,9 +1,8 @@
 // Links everyday wording to the terms that documents use, so that "our files are locked and
 // they want money" finds the ransomware procedure.
 //
-// The glossary is public text that ships with the program. It never sees documents or users, so
-// what it adds to a question cannot reveal anything about them. It changes only the question's
-// vector: editing it does not require importing documents again.
+// The glossary is public text that ships with the program. It changes only the vector of a
+// question, so editing it does not require importing documents again.
 #pragma once
 #include <filesystem>
 #include <string>
@@ -21,14 +20,18 @@ public:
     // are not in the accompanying file of precomputed vectors are computed.
     Glossary(const std::filesystem::path& file, const Embedder& model);
 
-    // The entry closest to a question, if any is close, and how strongly it applies (0..1).
     struct Match {
         const std::string* terms = nullptr;
-        double weight = 0;
-        std::string shown() const { return terms && weight >= 0.4 ? *terms : ""; }  // worth telling the user about
+        const std::vector<float>* vector = nullptr;  // of the terms, weighted like a question
+        double similarity = 0;                       // of the closest phrase to the question
+        double weight = 0;                           // how strongly the entry applies, 0..1
+        std::string shown() const { return terms && weight >= 0.2 ? *terms : ""; }  // worth telling the user about
     };
-    // Moves the question's vector towards the matching entry.
-    Match apply(std::vector<float>& question, const Embedder& model) const;
+    Match closest(const std::vector<float>& question, const Embedder& model) const;
+    // Moves the question towards the entry if its phrase is a better match than `best`, the
+    // similarity of the best document the user may read. A question that the documents already
+    // answer in its own words is left alone.
+    static void link(std::vector<float>& question, Match& match, double best);
 
     // Writes the precomputed vectors that the constructor looks for.
     static void pack(const std::filesystem::path& file, const Embedder& model);

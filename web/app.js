@@ -42,6 +42,7 @@ function clearResults() {
   latest++;
   $("results").replaceChildren();
   $("status").textContent = "";
+  $("related").textContent = "";
   $("query").value = "";
   $("audit-rows").replaceChildren();
   for (const id of ["doc-title", "doc-meta", "doc-text", "audit-status", "who-name"]) $(id).textContent = "";

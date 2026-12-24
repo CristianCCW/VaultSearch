@@ -317,12 +317,9 @@ void Embedder::weigh(std::vector<float>& question) const {
     }
 }
 
-std::vector<float> Embedder::embedQuery(std::string_view question, ThreadPool* pool, Glossary::Match* match) const {
+std::vector<float> Embedder::embedQuery(std::string_view question, ThreadPool* pool) const {
     std::vector<float> v = embedQuestion(question, pool);
     weigh(v);
-    Glossary::Match m;
-    if (glossary_) m = glossary_->apply(v, *this);
-    if (match) *match = m;
     return v;
 }
 

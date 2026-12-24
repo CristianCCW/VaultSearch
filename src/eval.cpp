@@ -53,7 +53,6 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
     for (auto& j : nlohmann::json::parse(readTextFile(file))) {
         Query q{j.at("query"), j.at("type"), j.at("split"), {}, {}};
         for (auto& r : j.at("relevant")) q.relevant.insert(r.get<std::string>());
-        q.vec = model->embedQuery(q.text);
         queries.push_back(std::move(q));
     }
     SearchEngine engine(model, vault.loadIndex(pool), pool);
@@ -72,6 +71,8 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
     all.setAccess("evaluator", {}, roles);
     AccessContext who = all.actAs("evaluator");
     AuthorizedView view(engine.index(), who);
+
+    for (auto& q : queries) q.vec = engine.questionVector(view, q.text);
 
     auto run = [&](const SearchOptions& opt, const std::string& split, const std::string& type) {
         Metrics sum;
@@ -114,7 +115,9 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
         return 0;
     }
     const std::pair<const char*, const char*> kSplits[] = {
-        {"everyday", "Everyday wording only, written before any model below had seen them"},
+        {"ai-2", "Written by another language model, never used for any choice (one source document each)"},
+        {"ai-1", "Written by another language model, half of them used to tune the glossary"},
+        {"everyday", "Everyday wording, by the author of the glossary"},
         {"blind", "Second round of questions"},
         {"final", "First round of questions"},
         {"test", "First held-out questions"},

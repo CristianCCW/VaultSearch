@@ -48,6 +48,10 @@ public:
     // `match` receives the glossary entry the question was linked to, if any.
     std::vector<Hit> search(const AccessContext& who, std::string_view query, const SearchOptions& opt = {},
                             Glossary::Match* match = nullptr) const;
+    // The vector to search with: the question, moved towards a glossary entry if one fits better
+    // than the documents in the view. Like everything else, it depends on no other document.
+    std::vector<float> questionVector(const AuthorizedView& view, std::string_view query,
+                                      Glossary::Match* match = nullptr) const;
     // Same, with a precomputed query vector (benchmarks). Empty vector = keyword only.
     std::vector<Hit> search(const AuthorizedView& view, std::string_view query, const std::vector<float>& queryVector,
                             const SearchOptions& opt) const;

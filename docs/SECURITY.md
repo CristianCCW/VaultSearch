@@ -26,6 +26,7 @@
 
 ## Known limits
 
+- The glossary (`models/glossary.txt`) and the model files are not encrypted, and the interface shows matching glossary terms to everyone. Keep confidential names out of it. Whether an entry is used depends only on the question and on documents the user may read.
 - **The operator is trusted.** Whoever has the passphrase can decrypt everything and act as any user from the command line. Those uses are audited.
 - **Memory is not protected.** While the program runs, the index and keys are in memory, readable by an administrator of the machine.
 - **Rollback on another computer.** The witness lies in the user's own state folder (`%LOCALAPPDATA%\VaultSearch`, or `~/.local/state/vaultsearch`). Someone who can change that folder as well as the vault can hide a rollback, and a computer that has never opened the vault cannot recognize one; it says so. Point `VAULTSEARCH_STATE_DIR` at a place that an attacker of the vault cannot write, such as a different disk, for more protection, or compare the record count and tag from `vaultsearch audit verify` with a note kept elsewhere.

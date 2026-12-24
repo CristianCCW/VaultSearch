@@ -40,8 +40,7 @@ TEST_CASE("one dot product gives the average of the encoders' similarities") {
         auto a = e->embedQuery(q), b = e->embed(p);
         want += (simd::dot(a.data(), b.data(), a.size()) - e->cosineFloor()) / (1 - e->cosineFloor()) / 2;
     }
-    auto a = model()->embedQuestion(q), b = model()->embed(p);
-    model()->weigh(a);
+    auto a = model()->embedQuery(q), b = model()->embed(p);
     CHECK(model()->relevance(simd::dot(a.data(), b.data(), a.size())) == doctest::Approx(want).epsilon(1e-4));
 }
 
@@ -162,9 +161,13 @@ TEST_CASE("empty text and damaged model files are handled") {
 }
 
 TEST_CASE("the glossary links everyday wording to official terms") {
-    const auto linked = [](const char* q) {
+    ThreadPool pool(2);
+    const auto index = Index::build(corpus(), model()->dim(), model()->digest(), pool);
+    const SearchEngine engine(model(), index, pool);
+    const AuthorizedView view(*index, demoPolicy().actAs("maya.chen"));
+    const auto linked = [&](const char* q) {
         Glossary::Match m;
-        (void)model()->embedQuery(q, nullptr, &m);
+        (void)engine.questionVector(view, q, &m);
         return m.shown();
     };
     CHECK(linked("our files are locked and they want money").find("ransomware") != std::string::npos);
@@ -174,12 +177,17 @@ TEST_CASE("the glossary links everyday wording to official terms") {
     // A linked question moves towards documents about the topic and stays on the same scale.
     const char* q = "website overwhelmed by junk requests until it goes offline";
     const auto doc = model()->embed("SC-5 Denial-of-service Protection. Limit the effects of denial-of-service attacks.");
-    auto plain = model()->embedQuestion(q);
-    model()->weigh(plain);
-    const auto with = model()->embedQuery(q);
     const auto to = [&](const std::vector<float>& v) { return model()->relevance(simd::dot(v.data(), doc.data(), doc.size())); };
+    const auto plain = model()->embedQuery(q), with = engine.questionVector(view, q);
     CHECK(to(with) > to(plain) + 0.05);
     CHECK(to(with) <= 1);
+
+    // An answer that fits better than any glossary phrase leaves the question as it is.
+    auto m = model()->glossary()->closest(plain, *model());
+    auto same = plain;
+    Glossary::link(same, m, m.similarity);
+    CHECK(m.weight == 0);
+    CHECK(same == plain);
 }
 
 TEST_CASE("glossary files are checked, and missing vectors are computed") {
@@ -190,19 +198,15 @@ TEST_CASE("glossary files are checked, and missing vectors are computed") {
     write("# comment\r\n\r\nzebra husbandry | stripy horse care ; looking after zebras\r\n");
     const Glossary g(t.path / kGlossaryFile, *model());
     REQUIRE(g.size() == 1);
-    auto v = model()->embedQuestion("looking after zebras");
-    model()->weigh(v);
-    const auto m = g.apply(v, *model());
+    const auto m = g.closest(model()->embedQuery("looking after zebras"), *model());
     REQUIRE(m.terms);
     CHECK(*m.terms == "zebra husbandry");
-    CHECK(m.weight == doctest::Approx(1));
+    CHECK(m.similarity == doctest::Approx(1));
 
     Glossary::pack(t.path / kGlossaryFile, *model());
     const Glossary packed(t.path / kGlossaryFile, *model());
-    auto a = model()->embedQuestion("care for a stripy horse"), b = a;
-    model()->weigh(a);
-    model()->weigh(b);
-    CHECK(g.apply(a, *model()).weight == doctest::Approx(packed.apply(b, *model()).weight).epsilon(1e-3));
+    const auto a = model()->embedQuery("care for a stripy horse");
+    CHECK(g.closest(a, *model()).similarity == doctest::Approx(packed.closest(a, *model()).similarity).epsilon(1e-3));
     for (const char* bad : {"no bar here", "| phrase", "terms |", "terms | ; ;", "x | \xff"}) {
         write(bad);
         CHECK_THROWS_AS(Glossary(t.path / kGlossaryFile, *model()), Error);

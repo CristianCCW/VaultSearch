@@ -1,0 +1,286 @@
+#include "index.hpp"
+
+#include <algorithm>
+#include <map>
+#include <unordered_map>
+
+#include "serialize.hpp"
+#include "text.hpp"
+
+namespace vs {
+namespace {
+
+constexpr size_t kPassageTokens = 160;
+constexpr size_t kTitleTokens = 48;
+
+// Splits after line breaks and sentence punctuation; ranges cover all non-blank text.
+std::vector<Passage> splitSentences(const std::string& t) {
+    std::vector<Passage> out;
+    auto blank = [&](size_t i) { return t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t'; };
+    auto add = [&](size_t b, size_t e) {
+        while (b < e && blank(b)) ++b;
+        while (e > b && blank(e - 1)) --e;
+        if (b < e) out.push_back({static_cast<uint32_t>(b), static_cast<uint32_t>(e)});
+    };
+    size_t start = 0;
+    for (size_t i = 0; i < t.size(); ++i) {
+        bool stop = t[i] == '\n' || ((t[i] == '.' || t[i] == '!' || t[i] == '?' || t[i] == ';') && i + 1 < t.size() &&
+                                     blank(i + 1) && i > start + 3);
+        if (stop) {
+            add(start, i + 1);
+            start = i + 1;
+        }
+    }
+    add(start, t.size());
+    return out;
+}
+
+std::string passageInput(const Document& d, const Passage& p, const WordPiece& tok) {
+    std::string title = d.title;
+    while (tok.tokenize(title).size() > kTitleTokens) {
+        size_t cut = title.find_last_of(' ');
+        if (cut == std::string::npos) {
+            title.clear();
+            break;
+        }
+        title.resize(cut);
+    }
+    return title + ". " + d.text.substr(p.begin, p.end - p.begin);
+}
+
+}  // namespace
+
+std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens) {
+    std::vector<std::pair<Passage, size_t>> units;  // pieces with their token counts, each within the limit
+    for (const Passage& s : splitSentences(text)) {
+        size_t n = tok.tokenize(std::string_view(text).substr(s.begin, s.end - s.begin)).size();
+        if (n <= maxTokens) {
+            units.push_back({s, n});
+            continue;
+        }
+        // Overlong sentence: cut at spaces, or at character boundaries in unbroken text.
+        uint32_t b = s.begin;
+        while (b < s.end) {
+            uint32_t e = b, good = b;
+            size_t goodTokens = 0;
+            while (e < s.end) {
+                uint32_t limit = std::min<uint32_t>(s.end, e + 64);
+                e = limit;
+                while (e < s.end && text[e] != ' ' && e < limit + 64) ++e;
+                while (e < s.end && (text[e] & 0xC0) == 0x80) ++e;
+                size_t t = tok.tokenize(std::string_view(text).substr(b, e - b)).size();
+                if (t > maxTokens && good > b) break;
+                good = e;
+                goodTokens = t;
+                if (t > maxTokens) break;
+            }
+            units.push_back({{b, good}, goodTokens});
+            b = good;
+        }
+    }
+    std::vector<Passage> out;
+    for (size_t i = 0; i < units.size();) {
+        size_t j = i, total = 0;
+        while (j < units.size() && (j == i || total + units[j].second <= maxTokens)) total += units[j++].second;
+        out.push_back({units[i].first.begin, units[j - 1].first.end});
+        if (j == units.size()) break;
+        // Repeat the last sentence at the start of the next passage when it is short.
+        bool overlap = j - i > 1 && units[j - 1].second * 4 <= maxTokens &&
+                       units[j - 1].second + units[j].second <= maxTokens;
+        i = overlap ? j - 1 : j;
+    }
+    if (out.empty()) out.push_back({0, 0});  // title-only document
+    return out;
+}
+
+EmbeddedDocument embedDocument(Document doc, const Embedder& model) {
+    if (doc.text.size() > UINT32_MAX / 2) throw Error("document too large: " + doc.id);
+    EmbeddedDocument e;
+    e.passages = splitPassages(doc.text, model.tokenizer(), kPassageTokens);
+    e.vectors.reserve(e.passages.size() * model.dim());
+    for (auto& p : e.passages) {
+        auto v = model.embed(passageInput(doc, p, model.tokenizer()));
+        e.vectors.insert(e.vectors.end(), v.begin(), v.end());
+    }
+    e.doc = std::move(doc);
+    return e;
+}
+
+Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim) : acl_(std::move(acl)), dim_(dim) {
+    std::sort(in.begin(), in.end(), [](auto& a, auto& b) { return a.doc.id < b.doc.id; });
+    std::unordered_map<std::string, std::vector<Posting>> inverted;
+    for (auto& e : in) {
+        auto d = static_cast<uint32_t>(docs_.size());
+        if (e.vectors.size() != e.passages.size() * dim) throw Error("vector count mismatch in " + e.doc.id);
+        firstPassage_.push_back(passages_.size());
+        passages_.insert(passages_.end(), e.passages.begin(), e.passages.end());
+        passageDoc_.insert(passageDoc_.end(), e.passages.size(), d);
+        vectors_.insert(vectors_.end(), e.vectors.begin(), e.vectors.end());
+
+        std::unordered_map<std::string, uint32_t> weights;
+        uint32_t len = 0;
+        auto count = [&](std::string_view text, uint32_t w) {
+            for (Term& t : analyze(text)) {
+                weights[std::move(t.text)] += w;
+                len += w;
+            }
+        };
+        count(e.doc.title, kTitleWeight);
+        count(e.doc.text, 1);
+        for (auto& [term, w] : weights) inverted[term].push_back({d, w});
+        length_.push_back(len);
+        totalLength_ += len;
+        docs_.push_back(std::move(e.doc));
+    }
+    firstPassage_.push_back(passages_.size());
+
+    terms_.reserve(inverted.size());
+    for (auto& kv : inverted) terms_.push_back(kv.first);
+    std::sort(terms_.begin(), terms_.end());
+    termStart_.reserve(terms_.size() + 1);
+    for (auto& t : terms_) {
+        auto& p = inverted[t];
+        termStart_.push_back(postings_.size());
+        postings_.insert(postings_.end(), p.begin(), p.end());  // already in document order
+    }
+    termStart_.push_back(postings_.size());
+}
+
+std::span<const Posting> Shard::postings(std::string_view term) const {
+    auto it = std::lower_bound(terms_.begin(), terms_.end(), term);
+    if (it == terms_.end() || *it != term) return {};
+    auto i = static_cast<size_t>(it - terms_.begin());
+    return std::span(postings_).subspan(termStart_[i], termStart_[i + 1] - termStart_[i]);
+}
+
+const Document* Shard::find(std::string_view id) const {
+    auto it = std::lower_bound(docs_.begin(), docs_.end(), id, [](const Document& d, std::string_view v) { return d.id < v; });
+    return it != docs_.end() && it->id == id ? &*it : nullptr;
+}
+
+EmbeddedDocument Shard::extract(uint32_t d) const {
+    EmbeddedDocument e;
+    e.doc = docs_[d];
+    auto a = static_cast<ptrdiff_t>(firstPassage_[d]), b = static_cast<ptrdiff_t>(firstPassage_[d + 1]);
+    auto dim = static_cast<ptrdiff_t>(dim_);
+    e.passages.assign(passages_.begin() + a, passages_.begin() + b);
+    e.vectors.assign(vectors_.begin() + a * dim, vectors_.begin() + b * dim);
+    return e;
+}
+
+std::shared_ptr<const Index> Index::build(std::vector<EmbeddedDocument> docs, size_t dim, const Digest& model,
+                                          ThreadPool& pool) {
+    std::set<std::string_view> ids;
+    for (auto& d : docs)
+        if (!ids.insert(d.doc.id).second) throw Error("duplicate document id: " + d.doc.id);
+    ids.clear();
+    std::map<Acl, std::vector<EmbeddedDocument>> groups;
+    for (auto& d : docs) {
+        d.doc.acl.normalize();
+        Acl key = d.doc.acl;
+        groups[std::move(key)].push_back(std::move(d));
+    }
+    auto index = std::make_shared<Index>(dim, model);
+    std::vector<std::pair<const Acl, std::vector<EmbeddedDocument>>*> parts;
+    for (auto& g : groups) parts.push_back(&g);
+    index->shards_.resize(parts.size());
+    pool.parallelFor(parts.size(), [&](size_t i) {
+        index->shards_[i] = std::make_shared<Shard>(parts[i]->first, std::move(parts[i]->second), dim);
+    });
+    return index;
+}
+
+size_t Index::docCount() const {
+    size_t n = 0;
+    for (auto& s : shards_) n += s->docCount();
+    return n;
+}
+size_t Index::passageCount() const {
+    size_t n = 0;
+    for (auto& s : shards_) n += s->passageCount();
+    return n;
+}
+
+std::vector<EmbeddedDocument> Index::exportAll() const {
+    std::vector<EmbeddedDocument> out;
+    out.reserve(docCount());
+    for (auto& s : shards_)
+        for (uint32_t d = 0; d < s->docCount(); ++d) out.push_back(s->extract(d));
+    return out;
+}
+
+bool Index::containsId(std::string_view id) const {
+    bool found = false;
+    for (auto& s : shards_) found |= s->find(id) != nullptr;
+    return found;
+}
+
+Bytes Index::serialize() const {
+    ByteWriter w;
+    w.put(uint32_t{1});
+    w.put(static_cast<uint32_t>(dim_));
+    for (uint8_t b : model_) w.put(b);
+    w.put(static_cast<uint32_t>(docCount()));
+    for (auto& s : shards_)
+        for (uint32_t d = 0; d < s->docCount(); ++d) {
+            EmbeddedDocument e = s->extract(d);
+            for (auto* f : {&e.doc.id, &e.doc.title, &e.doc.source, &e.doc.text}) w.str(*f);
+            w.put(static_cast<uint8_t>(e.doc.acl.level));
+            for (auto* list : {&e.doc.acl.roles, &e.doc.acl.denyRoles}) {
+                w.put(static_cast<uint32_t>(list->size()));
+                for (auto& r : *list) w.str(r);
+            }
+            w.array(e.passages);
+            w.array(e.vectors);
+        }
+    return w.take();
+}
+
+std::shared_ptr<const Index> Index::deserialize(std::span<const uint8_t> data, ThreadPool& pool) {
+    ByteReader r(data);
+    if (r.get<uint32_t>() != 1) throw Error("unsupported index version");
+    size_t dim = r.get<uint32_t>();
+    if (dim == 0 || dim > 65536) throw Error("corrupt index");
+    Digest model;
+    std::copy_n(r.need(model.size()), model.size(), model.begin());
+    std::vector<EmbeddedDocument> docs(r.count());
+    for (auto& e : docs) {
+        for (auto* f : {&e.doc.id, &e.doc.title, &e.doc.source, &e.doc.text}) *f = r.str();
+        uint8_t level = r.get<uint8_t>();
+        if (level > 3) throw Error("corrupt index");
+        e.doc.acl.level = static_cast<Level>(level);
+        for (auto* list : {&e.doc.acl.roles, &e.doc.acl.denyRoles}) {
+            list->resize(r.count());
+            for (auto& s : *list) s = r.str();
+        }
+        e.passages = r.array<Passage>();
+        e.vectors = r.array<float>();
+        if (e.passages.empty()) throw Error("corrupt index");
+        for (auto& p : e.passages)
+            if (p.begin > p.end || p.end > e.doc.text.size()) throw Error("corrupt index");
+    }
+    if (r.remaining()) throw Error("corrupt index");
+    return build(std::move(docs), dim, model, pool);
+}
+
+AuthorizedView::AuthorizedView(const Index& index, const AccessContext& who) {
+    for (auto& s : index.shards_) {
+        if (!who.canRead(s->acl())) continue;
+        shards_.push_back(s);
+        docCount_ += s->docCount();
+        totalLength_ += s->totalLength();
+    }
+}
+
+double AuthorizedView::averageLength() const {
+    return docCount_ ? std::max(1.0, static_cast<double>(totalLength_) / static_cast<double>(docCount_)) : 1.0;
+}
+
+const Document* AuthorizedView::find(std::string_view id) const {
+    const Document* out = nullptr;
+    for (auto& s : shards_)
+        if (const Document* d = s->find(id)) out = d;
+    return out;
+}
+
+}  // namespace vs

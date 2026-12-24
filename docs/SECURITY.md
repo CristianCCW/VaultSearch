@@ -1,0 +1,36 @@
+# Security design
+
+## What is protected, and from whom
+
+| Someone who… | …cannot |
+| --- | --- |
+| is signed in with limited rights | read, find, count or infer the existence of documents they may not read, through results, scores, snippets, error messages or document links |
+| is not signed in | use anything but the sign-in page |
+| copies the vault directory | read documents, vectors, users, roles or the audit log without the passphrase |
+| can modify the vault directory | change a file without detection, or edit, reorder, insert or remove audit records |
+| runs a malicious website you visit | make your browser query the local server |
+
+## How
+
+**One decision, enforced by types.** `AccessContext::canRead` is the only access check. An `AccessContext` can only be created by `Policy`, and search code can only reach documents through an `AuthorizedView` built from one. Reading requires clearance at or above the document's level, at least one allowed role, and no denied role. A document without roles is readable by nobody.
+
+**Hidden documents have no influence.** The index is split by access rule, and statistics are computed from the readable parts only. `tests/test_security.cpp` compares each user's results with an index that never contained the hidden documents and requires identical bits.
+
+**Rights are current.** Every request re-evaluates the live policy. Revocation, a password change or a removed document takes effect on the next request. If the policy cannot be read, requests fail.
+
+**Storage.** A random 256-bit master key is wrapped with a key derived from the passphrase (Argon2id, 64 MiB, 3 passes). Each file has its own derived key and is sealed with XChaCha20-Poly1305 under its own name, so files cannot be swapped. The primitives come from Monocypher.
+
+**Audit.** Each record is sealed with its number and the tag of the previous one, and a separate sealed counter detects a cut-off end. An answer or an administrative change is released only after its record is on disk.
+
+**Web.** The server listens on 127.0.0.1 only. It checks the Host header (DNS rebinding), Origin and content type (cross-site requests), and sends a strict Content Security Policy; the page inserts text only as text. Session tokens are random, stored hashed, `HttpOnly` and `SameSite=Strict`, with 15 minutes idle and 8 hours total lifetime. Five failed sign-ins start a growing delay, and unknown names behave like known ones.
+
+## Known limits
+
+- **The operator is trusted.** Whoever has the passphrase can decrypt everything and act as any user from the command line. Those uses are audited.
+- **Memory is not protected.** While the program runs, the index and keys are in memory, readable by an administrator of the machine.
+- **Full rollback.** Restoring an older copy of the whole directory, or of the policy or index file alone, is not detected. `vaultsearch audit verify` prints the record count and newest tag; note them elsewhere to detect a rolled-back log.
+- **Timing.** Query time depends on how much the user may read, and shared CPU load is observable in principle. Hidden parts are never scanned for a search, but the program does not claim constant time.
+- **Sign-in delays can be provoked.** Someone can delay another person's sign-in by failing on purpose. Existing sessions are unaffected.
+- **Networks need a proxy.** There is no built-in TLS. To serve other machines, put a TLS reverse proxy in front and use `--allow-host` and `--secure-cookie`.
+- **Classification is your input.** The program enforces the labels it is given and cannot tell when a document is labelled wrongly.
+- The code has not been independently audited.

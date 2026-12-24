@@ -1,0 +1,370 @@
+// Command-line entry point.
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <iostream>
+#include <map>
+
+#include "app.hpp"
+#include "json.hpp"
+
+namespace fs = std::filesystem;
+using namespace vs;
+
+namespace {
+
+constexpr const char* kUsage = R"(VaultSearch - offline, permission-aware semantic search
+
+Try it:
+  vaultsearch demo [--port N]              build the demo vault once, then open the web interface
+
+Set up a vault (operator):
+  vaultsearch init
+  vaultsearch role add NAME [--includes a,b]
+  vaultsearch user add NAME --clearance LEVEL --roles a,b [--display "Full Name"]
+  vaultsearch user set NAME [--clearance LEVEL] [--roles a,b]
+  vaultsearch user passwd|disable|enable|remove NAME
+  vaultsearch policy
+  vaultsearch ingest FILE.jsonl...
+  vaultsearch import DIR --level LEVEL --roles a,b [--deny c,d]     .txt and .md files
+  vaultsearch remove DOCUMENT-ID...
+  vaultsearch stats
+  vaultsearch passphrase                   change the vault passphrase
+
+Use it:
+  vaultsearch serve [--port N] [--allow-host NAME] [--secure-cookie]
+  vaultsearch search --as USER "question" [--mode hybrid|keyword|semantic] [--limit N] [--json]
+  vaultsearch show --as USER DOCUMENT-ID
+
+Check it:
+  vaultsearch audit verify|show
+  vaultsearch eval [FILE] [--sweep]        search quality on the demo vault
+  vaultsearch bench [--max-docs N] [--json FILE]
+
+Options for every command:
+  --vault DIR      vault directory (default: ./vault)
+  --model FILE     embedding model (default: models/minilm-l6-v2.vsm, near the program or here)
+  --threads N      worker threads (default: all cores)
+
+The passphrase is read from VAULTSEARCH_PASSPHRASE, or asked for. "search" and "show" are
+operator tools: whoever holds the passphrase can act as any user, and each use is audited.
+)";
+
+struct Args {
+    std::vector<std::string> words;
+    std::map<std::string, std::string> options;
+
+    explicit Args(const std::vector<std::string>& argv) {
+        static const std::set<std::string> kFlags = {"--sweep", "--secure-cookie", "--json", "--help"};
+        static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
+                                                      "--as",    "--mode",    "--limit",   "--roles", "--clearance",
+                                                      "--level", "--display", "--deny",    "--includes", "--max-docs"};
+        bool raw = false;
+        for (size_t i = 1; i < argv.size(); ++i) {
+            const std::string& a = argv[i];
+            if (raw || !a.starts_with("--")) {
+                words.push_back(a);
+            } else if (a == "--") {
+                raw = true;
+            } else if (kValues.contains(a) || (a == "--json" && !words.empty() && words[0] == "bench")) {
+                if (i + 1 == argv.size()) throw Error(a + " needs a value");
+                options[a] = argv[++i];
+            } else if (kFlags.contains(a)) {
+                options[a] = "";
+            } else {
+                throw Error("unknown option " + a);
+            }
+        }
+    }
+    bool has(const std::string& k) const { return options.contains(k); }
+    std::string get(const std::string& k, const std::string& fallback = "") const {
+        auto it = options.find(k);
+        return it == options.end() ? fallback : it->second;
+    }
+    std::string need(const std::string& k) const {
+        if (!has(k)) throw Error("missing " + k);
+        return get(k);
+    }
+    size_t number(const std::string& k, size_t fallback, size_t lo, size_t hi) const {
+        if (!has(k)) return fallback;
+        const std::string s = get(k);
+        size_t v = 0;
+        bool ok = !s.empty() && s.size() < 10 && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
+        if (ok) v = std::stoul(s);
+        if (!ok || v < lo || v > hi) throw Error(k + " must be between " + std::to_string(lo) + " and " + std::to_string(hi));
+        return v;
+    }
+    const std::string& word(size_t i, const char* what) const {
+        if (i >= words.size()) throw Error(std::string("missing ") + what + " (see vaultsearch --help)");
+        return words[i];
+    }
+};
+
+std::vector<std::string> list(const std::string& s) {
+    std::vector<std::string> out;
+    for (size_t i = 0; i <= s.size();) {
+        size_t e = std::min(s.find(',', i), s.size());
+        size_t b = i, t = e;
+        while (b < t && s[b] == ' ') ++b;
+        while (t > b && s[t - 1] == ' ') --t;
+        if (b < t) out.push_back(s.substr(b, t - b));
+        i = e + 1;
+    }
+    return out;
+}
+
+fs::path gProgram;
+
+fs::path resource(const fs::path& rel) {
+    std::vector<fs::path> roots = {fs::current_path()};
+    std::error_code ec;
+    fs::path exe = fs::weakly_canonical(gProgram, ec);
+    if (!ec && exe.has_parent_path())
+        for (fs::path d = exe.parent_path(); roots.size() < 5 && d != d.parent_path(); d = d.parent_path()) roots.push_back(d);
+    for (auto& r : roots)
+        if (fs::exists(r / rel)) return r / rel;
+    throw Error("cannot find " + rel.generic_string() + "; run from the VaultSearch folder");
+}
+
+std::shared_ptr<const Embedder> loadModel(const Args& a) {
+    return std::make_shared<const Embedder>(a.has("--model") ? u8path(a.get("--model")) : resource("models/minilm-l6-v2.vsm"));
+}
+
+std::string passphrase(bool create = false) {
+    if (auto env = envVar("VAULTSEARCH_PASSPHRASE")) return *env;
+    std::string p = promptHidden(create ? "New vault passphrase: " : "Vault passphrase: ");
+    if (create && promptHidden("Repeat it: ") != p) throw Error("the passphrases differ");
+    return p;
+}
+
+std::string newPassword(const std::string& user) {
+    std::string p = promptHidden("Password for " + user + ": ");
+    if (promptHidden("Repeat it: ") != p) throw Error("the passwords differ");
+    return p;
+}
+
+Progress progressLine() {
+    auto last = std::make_shared<std::chrono::steady_clock::time_point>();
+    return [last](size_t done, size_t total) {
+        auto now = std::chrono::steady_clock::now();
+        if (done != total && now - *last < std::chrono::milliseconds(200)) return;
+        *last = now;
+        std::fprintf(stderr, "\rReading documents: %zu of %zu%s", done, total, done == total ? "\n" : "");
+        std::fflush(stderr);
+    };
+}
+
+void report(const IngestResult& r) {
+    std::printf("%zu added, %zu updated, %zu unchanged.\n", r.added, r.updated, r.unchanged);
+}
+
+void printHits(const std::vector<Hit>& hits, bool asJson) {
+    if (asJson) {
+        nlohmann::ordered_json out = nlohmann::ordered_json::array();
+        for (auto& h : hits)
+            out.push_back({{"id", h.id}, {"title", h.title}, {"source", h.source}, {"classification", levelName(h.level)},
+                           {"score", h.score}, {"keyword", h.keyword}, {"semantic", h.semantic}, {"snippet", h.snippet}});
+        std::cout << out.dump(2) << "\n";
+        return;
+    }
+    if (hits.empty()) std::cout << "No matching documents.\n";
+    size_t n = 0;
+    for (auto& h : hits) {
+        std::printf("%2zu. %s  [%s]\n", ++n, h.title.c_str(), levelName(h.level));
+        std::printf("    %s | %s | score %.3f (keyword %.2f, meaning %.2f)\n", h.id.c_str(), h.source.c_str(), h.score,
+                    h.keyword, h.semantic);
+        std::printf("    %s\n\n", h.snippet.c_str());
+    }
+}
+
+void serveUntilStopped(Vault& vault, const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const Args& a, bool demo) {
+    ServerOptions opt;
+    opt.port = static_cast<int>(a.number("--port", 8080, 1, 65535));
+    opt.demo = demo;
+    opt.secureCookie = a.has("--secure-cookie");
+    if (a.has("--allow-host")) opt.allowedHosts = list(a.get("--allow-host"));
+    opt.onReady = [demo](int port) {
+        std::printf("VaultSearch is ready at http://localhost:%d  (Ctrl+C stops it)\n", port);
+        if (demo) std::printf("Pick a demo person on the sign-in page. Everyone's password is: %s\n", kDemoPassword);
+        std::fflush(stdout);
+    };
+    serve(vault, model, pool, opt);
+}
+
+int run(const Args& a) {
+    if (a.words.empty() || a.has("--help") || a.words[0] == "help") {
+        std::cout << kUsage;
+        return a.words.empty() && !a.has("--help") ? 2 : 0;
+    }
+    const std::string& cmd = a.words[0];
+    const size_t cores = std::max(1u, std::thread::hardware_concurrency());
+    ThreadPool pool(static_cast<unsigned>(a.number("--threads", cores, 1, 256)));
+
+    if (cmd == "bench")
+        return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
+
+    if (cmd == "demo") {
+        fs::path dir = u8path(a.get("--vault", "demo-vault"));
+        auto model = loadModel(a);
+        if (!fs::exists(dir / "vault.json")) {
+            std::error_code ec;
+            if (fs::exists(dir) && !fs::is_empty(dir)) throw Error("directory is not empty: " + dir.string());
+            fs::path building = dir;
+            building += ".partial";  // so that an interrupted first run is not mistaken for a finished vault
+            if (fs::exists(building)) fs::remove_all(building);
+            std::printf("Building the demo vault (first run only, takes a minute or two)\n");
+            std::fflush(stdout);
+            Vault::create(building, kDemoPassphrase, model->digest(), model->dim());
+            Vault v(building, kDemoPassphrase);
+            v.updatePolicy(addDemoPolicy);
+            auto docs = loadJsonl(resource("data/nist/nist.jsonl"));
+            auto internal = loadJsonl(resource("data/internal/internal.jsonl"));
+            docs.insert(docs.end(), std::make_move_iterator(internal.begin()), std::make_move_iterator(internal.end()));
+            report(ingest(v, *model, pool, std::move(docs), progressLine()));
+            fs::remove(dir, ec);
+            fs::rename(building, dir);
+        }
+        Vault v(dir, kDemoPassphrase);
+        serveUntilStopped(v, model, pool, a, true);
+        return 0;
+    }
+
+    const fs::path dir = u8path(a.get("--vault", "vault"));
+    if (cmd == "init") {
+        auto model = loadModel(a);
+        Vault::create(dir, passphrase(true), model->digest(), model->dim());
+        std::cout << "Created an empty vault in " << dir.string() << ".\nThere is no way to recover a lost passphrase.\n";
+        return 0;
+    }
+
+    static const std::set<std::string> kCommands = {"role",  "user",   "policy", "ingest", "import", "remove", "stats",
+                                                    "serve", "search", "show",   "audit",  "eval",   "passphrase"};
+    if (!kCommands.contains(cmd)) throw Error("unknown command \"" + cmd + "\" (see vaultsearch --help)");
+    Vault vault(dir, passphrase());
+    // The change is recorded before it takes effect; if the log cannot be written, nothing changes.
+    auto audited = [&](const std::string& action, nlohmann::json detail, const std::function<void(Policy&)>& change) {
+        vault.updatePolicy([&](Policy& p) {
+            change(p);
+            vault.audit().append("operator", action, detail.dump());
+        });
+        std::cout << "Done.\n";
+    };
+
+    if (cmd == "role") {
+        if (a.word(1, "action") != "add") throw Error("use: role add NAME");
+        const std::string& name = a.word(2, "role name");
+        auto inc = list(a.get("--includes"));
+        audited("role.add", {{"role", name}, {"includes", inc}}, [&](Policy& p) { p.addRole(name, inc); });
+    } else if (cmd == "user") {
+        const std::string &act = a.word(1, "action"), &name = a.word(2, "user name");
+        if (act == "add") {
+            Level level = parseLevel(a.need("--clearance"));
+            auto roles = list(a.need("--roles"));
+            std::string pw = newPassword(name);
+            audited("user.add", {{"user", name}, {"clearance", levelName(level)}, {"roles", roles}},
+                    [&](Policy& p) { p.addUser(name, a.get("--display", name), pw, level, roles); });
+            wipe(pw);
+        } else if (act == "set") {
+            std::optional<Level> level;
+            std::optional<std::vector<std::string>> roles;
+            nlohmann::json detail = {{"user", name}};
+            if (a.has("--clearance")) detail["clearance"] = levelName(*(level = parseLevel(a.get("--clearance"))));
+            if (a.has("--roles")) detail["roles"] = *(roles = list(a.get("--roles")));
+            if (!level && !roles) throw Error("nothing to change: give --clearance or --roles");
+            audited("user.set", detail, [&](Policy& p) { p.setAccess(name, level, roles); });
+        } else if (act == "passwd") {
+            std::string pw = newPassword(name);
+            audited("user.passwd", {{"user", name}}, [&](Policy& p) { p.setPassword(name, pw); });
+            wipe(pw);
+        } else if (act == "disable" || act == "enable") {
+            audited("user." + act, {{"user", name}}, [&](Policy& p) { p.setDisabled(name, act == "disable"); });
+        } else if (act == "remove") {
+            audited("user.remove", {{"user", name}}, [&](Policy& p) { p.removeUser(name); });
+        } else {
+            throw Error("unknown action: user " + act);
+        }
+    } else if (cmd == "policy") {
+        std::cout << vault.loadPolicy().describe();
+    } else if (cmd == "ingest") {
+        a.word(1, "file");
+        std::vector<Document> docs;
+        for (size_t i = 1; i < a.words.size(); ++i)
+            for (auto& d : loadJsonl(u8path(a.words[i]))) docs.push_back(std::move(d));
+        report(ingest(vault, *loadModel(a), pool, std::move(docs), progressLine()));
+    } else if (cmd == "import") {
+        Acl acl{parseLevel(a.need("--level")), list(a.need("--roles")), list(a.get("--deny"))};
+        report(ingest(vault, *loadModel(a), pool, loadTextDirectory(u8path(a.word(1, "folder")), acl), progressLine()));
+    } else if (cmd == "remove") {
+        a.word(1, "document id");
+        std::set<std::string> ids(a.words.begin() + 1, a.words.end());
+        vault.updateIndex(pool, [&](const Index& old) {
+            for (auto& id : ids)
+                if (!old.containsId(id)) throw Error("no such document: " + id);
+            auto docs = old.exportAll();
+            std::erase_if(docs, [&](auto& e) { return ids.contains(e.doc.id); });
+            auto next = Index::build(std::move(docs), old.dim(), old.modelDigest(), pool);
+            vault.audit().append("operator", "index.remove", nlohmann::json{{"ids", ids}}.dump());
+            return next;
+        });
+        std::cout << "Done.\n";
+    } else if (cmd == "stats") {
+        auto index = vault.loadIndex(pool);
+        std::printf("%zu documents, %zu passages, %zu distinct access rules, %zu-dimensional vectors\n", index->docCount(),
+                    index->passageCount(), index->shardCount(), index->dim());
+    } else if (cmd == "serve") {
+        serveUntilStopped(vault, loadModel(a), pool, a, false);
+    } else if (cmd == "search") {
+        AccessContext who = vault.loadPolicy().actAs(a.need("--as"));
+        std::string query;
+        a.word(1, "question");
+        for (size_t i = 1; i < a.words.size(); ++i) query += (i > 1 ? " " : "") + a.words[i];
+        SearchOptions opt;
+        opt.mode = parseMode(a.get("--mode", "hybrid"));
+        opt.limit = a.number("--limit", 10, 1, SearchOptions::kMaxLimit);
+        SearchEngine engine(loadModel(a), vault.loadIndex(pool), pool);
+        auto hits = engine.search(who, query, opt);
+        nlohmann::json ids = nlohmann::json::array();
+        for (auto& h : hits) ids.push_back(h.id);
+        vault.audit().append("operator", "search",
+                             nlohmann::json{{"as", who.user()}, {"query", query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
+        printHits(hits, a.has("--json"));
+    } else if (cmd == "show") {
+        AccessContext who = vault.loadPolicy().actAs(a.need("--as"));
+        const std::string& id = a.word(1, "document id");
+        auto index = vault.loadIndex(pool);
+        const Document* d = AuthorizedView(*index, who).find(id);
+        vault.audit().append("operator", d ? "document.view" : "document.refused", nlohmann::json{{"as", who.user()}, {"id", id}}.dump());
+        if (!d) throw Error("no such document");
+        std::cout << d->title << "\n" << d->source << " [" << levelName(d->acl.level) << "]\n\n" << d->text << "\n";
+    } else if (cmd == "audit") {
+        const std::string& act = a.word(1, "action (verify or show)");
+        if (act != "verify" && act != "show") throw Error("use: audit verify or audit show");
+        auto s = vault.audit().verify([&](const std::string& r) {
+            if (act == "show") std::cout << r << "\n";
+        });
+        std::printf("Audit log intact: %llu records, newest tag %s\n", static_cast<unsigned long long>(s.records), s.head.c_str());
+    } else if (cmd == "eval") {
+        fs::path file = a.words.size() > 1 ? u8path(a.words[1]) : resource("data/eval/queries.json");
+        return runEval(vault, loadModel(a), pool, file, a.has("--sweep"));
+    } else if (cmd == "passphrase") {
+        std::string next = promptHidden("New vault passphrase: ");
+        if (promptHidden("Repeat it: ") != next) throw Error("the passphrases differ");
+        vault.changePassphrase(next);
+        std::cout << "Done.\n";
+    }
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    try {
+        auto args = utf8Args(argc, argv);
+        if (!args.empty()) gProgram = u8path(args[0]);
+        return run(Args(args));
+    } catch (const std::exception& e) {
+        std::cerr << "error: " << e.what() << "\n";
+        return 1;
+    }
+}

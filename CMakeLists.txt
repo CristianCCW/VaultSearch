@@ -1,0 +1,90 @@
+cmake_minimum_required(VERSION 3.20)
+project(VaultSearch VERSION 1.0.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(VS_WERROR "Treat warnings as errors" OFF)
+option(VS_FUZZ "Build libFuzzer targets (Clang only)" OFF)
+set(VS_SANITIZE "" CACHE STRING "Sanitizers, e.g. address,undefined or thread")
+
+if(MSVC)
+  add_compile_options(/utf-8 /bigobj)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+else()
+  add_compile_options(-fstack-protector-strong)
+  if(NOT WIN32 AND NOT VS_SANITIZE AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    add_compile_definitions(_FORTIFY_SOURCE=2)
+  endif()
+endif()
+if(MINGW)
+  # GCC does not align the Win64 stack for 32-byte vectors (GCC bug 54412); use unaligned moves.
+  add_compile_options(-Wa,-muse-unaligned-vector-move)
+  add_link_options(-static)
+endif()
+if(WIN32)
+  add_compile_definitions(_WIN32_WINNT=0x0A00)
+endif()
+if(VS_SANITIZE)
+  add_compile_options(-fsanitize=${VS_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=${VS_SANITIZE})
+endif()
+
+find_package(Threads REQUIRED)
+add_library(monocypher STATIC third_party/monocypher/monocypher.c)
+target_include_directories(monocypher SYSTEM PUBLIC third_party/monocypher)
+
+set(ASSETS ${CMAKE_CURRENT_BINARY_DIR}/web_assets.cpp)
+add_custom_command(OUTPUT ${ASSETS}
+  COMMAND ${CMAKE_COMMAND} -DWEB_DIR=${CMAKE_CURRENT_SOURCE_DIR}/web -DOUTPUT=${ASSETS}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+  DEPENDS cmake/embed.cmake web/index.html web/app.js web/style.css VERBATIM)
+
+add_library(vault_core STATIC
+  src/app.cpp src/audit.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp
+  src/index.cpp src/platform.cpp src/policy.cpp src/server.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
+target_include_directories(vault_core PUBLIC src)
+target_include_directories(vault_core SYSTEM PUBLIC third_party/json third_party/httplib)
+target_link_libraries(vault_core PUBLIC monocypher Threads::Threads)
+if(WIN32)
+  target_link_libraries(vault_core PUBLIC bcrypt ws2_32 shell32)
+endif()
+if(MSVC)
+  target_compile_options(vault_core PRIVATE /W4)
+else()
+  target_compile_options(vault_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_compile_options(vault_core PRIVATE -Wno-restrict)  # false positives on std::string (GCC bug 105651)
+  endif()
+endif()
+if(VS_WERROR)
+  target_compile_options(vault_core PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>)
+endif()
+
+add_executable(vaultsearch src/main.cpp)
+target_link_libraries(vaultsearch PRIVATE vault_core)
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(vault_tests tests/test_main.cpp tests/test_text.cpp tests/test_embedder.cpp tests/test_crypto.cpp
+    tests/test_policy.cpp tests/test_search.cpp tests/test_security.cpp tests/test_audit.cpp tests/test_server.cpp
+    tests/test_concurrency.cpp)
+  target_include_directories(vault_tests SYSTEM PRIVATE third_party/doctest)
+  target_link_libraries(vault_tests PRIVATE vault_core)
+  target_compile_definitions(vault_tests PRIVATE VS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  foreach(suite text embedder crypto policy search security audit server concurrency)
+    add_test(NAME ${suite} COMMAND vault_tests --test-suite=${suite})
+  endforeach()
+endif()
+
+if(VS_FUZZ)
+  add_executable(fuzz_parsers tests/fuzz_parsers.cpp)
+  target_link_libraries(fuzz_parsers PRIVATE vault_core)
+  target_compile_options(vault_core PRIVATE -fsanitize=fuzzer-no-link)
+  target_compile_options(fuzz_parsers PRIVATE -fsanitize=fuzzer)
+  target_link_options(fuzz_parsers PRIVATE -fsanitize=fuzzer)
+endif()

@@ -1,0 +1,715 @@
+[
+ {
+  "query": "how many wrong password guesses before someone is locked out",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AC-7",
+   "NIST-800-171:03.01.08"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "stop people who quit from still getting into our computers",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:PS-4",
+   "NIST-800-171:03.09.02",
+   "MD-HR-052",
+   "NIST-800-53:AC-2(3)",
+   "NIST-800-53:AC-2"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "giving workers only the permissions they need to do the job",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AC-6",
+   "NIST-800-171:03.01.05",
+   "NIST-CSF:PR.AA-05"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "screen should lock itself when nobody is using it",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AC-11",
+   "NIST-800-171:03.01.10",
+   "NIST-800-53:AC-11(1)",
+   "MD-IT-012"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "one person should not be able to approve and pay by themselves",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AC-5",
+   "NIST-800-171:03.01.04",
+   "MD-FIN-064"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "keeping copies of data so we can recover after a disaster",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:CP-9",
+   "NIST-CSF:PR.DS-11",
+   "MD-IT-013",
+   "NIST-800-171:03.08.09",
+   "NIST-800-53:CP-10",
+   "NIST-800-53:CP-9(3)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "making sure clocks on all machines agree",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:SC-45",
+   "NIST-800-53:SC-45(1)",
+   "NIST-800-53:AU-8",
+   "NIST-800-171:03.03.07"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "destroying old hard drives safely",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:MP-6",
+   "NIST-800-171:03.08.03",
+   "NIST-800-53:SR-12",
+   "NIST-800-53:MP-6(2)",
+   "NIST-800-53:MP-6(1)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "teach staff to recognise scam emails",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AT-2",
+   "NIST-800-53:AT-2(3)",
+   "NIST-800-171:03.02.01",
+   "MD-SEC-041",
+   "NIST-CSF:PR.AT-01",
+   "NIST-800-53:AT-2(1)"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "who is allowed to walk into the data center",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:PE-2",
+   "NIST-800-53:PE-3",
+   "NIST-800-171:03.10.01",
+   "NIST-800-171:03.10.07",
+   "MD-POL-006",
+   "NIST-CSF:PR.AA-06"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "keep the lights on for servers when electricity fails",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:PE-11",
+   "NIST-800-53:PE-11(1)",
+   "NIST-800-53:PE-12",
+   "NIST-800-53:PE-11(2)"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "detecting programs that were tampered with",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:SI-7",
+   "NIST-800-53:SI-7(1)",
+   "NIST-800-53:SI-7(6)",
+   "NIST-800-53:SI-7(12)",
+   "NIST-800-53:SI-7(15)",
+   "NIST-800-53:SI-7(9)",
+   "NIST-800-53:SI-7(10)",
+   "NIST-800-53:SI-7(7)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "list of everything we own that is connected to the network",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:CM-8",
+   "NIST-800-171:03.04.10",
+   "NIST-CSF:ID.AM-01",
+   "NIST-CSF:ID.AM-02",
+   "NIST-800-53:CM-8(1)",
+   "NIST-800-53:CM-8(2)",
+   "NIST-CSF:ID.AM-03"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "scrambling information while it travels across the internet",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:SC-8",
+   "NIST-800-53:SC-8(1)",
+   "NIST-800-171:03.13.08",
+   "NIST-CSF:PR.DS-02"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "looking for weaknesses on our systems regularly",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:RA-5",
+   "NIST-800-171:03.11.02",
+   "NIST-CSF:ID.RA-01",
+   "NIST-800-53:CA-8",
+   "NIST-800-53:RA-5(2)"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "running strange files in an isolated place to see what they do",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:SC-44",
+   "NIST-800-53:CM-7(6)",
+   "NIST-800-53:SI-3(10)",
+   "NIST-800-53:SC-7(20)",
+   "NIST-800-53:CM-7(7)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "proving that a person really sent a message and cannot deny it",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:AU-10",
+   "NIST-800-53:AU-10(1)",
+   "NIST-800-53:AU-10(2)"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "checking code written by developers before it is released",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-218:PW.7",
+   "NIST-800-218:PW.8",
+   "NIST-800-53:SA-11",
+   "NIST-800-53:SA-11(1)",
+   "NIST-800-53:SA-11(4)",
+   "NIST-800-53:SA-11(8)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "what to do when software we ship has a security bug reported by an outsider",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-218:RV.1",
+   "NIST-800-218:RV.2",
+   "NIST-800-53:RA-5(11)",
+   "NIST-CSF:ID.RA-08",
+   "NIST-800-218:RV.3"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "counterfeit computer parts",
+  "type": "paraphrase",
+  "relevant": [
+   "NIST-800-53:SR-11",
+   "NIST-800-53:SR-11(1)",
+   "NIST-800-53:SR-11(3)",
+   "NIST-800-53:SR-11(2)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "can visitors be left alone in the building",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-POL-006",
+   "NIST-800-53:PE-3",
+   "NIST-800-53:PE-2(3)",
+   "NIST-800-53:PE-8",
+   "NIST-800-171:03.10.07"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "how much holiday do I get each year",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-050"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "time off after having a baby",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-050"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "I clicked a bad link and gave away my login",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-SEC-041",
+   "MD-SEC-040"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "maximum price for a hotel room on a business trip",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-051"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "someone pretended to be a vendor to steal money",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-FIN-062"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "hackers encrypted our files and asked for cryptocurrency",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-SEC-043"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "are we buying another company",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-LEG-070",
+   "MD-EXE-080"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "layoffs",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-055"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "how much does a senior developer earn",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-053"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "can I put customer information into ChatGPT",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-POL-007"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "my VPN stopped working and shows an error",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-IT-011"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "who takes over when the boss retires",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-EXE-080"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "I am feeling stressed and want to talk to someone",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-057"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "employee stole the client list before leaving",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-SEC-046"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "what happens if the office burns down",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-EXE-082",
+   "MD-FAC-091",
+   "NIST-800-53:CP-2",
+   "NIST-800-53:CP-7"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "how well did the company do financially last quarter",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-FIN-060"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "I accidentally pushed an API key to git",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-ENG-024"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "bullying by a manager",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-HR-054"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "known holes in our systems that are not patched yet",
+  "type": "paraphrase",
+  "relevant": [
+   "MD-SEC-044"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "AC-2(1)",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:AC-2(1)"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "SC-13 cryptographic protection",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:SC-13"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "PR.DS-11",
+  "type": "keyword",
+  "relevant": [
+   "NIST-CSF:PR.DS-11"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "03.05.03",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-171:03.05.03"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "VULN-318",
+  "type": "keyword",
+  "relevant": [
+   "MD-SEC-044"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "error 807",
+  "type": "keyword",
+  "relevant": [
+   "MD-IT-011"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "Nightjar",
+  "type": "keyword",
+  "relevant": [
+   "MD-LEG-070",
+   "MD-EXE-080"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "extension 9111",
+  "type": "keyword",
+  "relevant": [
+   "MD-SEC-040"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "PO.5.1",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-218:PO.5"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "Castellan patent claim",
+  "type": "keyword",
+  "relevant": [
+   "MD-LEG-071"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "Harbor Connect",
+  "type": "keyword",
+  "relevant": [
+   "MD-IT-011"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "TEMPEST emanations",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:PE-19",
+   "NIST-800-53:PE-19(1)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "honeypots decoys",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:SC-26",
+   "NIST-800-53:SC-35"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "Larkspur",
+  "type": "keyword",
+  "relevant": [
+   "MD-HR-055"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "AU-9 audit protection",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:AU-9"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "split tunneling",
+  "type": "keyword",
+  "relevant": [
+   "NIST-800-53:SC-7(7)",
+   "MD-IT-011"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "multifactor authentication for privileged accounts",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:IA-2(1)",
+   "NIST-800-53:IA-2",
+   "NIST-800-171:03.05.03",
+   "NIST-800-53:IA-2(6)",
+   "NIST-800-53:IA-2(2)",
+   "NIST-CSF:PR.AA-03"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "incident response testing exercises",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:IR-3",
+   "NIST-800-171:03.06.03",
+   "NIST-800-53:IR-3(1)",
+   "NIST-800-53:IR-3(2)",
+   "NIST-CSF:ID.IM-02",
+   "NIST-800-53:IR-2(1)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "wireless access encryption and authentication",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:AC-18",
+   "NIST-800-53:AC-18(1)",
+   "NIST-800-171:03.01.16",
+   "NIST-800-53:SC-40"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "supply chain risk management plan",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:SR-2",
+   "NIST-800-171:03.17.01",
+   "NIST-CSF:GV.SC-01",
+   "NIST-800-53:SR-2(1)",
+   "NIST-800-53:PM-30"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "mobile device policy encryption",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:AC-19",
+   "NIST-800-53:AC-19(5)",
+   "NIST-800-171:03.01.18",
+   "MD-IT-012"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "rotate master keys hardware security module",
+  "type": "mixed",
+  "relevant": [
+   "MD-SEC-048",
+   "NIST-800-53:SC-12",
+   "NIST-800-53:SC-12(1)",
+   "NIST-800-53:SC-12(3)",
+   "NIST-800-171:03.13.10"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "audit log retention period",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:AU-11",
+   "NIST-800-53:AU-11(1)",
+   "MD-POL-005",
+   "NIST-800-171:03.03.03"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "software bill of materials for releases",
+  "type": "mixed",
+  "relevant": [
+   "MD-ENG-023",
+   "NIST-800-218:PS.3"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "least functionality disable unused ports and services",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:CM-7",
+   "NIST-800-53:CM-7(1)",
+   "NIST-800-171:03.04.06"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "restore test for database backups",
+  "type": "mixed",
+  "relevant": [
+   "MD-IT-013",
+   "NIST-800-53:CP-9(1)",
+   "NIST-800-53:CP-9(2)",
+   "NIST-CSF:RC.RP-03",
+   "NIST-CSF:PR.DS-11",
+   "NIST-800-53:CP-9"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "vendor must notify breach within 24 hours",
+  "type": "mixed",
+  "relevant": [
+   "MD-LEG-074",
+   "NIST-800-53:SR-8"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "password length requirements",
+  "type": "mixed",
+  "relevant": [
+   "MD-POL-002",
+   "NIST-800-53:IA-5(1)",
+   "NIST-800-171:03.05.07"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "penetration testing by independent team",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:CA-8",
+   "NIST-800-53:CA-8(1)",
+   "NIST-800-53:CA-8(2)",
+   "MD-SEC-045"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "remote access monitoring and control",
+  "type": "mixed",
+  "relevant": [
+   "NIST-800-53:AC-17",
+   "NIST-800-53:AC-17(1)",
+   "NIST-800-171:03.01.12",
+   "NIST-800-53:AC-17(3)"
+  ],
+  "split": "test"
+ },
+ {
+  "query": "approval limit for purchases",
+  "type": "mixed",
+  "relevant": [
+   "MD-FIN-061"
+  ],
+  "split": "dev"
+ },
+ {
+  "query": "board cyber risk reporting",
+  "type": "mixed",
+  "relevant": [
+   "MD-EXE-080",
+   "NIST-CSF:GV.OV-01",
+   "NIST-CSF:GV.RR-01",
+   "NIST-CSF:GV.OV-03",
+   "NIST-800-53:PM-9",
+   "NIST-CSF:GV.RM-05"
+  ],
+  "split": "test"
+ }
+]

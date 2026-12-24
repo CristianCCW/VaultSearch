@@ -1,0 +1,7 @@
+build*/
+*-vault/
+vault/
+*.partial/
+.vs/
+out/
+__pycache__/

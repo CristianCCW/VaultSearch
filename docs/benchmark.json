@@ -1,0 +1,99 @@
+{
+  "cores": 4,
+  "simd": "AVX2+FMA",
+  "embed_question_ms": 10.16681,
+  "embed_passage_ms": 95.946337,
+  "latency": [
+    {
+      "documents": 10000,
+      "threads": 1,
+      "p50_ms": 0.510105,
+      "p95_ms": 0.553379,
+      "p99_ms": 0.570416
+    },
+    {
+      "documents": 10000,
+      "threads": 2,
+      "p50_ms": 0.439345,
+      "p95_ms": 0.522583,
+      "p99_ms": 0.54391
+    },
+    {
+      "documents": 10000,
+      "threads": 4,
+      "p50_ms": 0.413817,
+      "p95_ms": 0.460252,
+      "p99_ms": 0.489059
+    },
+    {
+      "documents": 50000,
+      "threads": 1,
+      "p50_ms": 1.849911,
+      "p95_ms": 1.965229,
+      "p99_ms": 1.99557
+    },
+    {
+      "documents": 50000,
+      "threads": 2,
+      "p50_ms": 1.243757,
+      "p95_ms": 1.353265,
+      "p99_ms": 1.423964
+    },
+    {
+      "documents": 50000,
+      "threads": 4,
+      "p50_ms": 0.934722,
+      "p95_ms": 1.111694,
+      "p99_ms": 1.308119
+    },
+    {
+      "documents": 200000,
+      "threads": 1,
+      "p50_ms": 16.621147,
+      "p95_ms": 21.61561,
+      "p99_ms": 22.59701
+    },
+    {
+      "documents": 200000,
+      "threads": 2,
+      "p50_ms": 8.145804,
+      "p95_ms": 9.357838,
+      "p99_ms": 10.108642
+    },
+    {
+      "documents": 200000,
+      "threads": 4,
+      "p50_ms": 4.105289,
+      "p95_ms": 5.048803,
+      "p99_ms": 5.645032
+    }
+  ],
+  "throughput": [
+    {
+      "users": 1,
+      "queries_per_second": 62.79826277876242
+    },
+    {
+      "users": 2,
+      "queries_per_second": 135.45313863290554
+    },
+    {
+      "users": 4,
+      "queries_per_second": 315.05579338523233
+    }
+  ],
+  "by_visibility": [
+    {
+      "readable": 25000,
+      "p50_ms": 0.897705
+    },
+    {
+      "readable": 100000,
+      "p50_ms": 2.765337
+    },
+    {
+      "readable": 200000,
+      "p50_ms": 8.619586
+    }
+  ]
+}

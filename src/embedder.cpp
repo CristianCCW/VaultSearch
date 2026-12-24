@@ -1,0 +1,221 @@
+#include "embedder.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
+#include "crypto.hpp"
+#include "serialize.hpp"
+#include "text.hpp"
+
+namespace vs {
+namespace {
+
+float halfToFloat(uint16_t h) {
+    uint32_t sign = static_cast<uint32_t>(h & 0x8000) << 16, exp = (h >> 10) & 31, man = h & 1023;
+    if (exp == 0) {
+        float v = std::ldexp(static_cast<float>(man), -24);
+        return sign ? -v : v;
+    }
+    if (exp == 31) throw Error("model file contains a non-finite weight");
+    return std::bit_cast<float>(sign | ((exp + 112) << 23) | (man << 13));
+}
+
+std::vector<float> readTensor(ByteReader& r, size_t n) {
+    const uint8_t* p = r.need(n * 2);
+    std::vector<float> v(n);
+    for (size_t i = 0; i < n; ++i) v[i] = halfToFloat(static_cast<uint16_t>(p[2 * i] | (p[2 * i + 1] << 8)));
+    return v;
+}
+
+}  // namespace
+
+void WordPiece::setVocab(std::vector<std::string> words) {
+    words_ = std::move(words);
+    ids_.reserve(words_.size() * 2);
+    for (size_t i = 0; i < words_.size(); ++i) ids_.emplace(words_[i], static_cast<int32_t>(i));
+    cls_ = find("[CLS]");
+    sep_ = find("[SEP]");
+    unk_ = find("[UNK]");
+    if (cls_ < 0 || sep_ < 0 || unk_ < 0) throw Error("model vocabulary lacks special tokens");
+}
+
+int32_t WordPiece::find(std::string_view s) const {
+    auto it = ids_.find(s);
+    return it == ids_.end() ? -1 : it->second;
+}
+
+void WordPiece::addWord(const std::string& w, std::vector<int32_t>& out) const {
+    size_t chars = static_cast<size_t>(std::count_if(w.begin(), w.end(), [](char c) { return (c & 0xC0) != 0x80; }));
+    if (chars > 100) return out.push_back(unk_);
+    size_t mark = out.size(), start = 0;
+    std::string piece;
+    while (start < w.size()) {
+        size_t end = w.size();
+        int32_t id = -1;
+        for (; end > start; --end) {
+            if (end < w.size() && (w[end] & 0xC0) == 0x80) continue;  // not a character boundary
+            piece.assign(start ? "##" : "");
+            piece.append(w, start, end - start);
+            if ((id = find(piece)) >= 0) break;
+        }
+        if (id < 0) {
+            out.resize(mark);
+            return out.push_back(unk_);
+        }
+        out.push_back(id);
+        start = end;
+    }
+}
+
+std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
+    std::vector<int32_t> out;
+    std::string word;
+    std::u32string folded;
+    auto flush = [&] {
+        if (!word.empty()) addWord(word, out);
+        word.clear();
+    };
+    for (size_t i = 0; i < text.size();) {
+        char32_t c = uni::next(text, i);
+        if (c == 0 || c == 0xFFFD || uni::isControl(c)) continue;
+        if (uni::isSpace(c)) {
+            flush();
+            continue;
+        }
+        bool alone = uni::isCjk(c);
+        if (alone) flush();
+        folded.clear();
+        uni::fold(c, folded);
+        for (char32_t f : folded) {
+            if (uni::isPunct(f)) {
+                flush();
+                uni::append(word, f);
+                flush();
+            } else {
+                uni::append(word, f);
+            }
+        }
+        if (alone) flush();
+    }
+    flush();
+    return out;
+}
+
+Embedder::Embedder(const std::filesystem::path& file) {
+    Bytes raw = readFile(file);
+    digest_ = blake2b(raw);
+    ByteReader r(raw);
+    if (std::memcmp(r.need(8), "VSMODEL1", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+    vocab_ = r.get<uint32_t>();
+    hidden_ = r.get<uint32_t>();
+    size_t nLayers = r.get<uint32_t>();
+    heads_ = r.get<uint32_t>();
+    ffn_ = r.get<uint32_t>();
+    maxPos_ = r.get<uint32_t>();
+    maxSeq_ = r.get<uint32_t>();
+    if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
+        !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_)
+        throw Error("unsupported model configuration");
+    std::vector<std::string> words;
+    words.reserve(vocab_);
+    for (size_t i = 0; i < vocab_; ++i) {
+        size_t n = r.get<uint16_t>();
+        const uint8_t* p = r.need(n);
+        words.emplace_back(p, p + n);
+    }
+    tok_.setVocab(std::move(words));
+
+    wordEmb_ = readTensor(r, vocab_ * hidden_);
+    posEmb_ = readTensor(r, maxPos_ * hidden_);
+    typeEmb_ = readTensor(r, hidden_);
+    auto norm = [&](Norm& n) {
+        n.scale = readTensor(r, hidden_);
+        n.shift = readTensor(r, hidden_);
+    };
+    auto dense = [&](Dense& d, size_t in, size_t outDim) {
+        d.w.pack(readTensor(r, in * outDim).data(), in, outDim, outDim);
+        d.b = readTensor(r, outDim);
+    };
+    norm(embNorm_);
+    layers_.resize(nLayers);
+    for (Layer& l : layers_) {
+        for (Dense* d : {&l.q, &l.k, &l.v, &l.attnOut}) dense(*d, hidden_, hidden_);
+        norm(l.attnNorm);
+        dense(l.up, hidden_, ffn_);
+        dense(l.down, ffn_, hidden_);
+        norm(l.outNorm);
+    }
+    if (r.remaining()) throw Error("model file has trailing data");
+}
+
+void Embedder::apply(const Dense& d, const float* x, size_t rows, float* out) const {
+    simd::matmul(x, d.w.k, rows, d.w, out, d.w.n);
+    for (size_t i = 0; i < rows; ++i) simd::addInPlace(out + i * d.w.n, d.b.data(), d.w.n);
+}
+
+void Embedder::normalize(const Norm& n, float* x, size_t rows) const {
+    for (size_t t = 0; t < rows; ++t, x += hidden_) {
+        double mean = 0, var = 0;
+        for (size_t i = 0; i < hidden_; ++i) mean += x[i];
+        mean /= static_cast<double>(hidden_);
+        for (size_t i = 0; i < hidden_; ++i) var += (x[i] - mean) * (x[i] - mean);
+        float inv = static_cast<float>(1.0 / std::sqrt(var / static_cast<double>(hidden_) + 1e-12));
+        float m = static_cast<float>(mean);
+        for (size_t i = 0; i < hidden_; ++i) x[i] = (x[i] - m) * inv * n.scale[i] + n.shift[i];
+    }
+}
+
+std::vector<float> Embedder::embed(std::string_view text) const {
+    std::vector<int32_t> ids = tok_.tokenize(text);
+    if (ids.size() > maxSeq_ - 2) ids.resize(maxSeq_ - 2);
+    ids.insert(ids.begin(), tok_.cls());
+    ids.push_back(tok_.sep());
+
+    const size_t T = ids.size(), H = hidden_, dh = H / heads_;
+    std::vector<float> x(T * H), y(T * H), up(T * ffn_), q(T * H), k(T * H), v(T * H), kt(T * dh), att(T * T);
+    simd::PackedMatrix pk, pv;
+    for (size_t t = 0; t < T; ++t) {
+        const float* w = &wordEmb_[static_cast<size_t>(ids[t]) * H];
+        const float* p = &posEmb_[t * H];
+        for (size_t i = 0; i < H; ++i) x[t * H + i] = w[i] + p[i] + typeEmb_[i];
+    }
+    normalize(embNorm_, x.data(), T);
+
+    const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
+    for (const Layer& l : layers_) {
+        apply(l.q, x.data(), T, q.data());
+        apply(l.k, x.data(), T, k.data());
+        apply(l.v, x.data(), T, v.data());
+        std::vector<float>& ctx = up;  // scratch: ffn_ >= hidden_ is not assumed
+        ctx.resize(T * std::max(ffn_, H));
+        for (size_t h = 0; h < heads_; ++h) {
+            for (size_t t = 0; t < T; ++t)
+                for (size_t i = 0; i < dh; ++i) kt[i * T + t] = k[t * H + h * dh + i];
+            pk.pack(kt.data(), dh, T, T);
+            simd::matmul(&q[h * dh], H, T, pk, att.data(), T);
+            for (float& a : att) a *= scale;
+            for (size_t t = 0; t < T; ++t) simd::softmax(&att[t * T], T);
+            pv.pack(&v[h * dh], T, dh, H);
+            simd::matmul(att.data(), T, T, pv, &ctx[h * dh], H);
+        }
+        apply(l.attnOut, ctx.data(), T, y.data());
+        simd::addInPlace(x.data(), y.data(), T * H);
+        normalize(l.attnNorm, x.data(), T);
+
+        apply(l.up, x.data(), T, up.data());
+        simd::gelu(up.data(), T * ffn_);
+        apply(l.down, up.data(), T, y.data());
+        simd::addInPlace(x.data(), y.data(), T * H);
+        normalize(l.outNorm, x.data(), T);
+    }
+
+    std::vector<float> out(H, 0.0f);
+    for (size_t t = 0; t < T; ++t) simd::addInPlace(out.data(), &x[t * H], H);
+    float len = std::sqrt(simd::dot(out.data(), out.data(), H));
+    if (!(len > 0)) throw Error("embedding failed");
+    for (float& f : out) f /= len;
+    return out;
+}
+
+}  // namespace vs

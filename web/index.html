@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaultSearch</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header id="bar" hidden>
+  <span class="brand">VaultSearch</span>
+  <span class="who"><span id="who-name"></span><span id="who-level" class="level"></span></span>
+  <button id="audit-open" class="quiet" hidden>Audit log</button>
+  <button id="logout" class="quiet">Sign out</button>
+</header>
+
+<main id="login" hidden>
+  <h1>VaultSearch</h1>
+  <p class="lede">Ask a question. You will only ever see documents you are cleared to read.</p>
+  <form id="login-form">
+    <label for="user">User name</label>
+    <input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required maxlength="1024">
+    <button type="submit">Sign in</button>
+    <p id="login-error" class="error" role="alert"></p>
+  </form>
+  <section id="demo" hidden>
+    <h2>Demo people</h2>
+    <p>Sign in as different people and ask the same question to see how the answers change.</p>
+    <ul id="demo-list"></ul>
+  </section>
+</main>
+
+<main id="search" hidden>
+  <form id="search-form" role="search">
+    <label for="query" class="visually-hidden">Question</label>
+    <input id="query" type="search" placeholder="Ask a question or type an identifier such as AC-2(1)" maxlength="500" autocomplete="off">
+    <button type="submit">Search</button>
+    <fieldset>
+      <legend class="visually-hidden">Search by</legend>
+      <label><input type="radio" name="mode" value="hybrid" checked> Meaning and keywords</label>
+      <label><input type="radio" name="mode" value="semantic"> Meaning only</label>
+      <label><input type="radio" name="mode" value="keyword"> Keywords only</label>
+    </fieldset>
+  </form>
+  <div id="suggestions"></div>
+  <p id="status" role="status"></p>
+  <ol id="results"></ol>
+</main>
+
+<main id="audit" hidden>
+  <button id="audit-close" class="quiet">Back to search</button>
+  <h1>Audit log</h1>
+  <p id="audit-status" role="status"></p>
+  <div class="scroll"><table>
+    <thead><tr><th>Time (UTC)</th><th>Person</th><th>Action</th><th>Detail</th></tr></thead>
+    <tbody id="audit-rows"></tbody>
+  </table></div>
+</main>
+
+<dialog id="doc" aria-labelledby="doc-title">
+  <div class="doc-head">
+    <div><h2 id="doc-title"></h2><p id="doc-meta"></p></div>
+    <button id="doc-close" class="quiet">Close</button>
+  </div>
+  <div id="doc-text" tabindex="0"></div>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>

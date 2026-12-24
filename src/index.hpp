@@ -1,0 +1,119 @@
+// The searchable corpus, split into one shard per distinct access rule.
+//
+// Each shard has its own inverted index and vector matrix. A search receives an
+// AuthorizedView, which holds only the shards its user may read, so data the user may not
+// read is never touched: not scored, not counted in term statistics, not timed.
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "embedder.hpp"
+#include "policy.hpp"
+#include "threadpool.hpp"
+
+namespace vs {
+
+struct Document {
+    std::string id, title, source, text;
+    Acl acl;
+};
+
+struct Passage {
+    uint32_t begin = 0, end = 0;  // byte range in Document::text
+};
+
+struct EmbeddedDocument {
+    Document doc;
+    std::vector<Passage> passages;
+    std::vector<float> vectors;  // passages.size() * dim, unit length
+};
+
+std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens);
+EmbeddedDocument embedDocument(Document doc, const Embedder& model);
+
+struct Posting {
+    uint32_t doc;
+    uint32_t weight;  // body count + kTitleWeight * title count
+};
+
+class Shard {
+public:
+    static constexpr uint32_t kTitleWeight = 2;
+
+    Shard(Acl acl, std::vector<EmbeddedDocument> docs, size_t dim);
+
+    const Acl& acl() const { return acl_; }
+    size_t docCount() const { return docs_.size(); }
+    size_t passageCount() const { return passageDoc_.size(); }
+    uint64_t totalLength() const { return totalLength_; }
+    uint32_t length(uint32_t doc) const { return length_[doc]; }
+    const Document& doc(uint32_t i) const { return docs_[i]; }
+    const float* vector(size_t passage) const { return &vectors_[passage * dim_]; }
+    uint32_t passageDoc(size_t p) const { return passageDoc_[p]; }
+    const Passage& passage(size_t p) const { return passages_[p]; }
+    size_t firstPassage(uint32_t doc) const { return firstPassage_[doc]; }  // valid for doc == docCount()
+    std::span<const Posting> postings(std::string_view term) const;
+    const Document* find(std::string_view id) const;
+    EmbeddedDocument extract(uint32_t doc) const;
+
+private:
+    Acl acl_;
+    size_t dim_;
+    std::vector<Document> docs_;  // sorted by id
+    std::vector<Passage> passages_;
+    std::vector<uint32_t> passageDoc_;
+    std::vector<size_t> firstPassage_;
+    std::vector<float> vectors_;
+    std::vector<std::string> terms_;  // sorted
+    std::vector<size_t> termStart_;
+    std::vector<Posting> postings_;
+    std::vector<uint32_t> length_;
+    uint64_t totalLength_ = 0;
+};
+
+class AuthorizedView;
+
+class Index {
+public:
+    Index(size_t dim, Digest model) : dim_(dim), model_(model) {}
+    // Throws if two documents share an id.
+    static std::shared_ptr<const Index> build(std::vector<EmbeddedDocument> docs, size_t dim, const Digest& model,
+                                              ThreadPool& pool);
+
+    size_t dim() const { return dim_; }
+    const Digest& modelDigest() const { return model_; }
+    size_t docCount() const;
+    size_t passageCount() const;
+    size_t shardCount() const { return shards_.size(); }
+
+    // Administrative access to everything; used for ingest and storage, never for search.
+    std::vector<EmbeddedDocument> exportAll() const;
+    bool containsId(std::string_view id) const;
+
+    Bytes serialize() const;
+    static std::shared_ptr<const Index> deserialize(std::span<const uint8_t> data, ThreadPool& pool);
+
+private:
+    friend class AuthorizedView;
+    size_t dim_;
+    Digest model_;
+    std::vector<std::shared_ptr<const Shard>> shards_;
+};
+
+class AuthorizedView {
+public:
+    AuthorizedView(const Index& index, const AccessContext& who);
+
+    const std::vector<std::shared_ptr<const Shard>>& shards() const { return shards_; }
+    size_t docCount() const { return docCount_; }
+    double averageLength() const;
+    const Document* find(std::string_view id) const;  // null for "absent" and "not allowed" alike
+
+private:
+    std::vector<std::shared_ptr<const Shard>> shards_;
+    size_t docCount_ = 0;
+    uint64_t totalLength_ = 0;
+};
+
+}  // namespace vs

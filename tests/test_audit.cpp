@@ -1,0 +1,119 @@
+#include <fstream>
+
+#include "helpers.hpp"
+
+TEST_SUITE_BEGIN("audit");
+
+static std::vector<Bytes> frames(const fs::path& p) {
+    Bytes b = readFile(p);
+    std::vector<Bytes> out;
+    for (size_t i = 0; i < b.size();) {
+        uint32_t n;
+        std::memcpy(&n, &b[i], 4);
+        out.emplace_back(b.begin() + static_cast<ptrdiff_t>(i), b.begin() + static_cast<ptrdiff_t>(i + 4 + n));
+        i += 4 + n;
+    }
+    return out;
+}
+static void store(const fs::path& p, const std::vector<Bytes>& f) {
+    Bytes b;
+    for (auto& x : f) b.insert(b.end(), x.begin(), x.end());
+    writeFileAtomic(p, b);
+}
+
+TEST_CASE("records are chained, encrypted and shared between processes") {
+    TempDir t;
+    auto key = SecretKey::random();
+    AuditLog a(t.path, key), b(t.path, key);
+    a.initialize();
+    CHECK_THROWS_AS(b.initialize(), Error);
+    a.append("ann", "search", R"({"query":"nightjar"})");
+    b.append("bob", "login");
+    a.append("ann", "logout");
+    std::vector<std::string> seen;
+    auto s = b.verify([&](const std::string& r) { seen.push_back(nlohmann::json::parse(r)["actor"]); });
+    CHECK(s.records == 3);
+    CHECK(seen == std::vector<std::string>{"ann", "bob", "ann"});
+    CHECK(readTextFile(t.path / "audit.log").find("nightjar") == std::string::npos);
+}
+
+TEST_CASE("every kind of tampering is detected, and stops further use") {
+    TempDir t;
+    auto key = SecretKey::random();
+    AuditLog log(t.path, key);
+    log.initialize();
+    for (int i = 0; i < 6; ++i) log.append("u" + std::to_string(i), "x");
+    const fs::path file = t.path / "audit.log", head = t.path / "audit.head";
+    const auto good = frames(file);
+    REQUIRE(good.size() == 6);
+    auto expectBroken = [&](const char* what) {
+        CAPTURE(what);
+        CHECK_THROWS_AS(AuditLog(t.path, key).verify(), Error);
+        CHECK_THROWS_AS(AuditLog(t.path, key).append("x", "y"), Error);
+        store(file, good);
+        CHECK(AuditLog(t.path, key).verify().records == 6);
+    };
+    auto f = good;
+    f[2][50] ^= 1;
+    store(file, f);
+    expectBroken("edited");
+    f = good;
+    std::swap(f[1], f[2]);
+    store(file, f);
+    expectBroken("reordered");
+    f = good;
+    f.erase(f.begin() + 3);
+    store(file, f);
+    expectBroken("deleted from the middle");
+    f = good;
+    f.pop_back();
+    store(file, f);
+    expectBroken("cut at the end");
+    f = good;
+    f.insert(f.begin() + 1, good[0]);
+    store(file, f);
+    expectBroken("duplicated");
+    f = good;
+    f.back().resize(20);
+    store(file, f);
+    expectBroken("last acknowledged record torn");
+    store(file, {});
+    expectBroken("emptied");
+    fs::remove(head);
+    CHECK_THROWS_AS(AuditLog(t.path, key).verify(), Error);
+    fs::remove(file);  // removing everything does not look like a fresh start
+    CHECK_THROWS_AS(AuditLog(t.path, key).append("x", "y"), Error);
+}
+
+TEST_CASE("a write interrupted by a crash is cleaned up") {
+    TempDir t;
+    auto key = SecretKey::random();
+    AuditLog(t.path, key).initialize();
+    AuditLog(t.path, key).append("a", "x");
+    appendFileDurable(t.path / "audit.log", Bytes{200, 0, 0, 0, 1, 2, 3});  // torn, never acknowledged
+    AuditLog(t.path, key).append("b", "y");
+    CHECK(AuditLog(t.path, key).verify().records == 2);
+    // Crash after the record but before the counter: the record is kept.
+    Bytes head = readFile(t.path / "audit.head");
+    AuditLog(t.path, key).append("c", "z");
+    writeFileAtomic(t.path / "audit.head", head);
+    CHECK(AuditLog(t.path, key).verify().records == 3);
+    AuditLog(t.path, key).append("d", "z");
+    CHECK(AuditLog(t.path, key).verify().records == 4);
+}
+
+TEST_CASE("concurrent writers keep the chain intact") {
+    TempDir t;
+    auto key = SecretKey::random();
+    AuditLog shared(t.path, key);
+    shared.initialize();
+    std::vector<std::thread> th;
+    for (int i = 0; i < 4; ++i)
+        th.emplace_back([&, i] {
+            AuditLog own(t.path, key);  // like a separate process
+            for (int k = 0; k < 15; ++k) (i % 2 ? own : shared).append("t" + std::to_string(i), "x");
+        });
+    for (auto& x : th) x.join();
+    CHECK(shared.verify().records == 60);
+}
+TEST_SUITE_END();

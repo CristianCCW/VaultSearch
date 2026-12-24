@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC, os: ubuntu-24.04, args: "-DCMAKE_CXX_COMPILER=g++ -DVS_WERROR=ON" }
+          - { name: Linux Clang, os: ubuntu-24.04, args: "-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DVS_WERROR=ON" }
+          - { name: Address and UB sanitizers, os: ubuntu-24.04, args: "-DCMAKE_BUILD_TYPE=RelWithDebInfo -DVS_SANITIZE=address,undefined" }
+          - { name: Thread sanitizer, os: ubuntu-24.04, args: "-DCMAKE_BUILD_TYPE=RelWithDebInfo -DVS_SANITIZE=thread" }
+          - { name: Windows MSVC, os: windows-latest, args: "" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build ${{ matrix.args }}
+      - run: cmake --build build --config Release --parallel 4
+      - run: ctest --test-dir build -C Release --output-on-failure --parallel 2

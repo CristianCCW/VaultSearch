@@ -51,11 +51,13 @@ uint64_t savedRegisters() {
 }
 #endif
 
-Level detect() {
+// The best level up to `most`. The levels are not a strict ladder: some CPUs have AVX-512
+// VNNI without its 256-bit variant.
+Level detect(Level most) {
 #ifdef VS_X64
     unsigned r[4];
     cpuid(0, 0, r);
-    if (r[0] < 7) return Level::Scalar;
+    if (most < Level::Avx2 || r[0] < 7) return Level::Scalar;
     cpuid(1, 0, r);
     const bool fma = r[2] & (1u << 12), osxsave = r[2] & (1u << 27);
     if (!fma || !osxsave) return Level::Scalar;
@@ -64,13 +66,14 @@ Level detect() {
     const unsigned ebx = r[1], ecx = r[2], moreLeaves = r[0];
     if (!(ebx & (1u << 5)) || (saved & 0x06) != 0x06) return Level::Scalar;
     const bool avx512 = (ebx & (1u << 16)) && (ebx & (1u << 30)) && (ecx & (1u << 11));  // F, BW, VNNI
-    if (avx512 && (saved & 0xE6) == 0xE6) return Level::Avx512;
-    if (moreLeaves >= 1) {
+    if (most >= Level::Avx512 && avx512 && (saved & 0xE6) == 0xE6) return Level::Avx512;
+    if (most >= Level::AvxVnni && moreLeaves >= 1) {
         cpuid(7, 1, r);
         if (r[0] & (1u << 4)) return Level::AvxVnni;
     }
     return Level::Avx2;
 #else
+    (void)most;
     return Level::Scalar;
 #endif
 }
@@ -447,8 +450,8 @@ void addScalar(const uint8_t* x, const int8_t* panel, size_t groups, int32_t* su
 }  // namespace
 
 Level level() {
-    static const Level best = detect();
-    return std::min(best, static_cast<Level>(gLimit.load(std::memory_order_relaxed)));
+    static const Level best[] = {detect(Level::Scalar), detect(Level::Avx2), detect(Level::AvxVnni), detect(Level::Avx512)};
+    return best[gLimit.load(std::memory_order_relaxed)];
 }
 const char* backend() {
     switch (level()) {

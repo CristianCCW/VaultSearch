@@ -237,14 +237,15 @@ SearchEngine::SearchEngine(std::shared_ptr<const Embedder> model, std::shared_pt
         throw Error("the index was built with a different embedding model; ingest the documents again");
 }
 
-std::vector<Hit> SearchEngine::search(const AccessContext& who, std::string_view query, const SearchOptions& opt) const {
+std::vector<Hit> SearchEngine::search(const AccessContext& who, std::string_view query, const SearchOptions& opt,
+                                      Glossary::Match* match) const {
     if (query.size() > SearchOptions::kMaxQueryBytes) throw Error("query is too long");
     if (!uni::isValidUtf8(query)) throw Error("query is not valid UTF-8");
     if (query.find_first_not_of(" \t\r\n") == std::string_view::npos) return {};
     std::vector<float> vec;
     if (opt.mode != Mode::Keyword) {
         if (!model_) throw Error("no embedding model loaded");
-        vec = model_->embedQuery(query, &pool_);
+        vec = model_->embedQuery(query, &pool_, match);
     }
     return search(AuthorizedView(*index_, who), query, vec, opt);
 }

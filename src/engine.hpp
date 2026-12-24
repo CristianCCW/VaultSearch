@@ -45,7 +45,9 @@ class SearchEngine {
 public:
     SearchEngine(std::shared_ptr<const Embedder> model, std::shared_ptr<const Index> index, ThreadPool& pool);
 
-    std::vector<Hit> search(const AccessContext& who, std::string_view query, const SearchOptions& opt = {}) const;
+    // `match` receives the glossary entry the question was linked to, if any.
+    std::vector<Hit> search(const AccessContext& who, std::string_view query, const SearchOptions& opt = {},
+                            Glossary::Match* match = nullptr) const;
     // Same, with a precomputed query vector (benchmarks). Empty vector = keyword only.
     std::vector<Hit> search(const AuthorizedView& view, std::string_view query, const std::vector<float>& queryVector,
                             const SearchOptions& opt) const;

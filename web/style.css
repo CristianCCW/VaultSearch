@@ -46,6 +46,8 @@ fieldset input { accent-color: var(--accent); }
 #suggestions button { display: block; padding: 6px 0; font-weight: 500; color: var(--accent); background: none; border: 0; text-align: left; }
 #suggestions button:hover { text-decoration: underline; }
 #status { color: var(--soft); margin: 22px 0 6px; min-height: 1.5em; }
+#related { color: var(--soft); font-size: 14px; margin: 0 0 6px; }
+#related:empty { display: none; }
 #results { list-style: none; margin: 0; padding: 0; }
 #results li { padding: 18px 0; border-top: 1px solid var(--line); }
 #results h2 button { padding: 0; font: inherit; font-weight: 650; color: var(--accent); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }

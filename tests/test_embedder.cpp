@@ -1,14 +1,16 @@
 #include <cmath>
+#include <random>
 
 #include "helpers.hpp"
 
 TEST_SUITE_BEGIN("embedder");
 
-// The golden files were produced by the reference tokenizer and ONNX Runtime.
+// The golden files were produced by the reference tokenizer and a plain NumPy BERT that rounds
+// weights and inputs as the engine does (tools/convert_model.py).
 static nlohmann::json golden(const fs::path& modelFile) {
     return nlohmann::json::parse(readTextFile(kRoot / "tests/golden" / modelFile.stem().concat(".json")));
 }
-static const char* const kModels[] = {"models/arctic-embed-m.vsm", "models/gte-base.vsm"};
+static const char* const kModels[] = {"models/leaf-ir.vsm", "models/leaf-mt.vsm"};
 
 TEST_CASE("tokenizer and embeddings match the reference implementation") {
     for (const char* file : kModels) {
@@ -24,7 +26,8 @@ TEST_CASE("tokenizer and embeddings match the reference implementation") {
             auto got = enc.embed(text);
             auto want = c["embedding"].get<std::vector<float>>();
             REQUIRE(got.size() == want.size());
-            CHECK(simd::dot(got.data(), want.data(), got.size()) > 0.99999f);
+            // The last bit of a float decides how some inputs round, so a small distance remains.
+            CHECK(simd::dot(got.data(), want.data(), got.size()) > 0.997f);
             CHECK(std::abs(simd::dot(got.data(), got.data(), got.size()) - 1) < 1e-5f);
         }
     }
@@ -37,7 +40,8 @@ TEST_CASE("one dot product gives the average of the encoders' similarities") {
         auto a = e->embedQuery(q), b = e->embed(p);
         want += (simd::dot(a.data(), b.data(), a.size()) - e->cosineFloor()) / (1 - e->cosineFloor()) / 2;
     }
-    auto a = model()->embedQuery(q), b = model()->embed(p);
+    auto a = model()->embedQuestion(q), b = model()->embed(p);
+    model()->weigh(a);
     CHECK(model()->relevance(simd::dot(a.data(), b.data(), a.size())) == doctest::Approx(want).epsilon(1e-4));
 }
 
@@ -52,11 +56,78 @@ TEST_CASE("sharing one embedding between threads changes nothing") {
 TEST_CASE("every CPU code path agrees") {
     const std::string s = "Terminate access when an employee leaves the company";
     const auto best = model()->embed(s);
-    for (auto level : {simd::Level::Scalar, simd::Level::Avx2}) {
+    for (auto level : {simd::Level::Scalar, simd::Level::Avx2, simd::Level::AvxVnni}) {
         simd::limitTo(level);
         const auto other = model()->embed(s);
         simd::limitTo(simd::Level::Avx512);
-        CHECK(simd::dot(best.data(), other.data(), best.size()) > 1.99999f);
+        CHECK(simd::dot(best.data(), other.data(), best.size()) > 1.994f);
+    }
+}
+
+TEST_CASE("matrix products give the same bits on every CPU code path") {
+    std::mt19937 rng(8);
+    std::normal_distribution<float> normal;
+    for (size_t rows : {1u, 2u, 7u, 13u, 65u})
+        for (size_t k : {1u, 4u, 30u, 384u, 1537u}) {
+            const size_t n = 37;
+            std::vector<int8_t> w(k * n);
+            for (auto& x : w) x = static_cast<int8_t>(static_cast<int>(rng() % 255) - 127);
+            std::vector<float> scale(n), bias(n), x(rows * k);
+            for (auto* v : {&scale, &bias, &x})
+                for (float& f : *v) f = normal(rng);
+            for (size_t i = 0; i < k && rows > 1; ++i) x[i] = i % 2 ? 1.0f : -1.0f;  // the extreme codes throughout
+            simd::QuantizedMatrix m;
+            m.pack(w.data(), scale.data(), k, n);
+            const auto product = [&](simd::Level level) {
+                simd::limitTo(level);
+                simd::QuantizedRows r;
+                r.assign(x.data(), rows, k);
+                std::vector<float> out(rows * n);
+                simd::matmulColumns(r, m, bias.data(), out.data(), n, 0, 16);
+                simd::matmulColumns(r, m, bias.data(), out.data(), n, 16, n);
+                simd::limitTo(simd::Level::Avx512);
+                return out;
+            };
+            const auto want = product(simd::Level::Scalar);
+            for (auto level : {simd::Level::Avx2, simd::Level::AvxVnni, simd::Level::Avx512}) CHECK(product(level) == want);
+            // Close to the exact product: every input is off by at most half a step.
+            simd::QuantizedRows r;
+            r.assign(x.data(), rows, k);
+            for (size_t i = 0; i < rows; ++i)
+                for (size_t c = 0; c < n; ++c) {
+                    double exact = bias[c], total = 0;
+                    for (size_t p = 0; p < k; ++p) {
+                        exact += double(x[i * k + p]) * w[p * n + c] * double(scale[c]);
+                        total += std::abs(w[p * n + c] * double(scale[c]));
+                    }
+                    REQUIRE(std::abs(want[i * n + c] - exact) <= 0.51 * double(r.scale[i]) * total + 1e-3 * (1 + std::abs(exact)));
+                }
+        }
+}
+
+TEST_CASE("activation functions agree on every CPU code path") {
+    std::mt19937 rng(9);
+    std::normal_distribution<float> normal(0, 3);
+    for (size_t n : {1u, 8u, 15u, 16u, 200u, 384u}) {
+        std::vector<float> x(n), scale(n), shift(n);
+        for (auto* v : {&x, &scale, &shift})
+            for (float& f : *v) f = normal(rng);
+        const auto run = [&](simd::Level level) {
+            simd::limitTo(level);
+            auto a = x, b = x, c = x;
+            simd::gelu(a.data(), n);
+            simd::softmax(b.data(), n);
+            simd::layerNorm(c.data(), scale.data(), shift.data(), n);
+            simd::limitTo(simd::Level::Avx512);
+            a.insert(a.end(), b.begin(), b.end());
+            if (n > 1) a.insert(a.end(), c.begin(), c.end());
+            return a;
+        };
+        const auto want = run(simd::Level::Scalar);
+        for (auto level : {simd::Level::Avx2, simd::Level::Avx512}) {
+            const auto got = run(level);
+            for (size_t i = 0; i < want.size(); ++i) CHECK(std::abs(got[i] - want[i]) < 2e-5f * (1 + std::abs(want[i])));
+        }
     }
 }
 
@@ -65,7 +136,7 @@ TEST_CASE("shipped vectors match the model, and only that model") {
     auto docs = loadJsonl(kRoot / "data/internal/internal.jsonl");
     for (size_t i = 0; i < docs.size(); i += 10) {
         auto fresh = embedDocument(docs[i], *model()), cached = embedDocument(docs[i], *model(), &cache);
-        CHECK(simd::dot(fresh.vectors.data(), cached.vectors.data(), model()->dim()) > 1.9999f);
+        CHECK(simd::dot(fresh.vectors.data(), cached.vectors.data(), model()->dim()) > 1.99f);
     }
     CHECK(cache.find("something else") == nullptr);
     TempDir t;
@@ -80,13 +151,61 @@ TEST_CASE("shipped vectors match the model, and only that model") {
 }
 
 TEST_CASE("empty text and damaged model files are handled") {
-    CHECK(model()->embed("").size() == 1536);
+    CHECK(model()->embed("").size() == 1024);
     TempDir t;
-    Bytes b = readFile(kRoot / "models/gte-base.vsm");
+    Bytes b = readFile(kRoot / "models/leaf-ir.vsm");
     writeFileAtomic(t.path / "short", std::span(b).first(b.size() / 2));
     CHECK_THROWS_AS(Embedder(t.path / "short"), Error);
     b[0] ^= 1;
     writeFileAtomic(t.path / "magic", std::span(b).first(1000));
     CHECK_THROWS_AS(Embedder(t.path / "magic"), Error);
+}
+
+TEST_CASE("the glossary links everyday wording to official terms") {
+    const auto linked = [](const char* q) {
+        Glossary::Match m;
+        (void)model()->embedQuery(q, nullptr, &m);
+        return m.shown();
+    };
+    CHECK(linked("our files are locked and they want money").find("ransomware") != std::string::npos);
+    CHECK(linked("I want some time off").find("annual leave") != std::string::npos);
+    CHECK(linked("zebra crossing paint colours").empty());
+
+    // A linked question moves towards documents about the topic and stays on the same scale.
+    const char* q = "website overwhelmed by junk requests until it goes offline";
+    const auto doc = model()->embed("SC-5 Denial-of-service Protection. Limit the effects of denial-of-service attacks.");
+    auto plain = model()->embedQuestion(q);
+    model()->weigh(plain);
+    const auto with = model()->embedQuery(q);
+    const auto to = [&](const std::vector<float>& v) { return model()->relevance(simd::dot(v.data(), doc.data(), doc.size())); };
+    CHECK(to(with) > to(plain) + 0.05);
+    CHECK(to(with) <= 1);
+}
+
+TEST_CASE("glossary files are checked, and missing vectors are computed") {
+    TempDir t;
+    const auto write = [&](std::string_view s) {
+        writeFileAtomic(t.path / kGlossaryFile, {reinterpret_cast<const uint8_t*>(s.data()), s.size()});
+    };
+    write("# comment\r\n\r\nzebra husbandry | stripy horse care ; looking after zebras\r\n");
+    const Glossary g(t.path / kGlossaryFile, *model());
+    REQUIRE(g.size() == 1);
+    auto v = model()->embedQuestion("looking after zebras");
+    model()->weigh(v);
+    const auto m = g.apply(v, *model());
+    REQUIRE(m.terms);
+    CHECK(*m.terms == "zebra husbandry");
+    CHECK(m.weight == doctest::Approx(1));
+
+    Glossary::pack(t.path / kGlossaryFile, *model());
+    const Glossary packed(t.path / kGlossaryFile, *model());
+    auto a = model()->embedQuestion("care for a stripy horse"), b = a;
+    model()->weigh(a);
+    model()->weigh(b);
+    CHECK(g.apply(a, *model()).weight == doctest::Approx(packed.apply(b, *model()).weight).epsilon(1e-3));
+    for (const char* bad : {"no bar here", "| phrase", "terms |", "terms | ; ;", "x | \xff"}) {
+        write(bad);
+        CHECK_THROWS_AS(Glossary(t.path / kGlossaryFile, *model()), Error);
+    }
 }
 TEST_SUITE_END();

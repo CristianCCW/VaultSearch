@@ -2,8 +2,8 @@
 
 | Component | Version | Licence | Where |
 | --- | --- | --- | --- |
-| snowflake-arctic-embed-m-v1.5 weights and vocabulary (Snowflake), rounded to 8 bits | ONNX export, 2024 | Apache-2.0 | `models/` |
-| gte-base weights and vocabulary (Alibaba DAMO Academy, `thenlper/gte-base`), rounded to 8 bits | ONNX export, 2023 | MIT | `models/` |
+| mdbr-leaf-ir weights and vocabulary (MongoDB), rounded to 8 bits, output cut to 512 numbers | 2025 | Apache-2.0 | `models/leaf-ir.vsm` |
+| mdbr-leaf-mt weights and vocabulary (MongoDB), rounded to 8 bits, output cut to 512 numbers | 2025 | Apache-2.0 | `models/leaf-mt.vsm` |
 | Monocypher | 4.0.2 | BSD-2-Clause or CC0-1.0 | `third_party/monocypher` |
 | JSON for Modern C++ | 3.11.3 | MIT | `third_party/json` |
 | cpp-httplib | 0.72.0 | MIT | `third_party/httplib` |

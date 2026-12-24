@@ -45,7 +45,7 @@ add_custom_command(OUTPUT ${ASSETS}
   DEPENDS cmake/embed.cmake web/index.html web/app.js web/style.css VERBATIM)
 
 add_library(vault_core STATIC
-  src/app.cpp src/audit.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp
+  src/app.cpp src/audit.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/glossary.cpp
   src/index.cpp src/platform.cpp src/policy.cpp src/server.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
 target_include_directories(vault_core PUBLIC src)
 target_include_directories(vault_core SYSTEM PUBLIC third_party/json third_party/httplib)

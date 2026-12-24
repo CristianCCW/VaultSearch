@@ -24,10 +24,14 @@ public:
     }
     template <class T>
         requires std::is_trivially_copyable_v<T>
-    void array(const std::vector<T>& v) {
+    void array(std::span<const T> v) {
         put(static_cast<uint64_t>(v.size()));
         const auto* p = reinterpret_cast<const uint8_t*>(v.data());
         out_.insert(out_.end(), p, p + v.size() * sizeof(T));
+    }
+    template <class T>
+    void array(const std::vector<T>& v) {
+        array(std::span<const T>(v));
     }
     Bytes take() { return std::move(out_); }
 

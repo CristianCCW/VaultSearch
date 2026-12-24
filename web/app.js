@@ -84,13 +84,15 @@ async function search() {
   const mine = ++latest;
   $("suggestions").hidden = true;
   $("status").textContent = "Searching…";
+  $("related").textContent = "";
   try {
-    const { results, weak } = await call("/api/search", { query, mode });
+    const { results, weak, related } = await call("/api/search", { query, mode });
     if (mine !== latest) return;
     $("results").replaceChildren(...results.map(row));
     $("status").textContent = results.length
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
+    $("related").textContent = related ? "Also looked for: " + related.replaceAll("; ", ", ") : "";
   } catch (e) {
     if (mine === latest) { $("results").replaceChildren(); $("status").textContent = e.message; }
   }

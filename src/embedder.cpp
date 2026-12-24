@@ -36,7 +36,7 @@ Bytes readParts(const std::filesystem::path& file) {
 bool fromEarlierVersion(const std::filesystem::path& file) {
     char magic[8] = {};
     std::ifstream(file, std::ios::binary).read(magic, sizeof magic);
-    return std::memcmp(magic, "VSMODEL", 7) == 0 && magic[7] < '3';
+    return std::memcmp(magic, "VSMODEL", 7) == 0 && magic[7] < '4';
 }
 
 template <class F>
@@ -123,7 +123,7 @@ Encoder::Encoder(const std::filesystem::path& file) {
     const Bytes raw = readParts(file);
     digest_ = blake2b(raw);
     ByteReader r(raw);
-    if (std::memcmp(r.need(8), "VSMODEL3", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+    if (std::memcmp(r.need(8), "VSMODEL4", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
     vocab_ = r.get<uint32_t>();
     hidden_ = r.get<uint32_t>();
     size_t nLayers = r.get<uint32_t>();
@@ -131,10 +131,10 @@ Encoder::Encoder(const std::filesystem::path& file) {
     ffn_ = r.get<uint32_t>();
     maxPos_ = r.get<uint32_t>();
     maxSeq_ = r.get<uint32_t>();
-    clsPooling_ = r.get<uint32_t>() != 0;
+    out_ = r.get<uint32_t>();
     cosineFloor_ = r.get<float>();
     queryPrefix_ = r.str();
-    if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
+    if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !out_ || out_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
         !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_ ||
         !(cosineFloor_ >= 0 && cosineFloor_ < 1))
         throw Error("unsupported model configuration");
@@ -173,6 +173,8 @@ Encoder::Encoder(const std::filesystem::path& file) {
         dense(l.down, ffn_, hidden_);
         norm(l.outNorm);
     }
+    projection_.pack(readFloats(r, hidden_ * out_).data(), hidden_, out_, out_);
+    projectionShift_ = readFloats(r, out_);
     if (r.remaining()) throw Error("model file has trailing data");
 }
 
@@ -181,25 +183,16 @@ void Encoder::Table::addRow(size_t row, std::vector<float>::iterator out, size_t
     for (size_t i = 0; i < n; ++i) out[static_cast<ptrdiff_t>(i)] += scale[row] * static_cast<float>(c[i]);
 }
 
-void Encoder::apply(const Dense& d, const float* x, size_t rows, float* out, ThreadPool* pool) const {
+void Encoder::apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const {
     const size_t parts = pool ? std::min<size_t>(pool->threads(), 8) : 1;
     const size_t step = (d.w.n / parts + simd::kPanel - 1) / simd::kPanel * simd::kPanel;
     forEach(pool, (d.w.n + step - 1) / step, [&](size_t i) {
-        simd::matmulColumns(x, d.w.k, rows, d.w, out, d.w.n, i * step, std::min(d.w.n, (i + 1) * step));
+        simd::matmulColumns(x, d.w, d.b.data(), out, d.w.n, i * step, std::min(d.w.n, (i + 1) * step));
     });
-    for (size_t i = 0; i < rows; ++i) simd::addInPlace(out + i * d.w.n, d.b.data(), d.w.n);
 }
 
 void Encoder::normalize(const Norm& n, float* x, size_t rows) const {
-    for (size_t t = 0; t < rows; ++t, x += hidden_) {
-        double mean = 0, var = 0;
-        for (size_t i = 0; i < hidden_; ++i) mean += x[i];
-        mean /= static_cast<double>(hidden_);
-        for (size_t i = 0; i < hidden_; ++i) var += (x[i] - mean) * (x[i] - mean);
-        float inv = static_cast<float>(1.0 / std::sqrt(var / static_cast<double>(hidden_) + 1e-12));
-        float m = static_cast<float>(mean);
-        for (size_t i = 0; i < hidden_; ++i) x[i] = (x[i] - m) * inv * n.scale[i] + n.shift[i];
-    }
+    for (size_t t = 0; t < rows; ++t) simd::layerNorm(x + t * hidden_, n.scale.data(), n.shift.data(), hidden_);
 }
 
 std::vector<float> Encoder::embedQuery(std::string_view question, ThreadPool* pool) const {
@@ -219,6 +212,7 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
         simd::PackedMatrix pk, pv;
     };
     std::vector<HeadScratch> scratch(heads_);
+    simd::QuantizedRows rows;
     for (size_t t = 0; t < T; ++t) {
         const auto row = x.begin() + static_cast<ptrdiff_t>(t * H);
         std::copy(typeEmb_.begin(), typeEmb_.end(), row);
@@ -229,9 +223,10 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
 
     const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
     for (const Layer& l : layers_) {
-        apply(l.q, x.data(), T, q.data(), pool);
-        apply(l.k, x.data(), T, k.data(), pool);
-        apply(l.v, x.data(), T, v.data(), pool);
+        rows.assign(x.data(), T, H);
+        apply(l.q, rows, q.data(), pool);
+        apply(l.k, rows, k.data(), pool);
+        apply(l.v, rows, v.data(), pool);
         std::vector<float>& ctx = up;  // scratch: ffn_ >= hidden_ is not assumed
         ctx.resize(T * std::max(ffn_, H));
         forEach(pool, heads_, [&](size_t h) {
@@ -239,28 +234,33 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
             kt.resize(T * dh);
             att.resize(T * T);
             for (size_t t = 0; t < T; ++t)
-                for (size_t i = 0; i < dh; ++i) kt[i * T + t] = k[t * H + h * dh + i];
+                for (size_t i = 0; i < dh; ++i) kt[i * T + t] = scale * k[t * H + h * dh + i];
             pk.pack(kt.data(), dh, T, T);
             simd::matmul(&q[h * dh], H, T, pk, att.data(), T);
-            for (float& a : att) a *= scale;
             for (size_t t = 0; t < T; ++t) simd::softmax(&att[t * T], T);
             pv.pack(&v[h * dh], T, dh, H);
             simd::matmul(att.data(), T, T, pv, &ctx[h * dh], H);
         });
-        apply(l.attnOut, ctx.data(), T, y.data(), pool);
+        rows.assign(ctx.data(), T, H);
+        apply(l.attnOut, rows, y.data(), pool);
         simd::addInPlace(x.data(), y.data(), T * H);
         normalize(l.attnNorm, x.data(), T);
 
-        apply(l.up, x.data(), T, up.data(), pool);
+        rows.assign(x.data(), T, H);
+        apply(l.up, rows, up.data(), pool);
         simd::gelu(up.data(), T * ffn_);
-        apply(l.down, up.data(), T, y.data(), pool);
+        rows.assign(up.data(), T, ffn_);
+        apply(l.down, rows, y.data(), pool);
         simd::addInPlace(x.data(), y.data(), T * H);
         normalize(l.outNorm, x.data(), T);
     }
 
-    std::vector<float> out(H, 0.0f);
-    for (size_t t = 0; t < (clsPooling_ ? 1 : T); ++t) simd::addInPlace(out.data(), &x[t * H], H);
-    float len = std::sqrt(simd::dot(out.data(), out.data(), H));
+    std::vector<float> mean(H), out(out_);
+    for (size_t t = 0; t < T; ++t) simd::addInPlace(mean.data(), &x[t * H], H);
+    for (float& f : mean) f /= static_cast<float>(T);
+    simd::matmul(mean.data(), H, 1, projection_, out.data(), out_);
+    simd::addInPlace(out.data(), projectionShift_.data(), out_);
+    float len = std::sqrt(simd::dot(out.data(), out.data(), out.size()));
     if (!(len > 0)) throw Error("embedding failed");
     for (float& f : out) f /= len;
     return out;
@@ -286,6 +286,8 @@ Embedder::Embedder(const std::filesystem::path& source) {
         digests.insert(digests.end(), e.digest().begin(), e.digest().end());
     }
     digest_ = blake2b(digests);
+    // The digest leaves the glossary out: it affects questions only, so stored vectors stay valid.
+    if (std::filesystem::exists(source / kGlossaryFile)) glossary_.emplace(source / kGlossaryFile, *this);
 }
 
 std::vector<float> Embedder::embed(std::string_view text) const {
@@ -298,17 +300,30 @@ std::vector<float> Embedder::embed(std::string_view text) const {
     return out;
 }
 
-std::vector<float> Embedder::embedQuery(std::string_view question, ThreadPool* pool) const {
+std::vector<float> Embedder::embedQuestion(std::string_view question, ThreadPool* pool) const {
     std::vector<std::vector<float>> vecs(parts_.size());
-    forEach(pool, parts_.size(), [&](size_t i) {
-        vecs[i] = parts_[i]->embedQuery(question, pool);
-        const double w = 1 / (1 - parts_[i]->cosineFloor()) / static_cast<double>(parts_.size());
-        for (float& f : vecs[i]) f *= static_cast<float>(w);
-    });
+    forEach(pool, parts_.size(), [&](size_t i) { vecs[i] = parts_[i]->embedQuery(question, pool); });
     std::vector<float> out;
     out.reserve(dim_);
     for (auto& v : vecs) out.insert(out.end(), v.begin(), v.end());
     return out;
+}
+
+void Embedder::weigh(std::vector<float>& question) const {
+    size_t at = 0;
+    for (auto& e : parts_) {
+        const auto w = static_cast<float>(1 / (1 - e->cosineFloor()) / static_cast<double>(parts_.size()));
+        for (size_t i = 0; i < e->dim(); ++i) question[at++] *= w;
+    }
+}
+
+std::vector<float> Embedder::embedQuery(std::string_view question, ThreadPool* pool, Glossary::Match* match) const {
+    std::vector<float> v = embedQuestion(question, pool);
+    weigh(v);
+    Glossary::Match m;
+    if (glossary_) m = glossary_->apply(v, *this);
+    if (match) *match = m;
+    return v;
 }
 
 void Embedder::normalize(std::vector<float>& v) const {

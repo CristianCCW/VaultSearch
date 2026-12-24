@@ -5,11 +5,13 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
+#include "glossary.hpp"
 #include "simd.hpp"
 #include "threadpool.hpp"
 
@@ -40,7 +42,7 @@ public:
     Encoder(const Encoder&) = delete;
     Encoder& operator=(const Encoder&) = delete;
 
-    size_t dim() const { return hidden_; }
+    size_t dim() const { return out_; }
     size_t maxTokens() const { return maxSeq_; }
     const Digest& digest() const { return digest_; }  // identifies the exact weights and vocabulary
     const WordPiece& tokenizer() const { return tok_; }
@@ -71,18 +73,19 @@ private:
         Dense q, k, v, attnOut, up, down;
         Norm attnNorm, outNorm;
     };
-    void apply(const Dense& d, const float* x, size_t rows, float* out, ThreadPool* pool) const;
+    void apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const;
     void normalize(const Norm& n, float* x, size_t rows) const;
 
-    bool clsPooling_ = false;
     std::string queryPrefix_;
     float cosineFloor_ = 0;
-    size_t vocab_ = 0, hidden_ = 0, heads_ = 0, ffn_ = 0, maxPos_ = 0, maxSeq_ = 0;
+    size_t vocab_ = 0, hidden_ = 0, out_ = 0, heads_ = 0, ffn_ = 0, maxPos_ = 0, maxSeq_ = 0;
     WordPiece tok_;
     Table wordEmb_, posEmb_;
     std::vector<float> typeEmb_;
     Norm embNorm_;
     std::vector<Layer> layers_;
+    simd::PackedMatrix projection_;  // from the hidden size to out_
+    std::vector<float> projectionShift_;
     Digest digest_{};
 };
 
@@ -91,7 +94,8 @@ private:
 // side; a query vector is weighted so that one dot product yields the averaged similarity.
 class Embedder {
 public:
-    // A model file, or a directory whose .vsm files are all used, in name order.
+    // A model file, or a directory whose .vsm files are all used, in name order. A glossary.txt
+    // in the directory is used as well.
     explicit Embedder(const std::filesystem::path& modelFileOrDirectory);
 
     size_t dim() const { return dim_; }
@@ -100,7 +104,11 @@ public:
     const std::vector<std::unique_ptr<const Encoder>>& encoders() const { return parts_; }
 
     std::vector<float> embed(std::string_view text) const;
-    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr) const;
+    // The vector to search with: the question, moved towards a matching glossary entry.
+    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr,
+                                  Glossary::Match* match = nullptr) const;
+    std::vector<float> embedQuestion(std::string_view question, ThreadPool* pool = nullptr) const;  // each part unit length
+    void weigh(std::vector<float>& question) const;  // so that one dot product averages the encoders
     // Similarity on a 0..1 scale, where 0 means unrelated, from a query-passage dot product.
     double relevance(float dot) const { return std::max(0.0, static_cast<double>(dot) - offset_); }
     void normalize(std::vector<float>& passageVector) const;  // makes each encoder's part unit length
@@ -109,6 +117,7 @@ private:
     std::vector<std::unique_ptr<const Encoder>> parts_;
     size_t dim_ = 0;
     double offset_ = 0;
+    std::optional<Glossary> glossary_;
     Digest digest_{};
 };
 

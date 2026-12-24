@@ -107,45 +107,38 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
         }
     }
     IngestResult res;
-    vault.updateIndex(pool, [&](const Index& old) {
-        std::map<std::string, EmbeddedDocument> all;
-        for (auto& e : old.exportAll()) {
-            std::string id = e.doc.id;
-            all.emplace(std::move(id), std::move(e));
-        }
+    vault.updateIndex(pool, [&](const Index& old) -> std::shared_ptr<const Index> {
         const bool sameModel = old.modelDigest() == model.digest();
+        std::vector<EmbeddedDocument> put;
         std::vector<Document> todo;
         std::vector<std::string> changed;
         for (auto& d : docs) {
             d.acl.normalize();
-            auto it = all.find(d.id);
-            bool exists = it != all.end();
-            bool sameText = exists && sameModel && it->second.doc.title == d.title && it->second.doc.text == d.text;
-            if (sameText && it->second.doc.acl == d.acl && it->second.doc.source == d.source) {
+            auto now = old.extract(d.id);
+            const bool sameText = now && sameModel && now->doc.title == d.title && now->doc.text == d.text;
+            if (sameText && now->doc.acl == d.acl && now->doc.source == d.source) {
                 ++res.unchanged;
                 continue;
             }
-            ++(exists ? res.updated : res.added);
+            ++(now ? res.updated : res.added);
             changed.push_back(d.id);
-            if (sameText) it->second.doc = d;
-            else todo.push_back(d);
+            if (sameText) {
+                now->doc = d;
+                put.push_back(std::move(*now));
+            } else {
+                todo.push_back(d);
+            }
         }
         if (!sameModel)  // a new model invalidates every stored vector
-            for (auto& [id, e] : all)
-                if (!ids.contains(id)) todo.push_back(e.doc);
+            for (auto& e : old.exportAll())
+                if (!ids.contains(e.doc.id)) todo.push_back(std::move(e.doc));
         res.embedded = todo.size();
-        for (auto& e : embedAll(std::move(todo), model, pool, progress, cache)) {
-            std::string id = e.doc.id;
-            all.insert_or_assign(std::move(id), std::move(e));
-        }
-        std::vector<EmbeddedDocument> next;
-        next.reserve(all.size());
-        for (auto& [id, e] : all) next.push_back(std::move(e));
+        for (auto& e : embedAll(std::move(todo), model, pool, progress, cache)) put.push_back(std::move(e));
         json detail = {{"added", res.added}, {"updated", res.updated}, {"unchanged", res.unchanged}};
         if (changed.size() <= 1000) detail["ids"] = changed;
-        auto index = Index::build(std::move(next), model.dim(), model.digest(), pool);
+        auto next = sameModel ? old.with(std::move(put), {}, pool) : Index::build(std::move(put), model.dim(), model.digest(), pool);
         vault.audit().append("operator", "index.ingest", detail.dump());
-        return index;
+        return next;
     });
     return res;
 }

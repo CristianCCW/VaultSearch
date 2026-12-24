@@ -1,0 +1,238 @@
+# Plain-language glossary: what people say | what documents call it.
+# Each line: official terms, separated by ";", then "|", then everyday ways to say it, separated by ";".
+# --- Accounts and access
+account management; user accounts | make a login for a new person; get rid of old logins; someone still has a login they no longer need; who has an account; set up a user; accounts nobody uses any more
+access enforcement; access control; authorization decisions | who is allowed to see what; block people from things they should not open; only let the right people in; I cannot open this file, no permission
+information flow enforcement; flow control | control where information is allowed to go; stop data moving between networks
+separation of duties; segregation of duties; dual authorization | the same person must not do both halves of a job; two people have to sign off; nobody should control a whole process alone; one worker asks and a different worker says yes; it takes two people to do something risky
+least privilege; privileged accounts | only give people the access they need for their job; too many people are admins; normal users should not have admin rights; keep powers as small as possible
+unsuccessful logon attempts; account lockout | locked out after typing the password wrong; someone keeps guessing the login; I got my password wrong a few times; block an account after failed tries
+system use notification; warning banner | message on the screen before you sign in; warning that you are being monitored
+previous logon notification | show me when I last signed in; tell me if somebody else used my account
+concurrent session control | being signed in on several computers at once; limit how many times one person can be logged in
+device lock; session lock | screen locks when I walk away; leaving my computer unattended; computer asks for the password after sitting idle
+session termination | log people out automatically; sign out after a while of doing nothing
+permitted actions without identification or authentication | things you can do without signing in; what guests can see without an account
+security and privacy attributes; security labels | tag files with how sensitive they are; label information
+remote access; virtual private network | get into work systems from home; connect to the office from a hotel; work from somewhere else; connect from outside the building
+wireless access; wireless network | wifi rules; is the office wifi safe; join the wifi
+access control for mobile devices; bring your own device | rules for phones and tablets; read work email on my own phone; my own mobile for the job; lost phone with company email on it
+use of external systems | use my home computer for work; put work files on a personal machine or cloud account
+information sharing; information exchange agreements | can I give this to a partner company; pass information to people outside; agreement before two organizations connect systems
+publicly accessible content | who checks what goes on our public website; posting something private online by mistake
+data mining protection | someone copying the whole database bit by bit; stop bulk scraping
+reference monitor | one always-on checkpoint nobody can skip
+identification and authentication; multi-factor authentication | prove who you are when you sign in; code on my phone when logging in; two step login; a second check besides the password
+device identification and authentication | make sure a computer is really ours before it joins the network; only known machines can connect
+identifier management | usernames; do not give an old username to a new person
+authenticator management; password-based authentication | rules for choosing a password; how long must a password be; change my password; using the same password everywhere; default password still set
+password managers | app that stores your passwords; I cannot remember all my logins
+no embedded unencrypted static authenticators; secrets handling; secrets management | password sitting in source code; keys committed to the code repository; where do programmers keep API keys; hard coded login
+authentication feedback | show dots instead of the password; hide what I type when signing in
+adaptive authentication | extra checks when a sign in looks odd; login from a strange country
+re-authentication | sign in again before doing something sensitive; ask for the password a second time; confirm it is still you
+identity proofing | check somebody's ID before giving them an account; make sure a new user is a real person; show a passport or driving licence
+identity providers; single sign-on; authorization servers | one login for everything; sign in once for all apps
+service identification and authentication | programs proving who they are to each other
+access agreements; nondisclosure agreements; confidentiality agreement | sign papers before getting access; promise not to tell anyone; keep quiet about company secrets; paper that says I cannot talk about the project
+rules of behavior; acceptable use | what am I allowed to do on my work computer; agree to follow the rules for using systems; can I use the internet for private things; watch videos on the company laptop
+# --- Awareness and people
+literacy training and awareness; security awareness training | teach employees about online dangers; yearly security class; staff need to know the basics of staying safe online
+social engineering; phishing | trick email; fake message pretending to be the boss; somebody called pretending to be IT; suspicious link; email asking for my login; con people into giving information
+role-based training | special lessons for people with security jobs; training that fits your job
+training records | proof that people took the class; who has finished their training
+insider threat program; insider threat | an employee stealing from us; worker who turns against the company; dishonest colleague; someone inside leaking things
+personnel screening; background checks | look into someone's past before giving them the job; criminal record check for new staff; vet people before they start
+personnel termination; offboarding | someone quits or gets fired; last day at work; hand back the laptop and badge; take away access when a person leaves
+personnel transfer | somebody moves to another team; changing jobs inside the company
+external personnel security; contractors | rules for temps and agency workers; people who work here but are not employees
+personnel sanctions; disciplinary process | what happens if I break the rules; punishment for ignoring the security policy; get in trouble
+position risk designation; position descriptions | how risky is this job; write security duties into the job description
+security and privacy workforce | find and grow people with security skills
+# --- Audit
+event logging; audit events | which actions should be recorded; keep track of what happens on the system; decide what gets logged
+content of audit records | what details go in a log entry; who, what, when and where
+audit log storage capacity | the log disk is full; not enough room for logs
+response to audit logging process failures | what if recording stops working; logging broke and nobody noticed
+audit record review, analysis, and reporting | look through the logs for anything odd; check the records regularly; a person needs to go over the log files
+audit record reduction and report generation | search through a mountain of logs; turn logs into something readable
+time stamps; system time synchronization | clocks do not agree; every computer should have the same time; exact time of an event
+protection of audit information | stop someone deleting the logs; cover their tracks; records of activity must not be changed; hide what they did by editing history
+non-repudiation | they cannot deny they did it; prove who sent something; sign it so you cannot take it back
+audit record retention; records retention | how long do we keep logs; how long must we save paperwork; when can I throw old files away; delete old records
+session audit | record everything a user does on the screen; watch what someone types
+monitoring for information disclosure | find out if our information was posted online; look for leaks on the web
+# --- Assessment and authorization
+control assessments; independent assessors | have an outsider test our protections; are our defences actually working; bring in a third party for a security check-up; grade our security
+plan of action and milestones | list of weaknesses and when they will be fixed; track open security gaps; what still needs fixing and by when
+authorization; authorizing official | a boss accepts the risk and lets the system go live; permission to start using a new system
+continuous monitoring | keep checking all the time and not once a year; always know how secure we are
+penetration testing; red team exercises | pay hackers to break in; friendly hackers; pretend to attack ourselves; try to break into our own systems
+# --- Configuration
+baseline configuration | the standard setup for every machine; record how a system is built; keep notes of the approved setup; document our setup
+configuration change control; change management | who has to approve a change; steps before changing a live system; can I push an update tonight; no updates over the holidays; release freeze
+impact analyses; security impact analysis | consider what could go wrong before changing something; check that a change does not make things less safe
+separate test environments; development and production environments | try things out away from the real system; keep practice copies away from real customers
+access restrictions for change | who is allowed to change the system
+configuration settings; hardening | safest settings; lock down a computer; turn on secure options
+least functionality | switch off things we do not need; close unused features and ports; remove extra services
+authorized software; unauthorized software; allow-by-exception | list of allowed apps; block programs that are not approved
+user-installed software | can I install an app myself; download a game onto my work laptop; staff adding their own programs
+system component inventory; asset inventory; asset management | list of all our computers; what equipment do we own; count every device; find machines we forgot about
+software usage restrictions; software licenses; open-source software | pirated programs; do we have enough licences; are we allowed to copy this software
+third-party libraries; reuse existing software; open-source components | use somebody else's code in ours; free code found on the internet; add a package to the project
+information location | which machines hold our private information; where do we keep customer data; which country is our data in
+signed components; digital signatures; code signing; software release integrity | check that software really comes from the maker; make sure an update is not fake; was this file altered on the way
+# --- Continuity
+contingency plan; business continuity plan; disaster recovery | keep working after a disaster; plan for when everything goes wrong; the building is gone, now what; flood or storm closes the office
+contingency plan testing; contingency training | practise the disaster plan; does our emergency plan actually work
+alternate storage site | second place for copies far away; keep spare copies in a different town
+alternate processing site | another location to run our systems from; move to a different data centre
+telecommunications services; alternate communications | the phone and internet lines go down; a second internet provider; how do we talk if email is down
+system backup; backup and restore | make copies in case we lose files; get back a file I deleted; undo losing my work; copies of important data
+system recovery and reconstitution | bring everything back after a crash; get systems running again
+safe mode; fail-safe procedures | run with only the bare minimum when there is trouble; shut down gently when something fails
+fail in known state; fail secure | if it breaks it should stay locked; a crash must not expose anything; stay safe when it stops working
+predictable failure prevention; standby components | swap parts before they wear out; have a spare ready to take over
+# --- Incidents
+incident response plan; incident handling | we have been hacked, what now; steps after a break-in; deal with a cyber attack; somebody got into our systems
+incident response testing; incident response training; simulated events | fire drill for a cyber attack; practise dealing with hackers; play out a pretend break-in
+incident reporting | who do I tell about something suspicious; report a security problem; I think I clicked on something bad
+incident response assistance; service desk; help desk | who can help me with a computer problem; my computer is not working; ask IT for help
+information spillage response; data spill | private file ended up where it should not be; emailed confidential papers to the wrong person; classified information on an unapproved computer
+security operations center; security operations; monitoring shifts | people on duty day and night looking for attacks; night shift that watches alerts
+ransomware; malware incident | our files are locked and they want money; pay to get our files back; computers held hostage
+data breach notification | tell customers their details were stolen; who must be told after a leak
+# --- Maintenance
+controlled maintenance; timely maintenance; preventive maintenance | repair equipment; look after machines regularly; fix things before they fail; servicing hardware
+maintenance tools | check the gadgets a repair person brings; tools used to fix systems
+nonlocal maintenance; remote maintenance | repair a machine from another place; support person takes over my computer over the internet; log in from afar to fix something
+maintenance personnel | repair people from another company; who may work on our equipment; watch the technician while they work
+# --- Media
+media access; media storage | lock away disks and paper files; who can take a USB drive from the cupboard
+media marking | write on the box how secret it is; stickers on confidential papers
+media transport | carry disks to another building; send a hard drive by courier; move paper files safely
+media sanitization; media disposal; component disposal | erase a computer before giving it away; shred papers; throw out an old phone; get rid of old equipment; wipe a drive so nothing can be recovered; recycle old laptops
+media use; removable media; portable storage devices | can I use a USB stick; found a memory stick in the car park; plug in an external disk
+information in shared system resources; object reuse | leftovers from the last user; clear memory so the next program cannot see it
+# --- Physical
+physical access control; physical access authorizations | who can get into the building; keys and door cards; unlocked server room; someone following me through the door; tailgating
+monitoring physical access; video surveillance; intrusion alarms | security cameras; burglar alarm; film who comes in; guards keeping an eye on the entrance
+visitor access records; visitors; badges | guests signing in at reception; someone is coming to visit me at the office; walk around with a guest; forgot my badge
+access control for output devices | papers left lying at the printer; people looking at my screen; somebody could pick up my printout
+access control for transmission; power equipment and cabling | someone cutting or tapping our cables; protect wires
+emergency shutoff | switch everything off at once; kill the power fast in an emergency
+emergency power; uninterruptible power supply | the lights went out; electricity fails; generator and batteries when the power is out
+emergency lighting | lights to find the way out during a blackout
+fire protection; fire suppression; evacuation | the fire alarm is ringing; get out of the building; where do we meet outside
+environmental controls | server room is too hot; keep the machines cool; temperature and damp
+water damage protection | burst pipe over the servers; leak in the ceiling
+delivery and removal | boxes and equipment coming in or going out; taking a computer out of the building
+alternate work site; telework | rules for working at home; work from my kitchen table; home office
+asset monitoring and tracking | know where our equipment is right now; find a missing laptop
+facility location; location of system components | pick a safe place for the building; do not put servers where it floods
+electromagnetic emanations; information leakage; tempest | spy on a screen through the wall; signals leaking from equipment
+technical surveillance countermeasures | look for hidden microphones; is the meeting room bugged
+# --- Planning and programme
+system security and privacy plans | write down how a system is protected; the security paperwork for a system
+security and privacy architectures; defense-in-depth; layered defenses | more than one line of defence; if one lock fails there is another; several barriers
+central management | control all protections from one place
+information security program leadership; senior agency information security officer | the head of security; who is responsible for keeping us safe; the top security person
+security and privacy resources; budget planning | money for security; how much can we spend next year; put it in the budget
+measures of performance; metrics | how do we know security is getting better; numbers that show progress
+risk management strategy; risk framing; risk tolerance | how risky may we be; our overall approach to risk
+risk assessment | what could go wrong and how badly; how much would it hurt us; how likely is an attack
+security categorization; data classification | how sensitive is this information; decide which data matters most; how much damage if this leaks; what counts as confidential; can I share this file
+risk response | what to do about a risk once we know about it; accept it, fix it or pass it on
+criticality analysis; critical infrastructure | which parts can we not live without; most important systems
+threat hunting | search for attackers who already got in; look for hidden hackers inside the network
+threat awareness program; threat intelligence; information sharing groups | swap warnings about hackers with other firms; learn what attackers are up to; tip-offs about new attacks
+security alerts, advisories, and directives | warnings about new dangers; news that there is a new bug everyone must fix
+governance; policy and procedures; roles and responsibilities | who decides; written rules; who does what
+legal, regulatory, and contractual requirements | what does the law say we must do; rules we have to obey; obligations we signed up to
+complaint management; workplace complaints | I want to complain; someone was unfair to me; colleague is bullying me; harassment at work
+supply chain risk management; supplier assessments; supplier security | can we trust this supplier; look into a company before we buy; is the firm that sells to us safe; a weakness at one of our vendors
+acquisition process; supplier contracts | put security in the contract; what must a seller promise us
+external system services; cloud services | another company runs this for us; rent computers from a cloud company
+component authenticity; counterfeit components; provenance | fake parts; is this chip genuine; where did this part come from
+tamper resistance and detection; inspection of systems or components | someone opened the box and changed it; see whether equipment was messed with
+# --- Privacy
+consent | say yes before you use my information; get someone's agreement; do I have to agree
+consent revocation | I no longer agree; take back my permission; withdraw a yes I gave earlier
+privacy notice | tell people why we collect their details; explain what happens to personal information; let customers know what we do with data
+personally identifiable information processing purposes; purpose limitation | only use personal details for the reason we got them; use data for something else
+minimization of personally identifiable information; data minimization | do not ask for more details than necessary; keep as little private information as possible; delete personal details we do not need
+individual access; privacy requests; amendment of records | what do you know about me; send me my data; delete everything about me; fix wrong details about me
+accounting of disclosures | list of who my information was given to
+privacy impact assessments | could this project hurt people's privacy; check privacy before building
+privacy program leadership; privacy officer | who is in charge of protecting personal data
+de-identification; anonymization; pseudonymization | remove names from the data; hide who the people are; make records anonymous
+personally identifiable information quality | keep people's details correct; wrong address on file
+special categories of information; social security numbers | very private details like health or religion; asking for a social security number
+computer matching requirements | compare lists of people between agencies
+# --- Development
+system development life cycle; secure software development | build safe software from the start; think about security while making a product
+developer testing and evaluation; code review; static code analysis | check the code for mistakes; have somebody read my code; find bugs before release; test a program before shipping
+secure coding practices | write code that is hard to break
+developer configuration management; protect all forms of code | who can touch the source code; stop strangers changing our code; keep every version of the code
+threat modeling; design review; security requirements | imagine how someone would attack our design; decide on protections before building
+unsupported system components | old software with no more updates; the maker stopped fixing it; still running an ancient version
+system documentation | the manual; instructions for administrators
+vulnerability disclosure; vulnerability response; root cause analysis | a stranger tells us about a bug in our product; find why the bug happened so it does not come back
+flaw remediation; patch management; security updates | install updates; fix known bugs quickly; how fast must we patch
+vulnerability monitoring and scanning; vulnerabilities register | look for weak spots in our systems; list of holes we have not fixed; which bugs are still open
+information input validation | users typing garbage into a box; check form input; stop bad text from breaking the app; injection attack
+error handling | error messages that give away too much; what should the app say when it fails
+memory protection; process isolation | keep one program out of another program's space; stop code running where it should not
+service ownership; on-call | who do I wake up when the service is down; who looks after this system; phone someone at night
+# --- System and communications protection
+denial-of-service protection; resource availability; distributed denial of service | site knocked offline by too many requests; flood us with traffic; server overloaded on purpose; bots hammering the website
+boundary protection; firewall; managed interfaces | wall between us and the internet; keep outsiders out of our network; filter what comes in
+network segmentation; system partitioning; subnetworks | split the network into pieces; keep machines apart so trouble does not spread
+prevent exfiltration; data loss prevention | stop files being smuggled out; staff sending our data to themselves; large downloads before quitting; secretly copying files out
+transmission confidentiality and integrity; encryption in transit | nobody can listen in while data is being sent; protect data on its way over the network; scramble messages as they travel; send a file safely
+protection of information at rest; disk encryption | stolen laptop, can they read the files; scramble saved files; lock data on a hard drive so thieves cannot read it
+cryptographic key establishment and management; key management | look after the secret codes; change encryption keys; lost the key to encrypted data
+cryptographic protection | which kind of encryption should we use; approved ways of scrambling data
+public key infrastructure certificates | website certificate ran out; browser says the site is not trusted
+network disconnect | hang up the connection when finished
+collaborative computing devices | camera or microphone switched on without me knowing; is the webcam watching me; video meeting equipment
+mobile code | little programs that run inside web pages; scripts in the browser
+secure name/address resolution service | someone sends me to a fake site when I type the address; internet address book
+session authenticity | someone taking over my logged in session
+decoys; honeypots; concealment and misdirection | set a trap for hackers; bait system; fool attackers with fake things
+detonation chambers; sandboxing | open a dodgy attachment somewhere safe; try a suspicious program in a locked room; test a file where it can do no harm
+operations security | small clues that give away our plans
+port and i/o device access | block the USB sockets; close off plugs on the computer
+wireless link protection | jam the radio signal
+sensor capability and data | phone tracking where I am; microphones and location on devices
+covert channel analysis | secret ways to sneak information out
+heterogeneity; diversity | do not use the same product everywhere so one bug does not hit all
+non-persistence; information refresh | start fresh from a clean copy every time
+# --- System integrity
+malicious code protection; antivirus | virus on my computer; keep out malware; harmful programs; my pc is infected
+system monitoring; intrusion detection; anomalies | notice when something odd happens on our systems; get an alert during an attack; spot hackers in the network; unusual traffic
+spam protection | too much junk email; unwanted messages
+software, firmware, and information integrity; integrity verification | has anyone changed this program; notice when files were altered; find out if software was messed with
+security and privacy function verification | check that the protections are switched on and working
+information management and retention | how long to keep information and when to delete it
+# --- Everyday work
+leave policy; sick leave; annual leave; holidays | I want time off; I feel ill and cannot come in; days off per year; having a baby; take a day off; I have the flu
+expense claims; business trips; travel expenses | get my money back for a train ticket; who pays for my hotel; claim for lunch with a client; I paid for something for work
+onboarding; joining checklist | first day at a new job; what does a new hire need; starting here next week
+salary bands; compensation | how much do people earn; am I paid enough; what does a manager make; get a raise
+payroll; pay dates | when do I get paid; my wages have not arrived; pay day
+performance review | how am I doing in my job; yearly talk with my manager; feedback on my work; will I get promoted
+workforce reduction; layoffs | are people going to lose their jobs; job cuts; is my job safe
+employee assistance; wellbeing | I feel stressed; talk to a counsellor; too much pressure at work; feeling burnt out; someone to talk to
+financial results; quarterly revenue | how much money did we make; are we making a profit; how is the business doing
+purchasing approval limits; procurement | who has to sign off when I buy something; can I buy a new chair; how much may I spend without asking
+payment fraud; business email compromise | someone tried to trick us into sending money; fake invoice; supplier's bank account suddenly changed
+acquisition of a company; corporate merger; takeover | taking over a business; purchase a rival firm; are we going to own another firm; is our company being bought; joining up with a competitor
+litigation hold; legal hold; preserve documents | we are being sued; do not delete files because of a court case; lawyers want us to keep everything
+board minutes; succession | what did the directors decide; who will be the next chief executive; new boss of the company
+corporate strategy | where is the company heading; plans for the next few years; long term goals
+artificial intelligence; generative AI tools | can I paste work into a chatbot; use ChatGPT for my job; robot writing my emails
+system architecture; platform overview | how does our system fit together; how is the product built
+firmware; embedded device design | software inside our device; how the gadget works
+new device setup; laptop build standard | what comes on a new computer; I am getting a new laptop

@@ -111,24 +111,27 @@ VectorCache VectorCache::load(const std::filesystem::path& file, const Embedder&
     return c;
 }
 
-void VectorCache::save(const std::filesystem::path& file, const Embedder& model, const std::vector<EmbeddedDocument>& docs) {
-    std::map<Digest, std::vector<int16_t>> all;
-    for (auto& e : docs)
-        for (size_t p = 0; p < e.passages.size(); ++p) {
-            const float* v = &e.vectors[p * model.dim()];
-            float peak = 0;
-            for (size_t i = 0; i < model.dim(); ++i) peak = std::max(peak, std::abs(v[i]));
-            std::vector<int16_t> q(model.dim());
-            for (size_t i = 0; i < q.size(); ++i) q[i] = static_cast<int16_t>(std::lround(v[i] / peak * 32767));
-            all[blake2b(passageInput(e.doc, e.passages[p], model.tokenizer()))] = std::move(q);
-        }
+void VectorCache::add(std::string_view input, std::vector<float> vector) {
+    vectors_.insert_or_assign(blake2b(input), std::move(vector));
+}
+
+void VectorCache::add(const EmbeddedDocument& e, const Embedder& model) {
+    for (size_t p = 0; p < e.passages.size(); ++p) {
+        const auto v = e.vectors.begin() + static_cast<ptrdiff_t>(p * model.dim());
+        add(passageInput(e.doc, e.passages[p], model.tokenizer()), {v, v + static_cast<ptrdiff_t>(model.dim())});
+    }
+}
+
+void VectorCache::save(const std::filesystem::path& file, const Embedder& model) const {
     ByteWriter w;
     for (char c : std::string_view("VSVECTR1")) w.put(c);
     for (uint8_t b : model.digest()) w.put(b);
-    w.put(static_cast<uint32_t>(all.size()));
-    for (auto& [k, v] : all) {
-        for (uint8_t b : k) w.put(b);
-        for (int16_t x : v) w.put(x);
+    w.put(static_cast<uint32_t>(vectors_.size()));
+    for (auto& [key, v] : vectors_) {
+        for (uint8_t b : key) w.put(b);
+        float peak = 0;
+        for (float x : v) peak = std::max(peak, std::abs(x));
+        for (float x : v) w.put(static_cast<int16_t>(std::lround(x / peak * 32767)));
     }
     writeFileAtomic(file, w.take());
 }
@@ -153,8 +156,23 @@ EmbeddedDocument embedDocument(Document doc, const Embedder& model, const Vector
     return e;
 }
 
-Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim) : acl_(std::move(acl)), dim_(dim) {
+Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim, ThreadPool& pool) : acl_(std::move(acl)), dim_(dim) {
     std::sort(in.begin(), in.end(), [](auto& a, auto& b) { return a.doc.id < b.doc.id; });
+    struct Words {
+        std::unordered_map<std::string, uint32_t> weights;
+        uint32_t length = 0;
+    };
+    std::vector<Words> words(in.size());
+    pool.parallelFor(in.size(), [&](size_t i) {
+        auto count = [&](std::string_view text, uint32_t w) {
+            for (Term& t : analyze(text)) {
+                words[i].weights[std::move(t.text)] += w;
+                words[i].length += w;
+            }
+        };
+        count(in[i].doc.title, kTitleWeight);
+        count(in[i].doc.text, 1);
+    });
     std::unordered_map<std::string, std::vector<Posting>> inverted;
     for (auto& e : in) {
         auto d = static_cast<uint32_t>(docs_.size());
@@ -164,25 +182,16 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim) : acl_(std::
         passageDoc_.insert(passageDoc_.end(), e.passages.size(), d);
         vectors_.insert(vectors_.end(), e.vectors.begin(), e.vectors.end());
 
-        std::unordered_map<std::string, uint32_t> weights;
-        uint32_t len = 0;
-        auto count = [&](std::string_view text, uint32_t w) {
-            for (Term& t : analyze(text)) {
-                weights[std::move(t.text)] += w;
-                len += w;
-            }
-        };
-        count(e.doc.title, kTitleWeight);
-        count(e.doc.text, 1);
-        for (auto& [term, w] : weights) inverted[term].push_back({d, w});
-        length_.push_back(len);
-        totalLength_ += len;
+        for (auto& [term, w] : words[d].weights) inverted[term].push_back({d, w});
+        length_.push_back(words[d].length);
+        totalLength_ += words[d].length;
         docs_.push_back(std::move(e.doc));
     }
     firstPassage_.push_back(passages_.size());
 
     codes_.resize(vectors_.size());
-    for (size_t p = 0; p < passages_.size(); ++p) {
+    coarse_.resize(passages_.size());
+    pool.parallelFor(passages_.size(), [&](size_t p) {
         const float* v = vector(p);
         float peak = 0;
         for (size_t i = 0; i < dim; ++i) peak = std::max(peak, std::abs(v[i]));
@@ -194,8 +203,8 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim) : acl_(std::
             const double r = static_cast<double>(v[i]) - static_cast<double>(scale) * static_cast<double>(code);
             rest += r * r;
         }
-        coarse_.push_back({scale, static_cast<float>(std::sqrt(rest))});
-    }
+        coarse_[p] = {scale, static_cast<float>(std::sqrt(rest))};
+    });
 
     terms_.reserve(inverted.size());
     for (auto& kv : inverted) terms_.push_back(kv.first);
@@ -237,20 +246,54 @@ std::shared_ptr<const Index> Index::build(std::vector<EmbeddedDocument> docs, si
     for (auto& d : docs)
         if (!ids.insert(d.doc.id).second) throw Error("duplicate document id: " + d.doc.id);
     ids.clear();
+    auto index = std::make_shared<Index>(dim, model);
+    index->addShards(std::move(docs), pool);
+    return index;
+}
+
+void Index::addShards(std::vector<EmbeddedDocument> docs, ThreadPool& pool) {
     std::map<Acl, std::vector<EmbeddedDocument>> groups;
     for (auto& d : docs) {
         d.doc.acl.normalize();
         Acl key = d.doc.acl;
         groups[std::move(key)].push_back(std::move(d));
     }
-    auto index = std::make_shared<Index>(dim, model);
     std::vector<std::pair<const Acl, std::vector<EmbeddedDocument>>*> parts;
     for (auto& g : groups) parts.push_back(&g);
-    index->shards_.resize(parts.size());
+    const size_t before = shards_.size();
+    shards_.resize(before + parts.size());
     pool.parallelFor(parts.size(), [&](size_t i) {
-        index->shards_[i] = std::make_shared<Shard>(parts[i]->first, std::move(parts[i]->second), dim);
+        shards_[before + i] = std::make_shared<Shard>(parts[i]->first, std::move(parts[i]->second), dim_, pool);
     });
-    return index;
+    // Always in the same order, however the index came about.
+    std::sort(shards_.begin(), shards_.end(), [](auto& a, auto& b) { return a->acl() < b->acl(); });
+}
+
+std::shared_ptr<const Index> Index::with(std::vector<EmbeddedDocument> put, const std::set<std::string>& gone,
+                                         ThreadPool& pool) const {
+    std::set<std::string_view> replaced(gone.begin(), gone.end());
+    std::set<Acl> rules;
+    for (auto& e : put) {
+        e.doc.acl.normalize();
+        if (!replaced.insert(e.doc.id).second) throw Error("duplicate document id: " + e.doc.id);
+        rules.insert(e.doc.acl);
+    }
+    auto next = std::make_shared<Index>(dim_, model_);
+    std::vector<EmbeddedDocument> kept;
+    for (auto& s : shards_) {
+        const bool touched = rules.contains(s->acl()) ||
+                             std::any_of(replaced.begin(), replaced.end(), [&](auto id) { return s->find(id) != nullptr; });
+        if (!touched) {
+            next->shards_.push_back(s);
+            continue;
+        }
+        for (uint32_t d = 0; d < s->docCount(); ++d)
+            if (!replaced.contains(s->doc(d).id)) kept.push_back(s->extract(d));
+    }
+    replaced.clear();  // it refers to `put`, which moves now
+    kept.insert(kept.end(), std::make_move_iterator(put.begin()), std::make_move_iterator(put.end()));
+    next->addShards(std::move(kept), pool);
+    return next;
 }
 
 size_t Index::docCount() const {
@@ -278,6 +321,12 @@ bool Index::containsId(std::string_view id) const {
     return found;
 }
 
+std::optional<EmbeddedDocument> Index::extract(std::string_view id) const {
+    for (auto& s : shards_)
+        if (const Document* d = s->find(id)) return s->extract(static_cast<uint32_t>(d - &s->doc(0)));
+    return std::nullopt;
+}
+
 Bytes Index::serialize() const {
     ByteWriter w;
     w.put(uint32_t{1});
@@ -286,15 +335,16 @@ Bytes Index::serialize() const {
     w.put(static_cast<uint32_t>(docCount()));
     for (auto& s : shards_)
         for (uint32_t d = 0; d < s->docCount(); ++d) {
-            EmbeddedDocument e = s->extract(d);
-            for (auto* f : {&e.doc.id, &e.doc.title, &e.doc.source, &e.doc.text}) w.str(*f);
-            w.put(static_cast<uint8_t>(e.doc.acl.level));
-            for (auto* list : {&e.doc.acl.roles, &e.doc.acl.denyRoles}) {
+            const Document& doc = s->doc(d);
+            const size_t first = s->firstPassage(d), count = s->firstPassage(d + 1) - first;
+            for (auto* f : {&doc.id, &doc.title, &doc.source, &doc.text}) w.str(*f);
+            w.put(static_cast<uint8_t>(doc.acl.level));
+            for (auto* list : {&doc.acl.roles, &doc.acl.denyRoles}) {
                 w.put(static_cast<uint32_t>(list->size()));
                 for (auto& r : *list) w.str(r);
             }
-            w.array(e.passages);
-            w.array(e.vectors);
+            w.array(std::span(&s->passage(first), count));
+            w.array(std::span(s->vector(first), count * dim_));
         }
     return w.take();
 }

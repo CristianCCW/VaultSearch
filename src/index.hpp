@@ -6,6 +6,8 @@
 #pragma once
 #include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -37,7 +39,9 @@ std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok
 class VectorCache {
 public:
     static VectorCache load(const std::filesystem::path& file, const Embedder& model);  // throws if made by another model
-    static void save(const std::filesystem::path& file, const Embedder& model, const std::vector<EmbeddedDocument>& docs);
+    void save(const std::filesystem::path& file, const Embedder& model) const;
+    void add(std::string_view input, std::vector<float> vector);
+    void add(const EmbeddedDocument& doc, const Embedder& model);  // all its passages
     const std::vector<float>* find(std::string_view input) const;
 
 private:
@@ -60,7 +64,7 @@ class Shard {
 public:
     static constexpr uint32_t kTitleWeight = 2;
 
-    Shard(Acl acl, std::vector<EmbeddedDocument> docs, size_t dim);
+    Shard(Acl acl, std::vector<EmbeddedDocument> docs, size_t dim, ThreadPool& pool);
 
     const Acl& acl() const { return acl_; }
     size_t docCount() const { return docs_.size(); }
@@ -104,6 +108,11 @@ public:
     static std::shared_ptr<const Index> build(std::vector<EmbeddedDocument> docs, size_t dim, const Digest& model,
                                               ThreadPool& pool);
 
+    // The index after adding or replacing `put` and removing `gone`. Shards that neither touches
+    // are shared with this one, not built again.
+    std::shared_ptr<const Index> with(std::vector<EmbeddedDocument> put, const std::set<std::string>& gone,
+                                      ThreadPool& pool) const;
+
     size_t dim() const { return dim_; }
     const Digest& modelDigest() const { return model_; }
     size_t docCount() const;
@@ -113,12 +122,14 @@ public:
     // Administrative access to everything; used for ingest and storage, never for search.
     std::vector<EmbeddedDocument> exportAll() const;
     bool containsId(std::string_view id) const;
+    std::optional<EmbeddedDocument> extract(std::string_view id) const;
 
     Bytes serialize() const;
     static std::shared_ptr<const Index> deserialize(std::span<const uint8_t> data, ThreadPool& pool);
 
 private:
     friend class AuthorizedView;
+    void addShards(std::vector<EmbeddedDocument> docs, ThreadPool& pool);
     size_t dim_;
     Digest model_;
     std::vector<std::shared_ptr<const Shard>> shards_;

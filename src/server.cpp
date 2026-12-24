@@ -299,7 +299,8 @@ private:
         } catch (const Error&) {
             return fail(r, 400, "Unknown search mode.");
         }
-        auto hits = snapshot()->engine->search(*who, *query, opt);
+        Glossary::Match match;
+        auto hits = snapshot()->engine->search(*who, *query, opt, &match);
 
         json ids = json::array(), out = json::array();
         for (auto& h : hits) {
@@ -326,7 +327,7 @@ private:
         }
         vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
-        send(r, {{"results", out}, {"weak", isWeakMatch(hits)}});
+        send(r, {{"results", out}, {"weak", isWeakMatch(hits)}, {"related", match.shown()}});
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {

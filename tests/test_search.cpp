@@ -44,7 +44,8 @@ TEST_CASE("inverted index agrees with a brute-force scan") {
         }
         docs.push_back(synthetic((d < 10 ? "00" : d < 100 ? "0" : "") + std::to_string(d), "zz", text));
     }
-    Shard s({Level::Public, {"*"}, {}}, docs, 2);
+    ThreadPool pool(2);
+    Shard s({Level::Public, {"*"}, {}}, docs, 2, pool);
     for (char c = 'a'; c < 'a' + 20; ++c) {
         std::string w = std::string("k") + c + "q";
         size_t seen = 0;
@@ -133,6 +134,45 @@ TEST_CASE("ingest adds, updates, reuses vectors and validates") {
     CHECK_THROWS_AS(ingest(v, *model(), pool, {b}), Error);
     CHECK_THROWS_AS(ingest(v, *model(), pool, {a, a}), Error);
     CHECK(v.loadIndex(pool)->docCount() == 2);
+}
+
+TEST_CASE("changing an index gives the same index as building it afresh") {
+    ThreadPool pool(3);
+    const size_t dim = model()->dim();
+    std::mt19937 rng(11);
+    std::map<std::string, EmbeddedDocument> now;
+    const auto fresh = [&] {
+        std::vector<EmbeddedDocument> all;
+        for (auto& [id, e] : now) all.push_back(e);
+        return Index::build(std::move(all), dim, model()->digest(), pool);
+    };
+    auto index = fresh();
+    for (int round = 0; round < 40; ++round) {
+        std::vector<EmbeddedDocument> put;
+        std::set<std::string> gone;
+        for (size_t i = 0, n = rng() % 12; i < n; ++i) {
+            EmbeddedDocument e = corpus()[rng() % corpus().size()];
+            e.doc.id = "D-" + std::to_string(rng() % 40);  // often replaces another document
+            if (rng() % 2) e.doc.acl = corpus()[rng() % corpus().size()].doc.acl;
+            if (std::any_of(put.begin(), put.end(), [&](auto& p) { return p.doc.id == e.doc.id; })) continue;
+            put.push_back(std::move(e));
+        }
+        for (size_t i = 0, n = rng() % 5; i < n; ++i) {
+            const std::string id = "D-" + std::to_string(rng() % 40);
+            if (std::none_of(put.begin(), put.end(), [&](auto& p) { return p.doc.id == id; })) gone.insert(id);
+        }
+        for (auto& id : gone) now.erase(id);
+        for (auto& e : put) now.insert_or_assign(e.doc.id, e);
+        index = index->with(put, gone, pool);
+        const auto want = fresh();
+        REQUIRE(index->shardCount() == want->shardCount());
+        REQUIRE(index->serialize() == want->serialize());
+        for (const char* who : {"maya.chen", "sam.okafor"})
+            checkSameHits(SearchEngine(model(), index, pool).search(demoPolicy().actAs(who), "who approves a change"),
+                          SearchEngine(model(), want, pool).search(demoPolicy().actAs(who), "who approves a change"));
+    }
+    const auto twice = corpus()[0];
+    CHECK_THROWS_AS(index->with({twice, twice}, {}, pool), Error);
 }
 
 TEST_CASE("input files with missing or misspelled access fields are refused") {

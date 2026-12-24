@@ -216,12 +216,21 @@ int run(const Args& a) {
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
 
+    if (cmd == "pack-glossary") {  // developer tool: refreshes models/glossary.vectors
+        const fs::path file = resource("models") / kGlossaryFile;
+        fs::remove(Glossary::vectorsOf(file));
+        Glossary::pack(file, *loadModel(a));
+        return 0;
+    }
+
     if (cmd == "pack-vectors") {  // developer tool: refreshes data/demo.vectors
         auto model = loadModel(a);
         std::vector<Document> docs;
         for (const char* f : {"data/nist/nist.jsonl", "data/internal/internal.jsonl"})
             for (auto& d : loadJsonl(resource(f))) docs.push_back(std::move(d));
-        VectorCache::save(u8path(a.word(1, "output file")), *model, embedAll(std::move(docs), *model, pool, progressLine()));
+        VectorCache vectors;
+        for (auto& e : embedAll(std::move(docs), *model, pool, progressLine())) vectors.add(e, *model);
+        vectors.save(u8path(a.word(1, "output file")), *model);
         return 0;
     }
 
@@ -336,9 +345,7 @@ int run(const Args& a) {
         vault.updateIndex(pool, [&](const Index& old) {
             for (auto& id : ids)
                 if (!old.containsId(id)) throw Error("no such document: " + id);
-            auto docs = old.exportAll();
-            std::erase_if(docs, [&](auto& e) { return ids.contains(e.doc.id); });
-            auto next = Index::build(std::move(docs), old.dim(), old.modelDigest(), pool);
+            auto next = old.with({}, ids, pool);
             vault.audit().append("operator", "index.remove", nlohmann::json{{"ids", ids}}.dump());
             return next;
         });
@@ -358,11 +365,14 @@ int run(const Args& a) {
         opt.mode = parseMode(a.get("--mode", "hybrid"));
         opt.limit = a.number("--limit", 10, 1, SearchOptions::kMaxLimit);
         SearchEngine engine(loadModel(a), vault.loadIndex(pool), pool);
-        auto hits = engine.search(who, query, opt);
+        Glossary::Match match;
+        auto hits = engine.search(who, query, opt, &match);
         nlohmann::json ids = nlohmann::json::array();
         for (auto& h : hits) ids.push_back(h.id);
         vault.audit().append("operator", "search",
                              nlohmann::json{{"as", who.user()}, {"query", query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
+        if (const std::string also = match.shown(); !also.empty() && !a.has("--json"))
+            std::cout << "Also looked for: " << also << "\n\n";
         printHits(hits, a.has("--json"));
     } else if (cmd == "show") {
         AccessContext who = vault.loadPolicy().actAs(a.need("--as"));

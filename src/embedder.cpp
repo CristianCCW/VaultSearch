@@ -1,8 +1,9 @@
 #include "embedder.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
+#include <cstring>
+#include <fstream>
 
 #include "crypto.hpp"
 #include "serialize.hpp"
@@ -11,21 +12,31 @@
 namespace vs {
 namespace {
 
-float halfToFloat(uint16_t h) {
-    uint32_t sign = static_cast<uint32_t>(h & 0x8000) << 16, exp = (h >> 10) & 31, man = h & 1023;
-    if (exp == 0) {
-        float v = std::ldexp(static_cast<float>(man), -24);
-        return sign ? -v : v;
-    }
-    if (exp == 31) throw Error("model file contains a non-finite weight");
-    return std::bit_cast<float>(sign | ((exp + 112) << 23) | (man << 13));
+std::vector<float> readFloats(ByteReader& r, size_t n) {
+    std::vector<float> v(n);
+    std::memcpy(v.data(), r.need(n * sizeof(float)), n * sizeof(float));
+    if (!std::all_of(v.begin(), v.end(), [](float f) { return std::isfinite(f); }))
+        throw Error("model file contains a non-finite weight");
+    return v;
 }
 
-std::vector<float> readTensor(ByteReader& r, size_t n) {
-    const uint8_t* p = r.need(n * 2);
-    std::vector<float> v(n);
-    for (size_t i = 0; i < n; ++i) v[i] = halfToFloat(static_cast<uint16_t>(p[2 * i] | (p[2 * i + 1] << 8)));
-    return v;
+// Large models are stored in several files (x.vsm, x.vsm.2, ...), because code hosts limit file sizes.
+Bytes readParts(const std::filesystem::path& file) {
+    Bytes all = readFile(file);
+    for (int part = 2;; ++part) {
+        std::filesystem::path next = file;
+        next += "." + std::to_string(part);
+        if (!std::filesystem::exists(next)) return all;
+        const Bytes more = readFile(next);
+        all.insert(all.end(), more.begin(), more.end());
+    }
+}
+
+// Unpacking a new release over an old one leaves the old models behind. They are not used.
+bool fromEarlierVersion(const std::filesystem::path& file) {
+    char magic[8] = {};
+    std::ifstream(file, std::ios::binary).read(magic, sizeof magic);
+    return std::memcmp(magic, "VSMODEL", 7) == 0 && magic[7] < '3';
 }
 
 template <class F>
@@ -109,10 +120,10 @@ std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
 }
 
 Encoder::Encoder(const std::filesystem::path& file) {
-    Bytes raw = readFile(file);
+    const Bytes raw = readParts(file);
     digest_ = blake2b(raw);
     ByteReader r(raw);
-    if (std::memcmp(r.need(8), "VSMODEL2", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+    if (std::memcmp(r.need(8), "VSMODEL3", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
     vocab_ = r.get<uint32_t>();
     hidden_ = r.get<uint32_t>();
     size_t nLayers = r.get<uint32_t>();
@@ -136,16 +147,22 @@ Encoder::Encoder(const std::filesystem::path& file) {
     }
     tok_.setVocab(std::move(words));
 
-    wordEmb_ = readTensor(r, vocab_ * hidden_);
-    posEmb_ = readTensor(r, maxPos_ * hidden_);
-    typeEmb_ = readTensor(r, hidden_);
+    auto table = [&](Table& t, size_t rows) {
+        t.scale = readFloats(r, rows);
+        const uint8_t* p = r.need(rows * hidden_);
+        t.codes.assign(p, p + rows * hidden_);
+    };
+    table(wordEmb_, vocab_);
+    table(posEmb_, maxPos_);
+    typeEmb_ = readFloats(r, hidden_);
     auto norm = [&](Norm& n) {
-        n.scale = readTensor(r, hidden_);
-        n.shift = readTensor(r, hidden_);
+        n.scale = readFloats(r, hidden_);
+        n.shift = readFloats(r, hidden_);
     };
     auto dense = [&](Dense& d, size_t in, size_t outDim) {
-        d.w.pack(readTensor(r, in * outDim).data(), in, outDim, outDim);
-        d.b = readTensor(r, outDim);
+        const auto scales = readFloats(r, outDim);
+        d.w.pack(reinterpret_cast<const int8_t*>(r.need(in * outDim)), scales.data(), in, outDim);
+        d.b = readFloats(r, outDim);
     };
     norm(embNorm_);
     layers_.resize(nLayers);
@@ -157,6 +174,11 @@ Encoder::Encoder(const std::filesystem::path& file) {
         norm(l.outNorm);
     }
     if (r.remaining()) throw Error("model file has trailing data");
+}
+
+void Encoder::Table::addRow(size_t row, std::vector<float>::iterator out, size_t n) const {
+    const int8_t* c = &codes[row * n];
+    for (size_t i = 0; i < n; ++i) out[static_cast<ptrdiff_t>(i)] += scale[row] * static_cast<float>(c[i]);
 }
 
 void Encoder::apply(const Dense& d, const float* x, size_t rows, float* out, ThreadPool* pool) const {
@@ -198,9 +220,10 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
     };
     std::vector<HeadScratch> scratch(heads_);
     for (size_t t = 0; t < T; ++t) {
-        const float* w = &wordEmb_[static_cast<size_t>(ids[t]) * H];
-        const float* p = &posEmb_[t * H];
-        for (size_t i = 0; i < H; ++i) x[t * H + i] = w[i] + p[i] + typeEmb_[i];
+        const auto row = x.begin() + static_cast<ptrdiff_t>(t * H);
+        std::copy(typeEmb_.begin(), typeEmb_.end(), row);
+        wordEmb_.addRow(static_cast<size_t>(ids[t]), row, H);
+        posEmb_.addRow(t, row, H);
     }
     normalize(embNorm_, x.data(), T);
 
@@ -247,9 +270,9 @@ Embedder::Embedder(const std::filesystem::path& source) {
     std::vector<std::filesystem::path> files;
     if (std::filesystem::is_directory(source)) {
         for (auto& e : std::filesystem::directory_iterator(source))
-            if (e.path().extension() == ".vsm") files.push_back(e.path());
+            if (e.path().extension() == ".vsm" && !fromEarlierVersion(e.path())) files.push_back(e.path());
         std::sort(files.begin(), files.end());
-        if (files.empty()) throw Error("no .vsm model files in " + source.string());
+        if (files.empty()) throw Error("no current .vsm model files in " + source.string());
     } else {
         files.push_back(source);
     }

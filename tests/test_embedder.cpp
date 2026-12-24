@@ -8,7 +8,7 @@ TEST_SUITE_BEGIN("embedder");
 static nlohmann::json golden(const fs::path& modelFile) {
     return nlohmann::json::parse(readTextFile(kRoot / "tests/golden" / modelFile.stem().concat(".json")));
 }
-static const char* const kModels[] = {"models/arctic-embed-xs.vsm", "models/minilm-l6-v2.vsm"};
+static const char* const kModels[] = {"models/arctic-embed-m.vsm", "models/gte-base.vsm"};
 
 TEST_CASE("tokenizer and embeddings match the reference implementation") {
     for (const char* file : kModels) {
@@ -24,7 +24,7 @@ TEST_CASE("tokenizer and embeddings match the reference implementation") {
             auto got = enc.embed(text);
             auto want = c["embedding"].get<std::vector<float>>();
             REQUIRE(got.size() == want.size());
-            CHECK(simd::dot(got.data(), want.data(), got.size()) > 0.9999f);
+            CHECK(simd::dot(got.data(), want.data(), got.size()) > 0.99999f);
             CHECK(std::abs(simd::dot(got.data(), got.data(), got.size()) - 1) < 1e-5f);
         }
     }
@@ -49,13 +49,15 @@ TEST_CASE("sharing one embedding between threads changes nothing") {
     }
 }
 
-TEST_CASE("portable and AVX2 code paths agree") {
+TEST_CASE("every CPU code path agrees") {
     const std::string s = "Terminate access when an employee leaves the company";
-    auto fast = model()->embed(s);
-    simd::forceScalar(true);
-    auto slow = model()->embed(s);
-    simd::forceScalar(false);
-    CHECK(simd::dot(fast.data(), slow.data(), fast.size()) > 1.9999f);
+    const auto best = model()->embed(s);
+    for (auto level : {simd::Level::Scalar, simd::Level::Avx2}) {
+        simd::limitTo(level);
+        const auto other = model()->embed(s);
+        simd::limitTo(simd::Level::Avx512);
+        CHECK(simd::dot(best.data(), other.data(), best.size()) > 1.99999f);
+    }
 }
 
 TEST_CASE("shipped vectors match the model, and only that model") {
@@ -78,9 +80,9 @@ TEST_CASE("shipped vectors match the model, and only that model") {
 }
 
 TEST_CASE("empty text and damaged model files are handled") {
-    CHECK(model()->embed("").size() == 768);
+    CHECK(model()->embed("").size() == 1536);
     TempDir t;
-    Bytes b = readFile(kRoot / "models/minilm-l6-v2.vsm");
+    Bytes b = readFile(kRoot / "models/gte-base.vsm");
     writeFileAtomic(t.path / "short", std::span(b).first(b.size() / 2));
     CHECK_THROWS_AS(Embedder(t.path / "short"), Error);
     b[0] ^= 1;

@@ -39,6 +39,9 @@ private:
     intptr_t handle_;
 };
 
+// Where this user's programs keep their state, outside any vault. VAULTSEARCH_STATE_DIR overrides it.
+std::filesystem::path userStateDirectory();
+
 std::string promptHidden(const std::string& prompt);
 std::vector<std::string> utf8Args(int argc, char** argv);  // also sets the Windows console to UTF-8
 std::optional<std::string> envVar(const char* name);

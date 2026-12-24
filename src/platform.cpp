@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <fstream>
 #include <iostream>
@@ -190,6 +191,17 @@ FileLock::~FileLock() {
 #endif
 }
 
+fs::path userStateDirectory() {
+    if (auto dir = envVar("VAULTSEARCH_STATE_DIR")) return u8path(*dir);
+#ifdef _WIN32
+    if (auto dir = envVar("LOCALAPPDATA")) return u8path(*dir) / "VaultSearch";
+#else
+    if (auto dir = envVar("XDG_STATE_HOME")) return u8path(*dir) / "vaultsearch";
+    if (auto dir = envVar("HOME")) return u8path(*dir) / ".local" / "state" / "vaultsearch";
+#endif
+    throw Error("cannot find a folder for program state; set VAULTSEARCH_STATE_DIR to one outside the vault");
+}
+
 std::string promptHidden(const std::string& prompt) {
     std::cerr << prompt << std::flush;
     std::string line;
@@ -217,6 +229,18 @@ std::string promptHidden(const std::string& prompt) {
     return line;
 }
 
+#ifdef _WIN32
+namespace {
+std::string toUtf8(const wchar_t* w) {
+    int len = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+    std::string s(static_cast<size_t>(std::max(len, 1)), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), len, nullptr, nullptr);
+    s.resize(s.size() - 1);
+    return s;
+}
+}  // namespace
+#endif
+
 std::vector<std::string> utf8Args(int argc, char** argv) {
     std::vector<std::string> out;
 #ifdef _WIN32
@@ -226,13 +250,7 @@ std::vector<std::string> utf8Args(int argc, char** argv) {
     int n = 0;
     LPWSTR* w = CommandLineToArgvW(GetCommandLineW(), &n);
     if (!w) throw Error("cannot read command line");
-    for (int i = 0; i < n; ++i) {
-        int len = WideCharToMultiByte(CP_UTF8, 0, w[i], -1, nullptr, 0, nullptr, nullptr);
-        std::string s(static_cast<size_t>(std::max(len, 1)), '\0');
-        WideCharToMultiByte(CP_UTF8, 0, w[i], -1, s.data(), len, nullptr, nullptr);
-        s.resize(s.size() - 1);
-        out.push_back(std::move(s));
-    }
+    for (int i = 0; i < n; ++i) out.push_back(toUtf8(w[i]));
     LocalFree(w);
 #else
     for (int i = 0; i < argc; ++i) out.emplace_back(argv[i]);
@@ -241,13 +259,16 @@ std::vector<std::string> utf8Args(int argc, char** argv) {
 }
 
 std::optional<std::string> envVar(const char* name) {
-#ifdef _MSC_VER
-    char* v = nullptr;
-    size_t n = 0;
-    if (_dupenv_s(&v, &n, name) != 0 || !v) return std::nullopt;
-    std::string s(v);
-    free(v);
-    return s;
+#ifdef _WIN32
+    // The wide interface, because user names in paths may contain any character.
+    const std::wstring key(name, name + std::strlen(name));
+    std::wstring value(32768, L'\0');  // the documented maximum
+    const DWORD n = GetEnvironmentVariableW(key.c_str(), value.data(), static_cast<DWORD>(value.size()));
+    if (n == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND) return std::nullopt;
+    value.resize(n);
+    std::string out = toUtf8(value.c_str());
+    SecureZeroMemory(value.data(), value.size() * sizeof(wchar_t));  // it may be a passphrase
+    return out;
 #else
     const char* v = std::getenv(name);
     return v ? std::optional<std::string>(v) : std::nullopt;

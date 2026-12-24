@@ -114,8 +114,9 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
         return 0;
     }
     const std::pair<const char*, const char*> kSplits[] = {
-        {"blind", "Blind questions, written after the design was frozen"},
-        {"final", "Questions used to choose the embedding models"},
+        {"everyday", "Everyday wording only, written before any model below had seen them"},
+        {"blind", "Second round of questions"},
+        {"final", "First round of questions"},
         {"test", "First held-out questions"},
         {"dev", "Development questions, used to choose settings"}};
     for (auto& [split, title] : kSplits) {
@@ -134,7 +135,7 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
             SearchOptions o;
             o.mode = mode;
             Metrics m;
-            for (const char* split : {"blind", "final", "test"}) {
+            for (const char* split : {"everyday", "blind", "final", "test"}) {
                 const Metrics part = run(o, split, type);
                 m.ndcg += part.ndcg;
                 m.mrr += part.mrr;

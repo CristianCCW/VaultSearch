@@ -13,8 +13,10 @@ class Vault {
 public:
     static constexpr int kFormat = 2;
     static void create(const std::filesystem::path& dir, std::string_view passphrase, const Digest& model, size_t dim,
-                       const KdfParams& kdf = {});
-    Vault(const std::filesystem::path& dir, std::string_view passphrase);
+                       const KdfParams& kdf = {}, const std::filesystem::path& stateDir = userStateDirectory());
+    // `stateDir` lies outside the vault and holds the witness against rollback (see audit.hpp).
+    Vault(const std::filesystem::path& dir, std::string_view passphrase,
+          const std::filesystem::path& stateDir = userStateDirectory());
     void changePassphrase(std::string_view next);
 
     Policy loadPolicy() const;

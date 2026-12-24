@@ -16,25 +16,30 @@ constexpr size_t kMaxRecord = 1 << 20;
 }
 }  // namespace
 
-AuditLog::AuditLog(const fs::path& dir, const SecretKey& master)
+AuditLog::AuditLog(const fs::path& dir, const SecretKey& master, const fs::path& witnessDir)
     : log_(dir / "audit.log"),
       head_(dir / "audit.head"),
       lock_(dir / "audit.lock"),
       key_(master.derive("audit-record-v1")),
-      headKey_(master.derive("audit-head-v1")) {}
+      headKey_(master.derive("audit-head-v1")) {
+    // Named after the vault's key, not its path, so that the witness follows a moved vault.
+    const SecretKey name = master.derive("audit-witness-name-v1");
+    if (!fs::is_directory(witnessDir)) createPrivateDirectory(witnessDir);
+    witness_ = witnessDir / (toHex(std::span(name.data(), 16)) + ".witness");
+}
 
 void AuditLog::initialize() {
     if (fs::exists(head_) || fs::exists(log_)) throw Error("an audit log already exists");
-    writeHead({});
+    writeCounter(head_, {});
 }
 
 std::string AuditLog::context(const Position& p) const {
     return "audit:" + std::to_string(p.records) + ":" + toHex(p.tag);
 }
 
-std::optional<AuditLog::Position> AuditLog::readHead() const {
-    if (!fs::exists(head_)) return std::nullopt;
-    Bytes plain = unseal(headKey_, "head", readFile(head_));
+std::optional<AuditLog::Position> AuditLog::readCounter(const fs::path& file) const {
+    if (!fs::exists(file)) return std::nullopt;
+    Bytes plain = unseal(headKey_, file == head_ ? "head" : "witness", readFile(file));
     ByteReader r(plain);
     Position p;
     p.records = r.get<uint64_t>();
@@ -43,20 +48,24 @@ std::optional<AuditLog::Position> AuditLog::readHead() const {
     return p;
 }
 
-void AuditLog::writeHead(const Position& p) const {
+void AuditLog::writeCounter(const fs::path& file, const Position& p) const {
     ByteWriter w;
     w.put(p.records);
     w.put(p.bytes);
     w.array(p.tag);
-    writeFileAtomic(head_, seal(headKey_, "head", w.take()));
+    writeFileAtomic(file, seal(headKey_, file == head_ ? "head" : "witness", w.take()));
 }
 
-AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std::string&)>& visit, bool repairTail) {
-    const auto head = readHead();
+AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std::string&)>& visit, bool repairTail,
+                                  bool checkWitness) {
+    const auto head = readCounter(head_);
+    const auto witness = checkWitness ? readCounter(witness_) : std::nullopt;
     const uint64_t size = fs::exists(log_) ? fs::file_size(log_) : 0;
     if (!head) tampered(p.records, "the head file is missing");
     if (size < p.bytes) tampered(p.records, "the log is shorter than before");
     bool headSeen = head->records == p.records && head->tag == p.tag;
+    // Positions below ours were checked by an earlier scan of this object.
+    bool witnessSeen = !witness || witness->records < p.records || (witness->records == p.records && witness->tag == p.tag);
 
     std::ifstream f(log_, std::ios::binary);
     f.seekg(static_cast<std::streamoff>(p.bytes));
@@ -94,8 +103,13 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
             if (head->tag != p.tag) tampered(p.records, "the head does not match");
             headSeen = true;
         }
+        if (witness && witness->records == p.records && witness->tag == p.tag) witnessSeen = true;
     }
     if (!headSeen) tampered(p.records, "records are missing from the end");
+    if (!witnessSeen)
+        throw Error("this vault is an older copy than the one last used on this computer. If you restored a backup on "
+                    "purpose, run: vaultsearch audit accept-restore");
+    if (!witness || witness->records < p.records) writeCounter(witness_, p);
     return p;
 }
 
@@ -120,7 +134,8 @@ void AuditLog::append(const std::string& actor, const std::string& action, const
     next.records += 1;
     next.bytes += frame.size();
     next.tag.assign(sealed.begin() + 24, sealed.begin() + 40);
-    writeHead(next);
+    writeCounter(head_, next);
+    writeCounter(witness_, next);
     track(next, text);
     at_ = std::move(next);
 }
@@ -147,6 +162,20 @@ AuditLog::FileVersion AuditLog::fileVersion(const std::string& file) {
     at_ = scan(at_, {}, false);
     auto it = at_.files.find(file);
     return it == at_.files.end() ? FileVersion{} : it->second;
+}
+
+bool AuditLog::hasWitness() const { return fs::exists(witness_); }
+
+void AuditLog::acceptRestore() {
+    nlohmann::json detail;
+    {
+        std::lock_guard lk(m_);
+        FileLock fl(lock_);
+        const auto expected = readCounter(witness_);
+        at_ = scan({}, {}, false, false);  // also makes this position the witness
+        detail = {{"records", at_.records}, {"expected_records", expected ? expected->records : 0}};
+    }
+    append("operator", "vault.restore.accepted", detail.dump());
 }
 
 AuditLog::Status AuditLog::verify(const std::function<void(const std::string&)>& visit) {

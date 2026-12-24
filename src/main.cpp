@@ -39,6 +39,7 @@ Use it:
 
 Check it:
   vaultsearch audit verify|show
+  vaultsearch audit accept-restore         go on after restoring a backup of the vault on purpose
   vaultsearch eval [FILE] [--sweep]        search quality on the demo vault
   vaultsearch bench [--max-docs N] [--json FILE]
 
@@ -274,6 +275,8 @@ int run(const Args& a) {
                                                     "serve", "search", "show",   "audit",  "eval",   "passphrase"};
     if (!kCommands.contains(cmd)) throw Error("unknown command \"" + cmd + "\" (see vaultsearch --help)");
     Vault vault(dir, passphrase());
+    if (!vault.audit().hasWitness())
+        std::cerr << "note: this computer has not seen this vault before, so it cannot tell whether it is the latest copy.\n";
     // The change is recorded before it takes effect; if the log cannot be written, nothing changes.
     auto audited = [&](const std::string& action, nlohmann::json detail, const std::function<void(Policy&)>& change) {
         vault.updatePolicy([&](Policy& p) {
@@ -370,8 +373,13 @@ int run(const Args& a) {
         if (!d) throw Error("no such document");
         std::cout << forTerminal(d->title + "\n" + d->source + " [" + levelName(d->acl.level) + "]\n\n" + d->text) << "\n";
     } else if (cmd == "audit") {
-        const std::string& act = a.word(1, "action (verify or show)");
-        if (act != "verify" && act != "show") throw Error("use: audit verify or audit show");
+        const std::string& act = a.word(1, "action (verify, show or accept-restore)");
+        if (act == "accept-restore") {
+            vault.audit().acceptRestore();
+            std::cout << "Accepted. The audit log records it.\n";
+            return 0;
+        }
+        if (act != "verify" && act != "show") throw Error("use: audit verify, audit show or audit accept-restore");
         auto s = vault.audit().verify([&](const std::string& r) {
             if (act == "show") std::cout << r << "\n";
         });

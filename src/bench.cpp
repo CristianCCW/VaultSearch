@@ -18,7 +18,7 @@ double ms(Clock::time_point a, Clock::time_point b) { return std::chrono::durati
 struct Corpus {
     std::mt19937_64 rng{42};
     std::vector<double> cdf;  // Zipf word frequencies
-    static constexpr size_t kWords = 20000, kDim = 768;
+    static constexpr size_t kWords = 20000, kDim = 1536;
 
     Corpus() {
         double s = 0;
@@ -30,10 +30,20 @@ struct Corpus {
         auto i = std::lower_bound(cdf.begin(), cdf.end(), u) - cdf.begin();
         return "w" + std::to_string(i) + "x";
     }
+    // Related texts have similar vectors, so these come in 500 clusters around a shared direction.
+    std::vector<std::vector<float>> topics;
     std::vector<float> vector() {
         std::normal_distribution<float> n;
-        std::vector<float> v(kDim);
-        for (float& f : v) f = n(rng);
+        if (topics.empty()) {
+            std::vector<float> shared(kDim);
+            for (float& f : shared) f = n(rng);
+            for (int t = 0; t < 500; ++t) {
+                topics.push_back(shared);
+                for (float& f : topics.back()) f += n(rng);
+            }
+        }
+        std::vector<float> v = topics[rng() % topics.size()];
+        for (float& f : v) f += n(rng);
         float len = std::sqrt(simd::dot(v.data(), v.data(), kDim));
         for (float& f : v) f /= len;
         return v;

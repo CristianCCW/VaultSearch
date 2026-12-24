@@ -11,30 +11,35 @@
 #ifdef _MSC_VER
 #include <intrin.h>
 #define VS_AVX2
+#define VS_AVX512
 #else
 #define VS_AVX2 __attribute__((target("avx2,fma")))
+#define VS_AVX512 __attribute__((target("avx512f,avx2,fma")))
 #endif
 #endif
 
 namespace vs::simd {
 namespace {
 
-std::atomic<bool> gForceScalar{false};
+std::atomic<int> gLimit{static_cast<int>(Level::Avx512)};
 
-bool detect() {
+Level detect() {
 #if defined(VS_X64) && defined(_MSC_VER)
     int r[4];
     __cpuid(r, 0);
-    if (r[0] < 7) return false;
+    if (r[0] < 7) return Level::Scalar;
     __cpuid(r, 1);
-    bool fma = r[2] & (1 << 12), osxsave = r[2] & (1 << 27);
-    if (!fma || !osxsave || (_xgetbv(0) & 6) != 6) return false;
+    const bool fma = r[2] & (1 << 12), osxsave = r[2] & (1 << 27);
+    if (!fma || !osxsave) return Level::Scalar;
+    const auto saved = _xgetbv(0);  // the registers that the operating system preserves
     __cpuidex(r, 7, 0);
-    return r[1] & (1 << 5);
+    if (!(r[1] & (1 << 5)) || (saved & 0x06) != 0x06) return Level::Scalar;
+    return (r[1] & (1 << 16)) && (saved & 0xE6) == 0xE6 ? Level::Avx512 : Level::Avx2;
 #elif defined(VS_X64)
-    return __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+    if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma")) return Level::Scalar;
+    return __builtin_cpu_supports("avx512f") ? Level::Avx512 : Level::Avx2;
 #else
-    return false;
+    return Level::Scalar;
 #endif
 }
 
@@ -54,6 +59,26 @@ VS_AVX2 float dotAvx2(const float* a, const float* b, size_t n) {
     q = _mm_add_ps(q, _mm_movehl_ps(q, q));
     q = _mm_add_ss(q, _mm_shuffle_ps(q, q, 1));
     float r = _mm_cvtss_f32(q);
+    for (; i < n; ++i) r += a[i] * b[i];
+    return r;
+}
+
+VS_AVX2 int32_t dotI8Avx2(const int8_t* a, const int16_t* b, size_t n) {
+    __m256i s0 = _mm256_setzero_si256(), s1 = s0;
+    size_t i = 0;
+    auto product = [&](size_t at) VS_AVX2 {
+        __m256i x = _mm256_cvtepi8_epi16(_mm_loadu_si128(reinterpret_cast<const __m128i*>(a + at)));
+        return _mm256_madd_epi16(x, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(b + at)));
+    };
+    for (; i + 32 <= n; i += 32) {
+        s0 = _mm256_add_epi32(s0, product(i));
+        s1 = _mm256_add_epi32(s1, product(i + 16));
+    }
+    s0 = _mm256_add_epi32(s0, s1);
+    __m128i q = _mm_add_epi32(_mm256_castsi256_si128(s0), _mm256_extracti128_si256(s0, 1));
+    q = _mm_add_epi32(q, _mm_shuffle_epi32(q, 0x4E));
+    q = _mm_add_epi32(q, _mm_shuffle_epi32(q, 0xB1));
+    int32_t r = _mm_cvtsi128_si32(q);
     for (; i < n; ++i) r += a[i] * b[i];
     return r;
 }
@@ -141,6 +166,41 @@ VS_AVX2 void kernelAvx2(const float* x, size_t xs, const float* panel, size_t k,
         }
     }
 }
+
+// 8-bit weights. Adds R rows of X times `k` rows of a panel to R rows of 16 sums.
+template <int R>
+VS_AVX2 void addAvx2(const float* x, size_t xs, const int8_t* panel, size_t k, float* sums) {
+    __m256 lo[R], hi[R];
+    for (int r = 0; r < R; ++r) {
+        lo[r] = _mm256_loadu_ps(sums + r * 16);
+        hi[r] = _mm256_loadu_ps(sums + r * 16 + 8);
+    }
+    for (size_t p = 0; p < k; ++p) {
+        __m256 b0 = _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(panel + p * kPanel))));
+        __m256 b1 = _mm256_cvtepi32_ps(_mm256_cvtepi8_epi32(_mm_loadl_epi64(reinterpret_cast<const __m128i*>(panel + p * kPanel + 8))));
+        for (int r = 0; r < R; ++r) {
+            __m256 a = _mm256_broadcast_ss(x + static_cast<size_t>(r) * xs + p);
+            lo[r] = _mm256_fmadd_ps(a, b0, lo[r]);
+            hi[r] = _mm256_fmadd_ps(a, b1, hi[r]);
+        }
+    }
+    for (int r = 0; r < R; ++r) {
+        _mm256_storeu_ps(sums + r * 16, lo[r]);
+        _mm256_storeu_ps(sums + r * 16 + 8, hi[r]);
+    }
+}
+
+template <int R>
+VS_AVX512 void addAvx512(const float* x, size_t xs, const int8_t* panel, size_t k, float* sums) {
+    __m512 s[R];
+    for (int r = 0; r < R; ++r) s[r] = _mm512_loadu_ps(sums + r * 16);
+    for (size_t p = 0; p < k; ++p) {
+        const __m512 b =
+            _mm512_cvtepi32_ps(_mm512_cvtepi8_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(panel + p * kPanel))));
+        for (int r = 0; r < R; ++r) s[r] = _mm512_fmadd_ps(_mm512_set1_ps(x[static_cast<size_t>(r) * xs + p]), b, s[r]);
+    }
+    for (int r = 0; r < R; ++r) _mm512_storeu_ps(sums + r * 16, s[r]);
+}
 #endif  // VS_X64
 
 void kernelScalar(const float* x, const float* panel, size_t k, float* out, size_t cols) {
@@ -150,20 +210,40 @@ void kernelScalar(const float* x, const float* panel, size_t k, float* out, size
     std::memcpy(out, acc, cols * sizeof(float));
 }
 
+void addScalar(const float* x, const int8_t* panel, size_t k, float* sums) {
+    for (size_t p = 0; p < k; ++p)
+        for (size_t c = 0; c < kPanel; ++c) sums[c] += x[p] * static_cast<float>(panel[p * kPanel + c]);
+}
+
 }  // namespace
 
-bool hasAvx2() {
-    static const bool ok = detect();
-    return ok && !gForceScalar.load(std::memory_order_relaxed);
+Level level() {
+    static const Level best = detect();
+    return std::min(best, static_cast<Level>(gLimit.load(std::memory_order_relaxed)));
 }
-const char* backend() { return hasAvx2() ? "AVX2+FMA" : "scalar"; }
-void forceScalar(bool on) { gForceScalar = on; }
+const char* backend() {
+    switch (level()) {
+        case Level::Avx512: return "AVX-512";
+        case Level::Avx2: return "AVX2+FMA";
+        default: return "portable";
+    }
+}
+void limitTo(Level most) { gLimit = static_cast<int>(most); }
 
 float dot(const float* a, const float* b, size_t n) {
 #ifdef VS_X64
-    if (hasAvx2()) return dotAvx2(a, b, n);
+    if (level() >= Level::Avx2) return dotAvx2(a, b, n);
 #endif
     float s = 0;
+    for (size_t i = 0; i < n; ++i) s += a[i] * b[i];
+    return s;
+}
+
+int32_t dotI8(const int8_t* a, const int16_t* b, size_t n) {
+#ifdef VS_X64
+    if (level() >= Level::Avx2) return dotI8Avx2(a, b, n);
+#endif
+    int32_t s = 0;
     for (size_t i = 0; i < n; ++i) s += a[i] * b[i];
     return s;
 }
@@ -171,7 +251,7 @@ float dot(const float* a, const float* b, size_t n) {
 void gelu(float* x, size_t n) {
     size_t i = 0;
 #ifdef VS_X64
-    if (hasAvx2()) {
+    if (level() >= Level::Avx2) {
         geluAvx2(x, n);
         i = n / 8 * 8;
     }
@@ -182,7 +262,7 @@ void gelu(float* x, size_t n) {
 void softmax(float* x, size_t n) {
     if (n == 0) return;
 #ifdef VS_X64
-    if (hasAvx2()) return softmaxAvx2(x, n);
+    if (level() >= Level::Avx2) return softmaxAvx2(x, n);
 #endif
     float mx = *std::max_element(x, x + n), sum = 0;
     for (size_t i = 0; i < n; ++i) sum += x[i] = std::exp(x[i] - mx);
@@ -211,7 +291,7 @@ void matmul(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* o
 
 void matmulColumns(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* out, size_t os, size_t begin,
                    size_t end) {
-    [[maybe_unused]] const bool avx = hasAvx2();
+    [[maybe_unused]] const bool avx = level() >= Level::Avx2;
     for (size_t c0 = begin; c0 < end; c0 += kPanel) {
         const float* panel = &b.data[c0 * b.k];
         size_t cols = std::min(kPanel, b.n - c0), r = 0;
@@ -223,6 +303,50 @@ void matmulColumns(const float* x, size_t xs, size_t m, const PackedMatrix& b, f
         }
 #endif
         for (; r < m; ++r) kernelScalar(x + r * xs, panel, b.k, out + r * os + c0, cols);
+    }
+}
+
+void QuantizedMatrix::pack(const int8_t* src, const float* scales, size_t rows, size_t cols) {
+    k = rows;
+    n = cols;
+    const size_t panels = (n + kPanel - 1) / kPanel;
+    data.assign(panels * k * kPanel, 0);
+    scale.assign(panels * kPanel, 0.0f);
+    std::copy_n(scales, n, scale.begin());
+    for (size_t q = 0; q < panels; ++q) {
+        const size_t c0 = q * kPanel, w = std::min(kPanel, n - c0);
+        for (size_t r = 0; r < k; ++r) std::memcpy(&data[(q * k + r) * kPanel], src + r * n + c0, w);
+    }
+}
+
+void matmulColumns(const float* x, size_t xs, size_t m, const QuantizedMatrix& b, float* out, size_t os, size_t begin,
+                   size_t end) {
+    // So much of X and of the panel is used at a time that both stay in the first-level cache.
+    constexpr size_t kDepth = 256;
+    [[maybe_unused]] const bool avx512 = level() >= Level::Avx512, avx2 = level() >= Level::Avx2;
+    std::vector<float> sums(m * kPanel);
+    for (size_t c0 = begin; c0 < end; c0 += kPanel) {
+        std::fill(sums.begin(), sums.end(), 0.0f);
+        for (size_t p = 0; p < b.k; p += kDepth) {
+            const int8_t* panel = &b.data[c0 * b.k + p * kPanel];
+            const size_t depth = std::min(kDepth, b.k - p);
+            size_t r = 0;
+#ifdef VS_X64
+            if (avx512) {
+                for (; r + 12 <= m; r += 12) addAvx512<12>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+                for (; r + 4 <= m; r += 4) addAvx512<4>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+                for (; r < m; ++r) addAvx512<1>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+            } else if (avx2) {
+                for (; r + 6 <= m; r += 6) addAvx2<6>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+                for (; r + 2 <= m; r += 2) addAvx2<2>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+                for (; r < m; ++r) addAvx2<1>(x + r * xs + p, xs, panel, depth, &sums[r * kPanel]);
+            }
+#endif
+            for (; r < m; ++r) addScalar(x + r * xs + p, panel, depth, &sums[r * kPanel]);
+        }
+        const size_t cols = std::min(kPanel, b.n - c0);
+        for (size_t r = 0; r < m; ++r)
+            for (size_t c = 0; c < cols; ++c) out[r * os + c0 + c] = sums[r * kPanel + c] * b.scale[c0 + c];
     }
 }
 

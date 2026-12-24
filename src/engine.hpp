@@ -14,10 +14,11 @@ Mode parseMode(std::string_view s);
 const char* modeName(Mode m);
 
 struct SearchOptions {
+    bool exhaustive = false;  // computes every similarity exactly; same results, slower (for tests)
     Mode mode = Mode::Hybrid;
     size_t limit = 10;
     Fusion fusion = Fusion::Weighted;
-    double semanticWeight = 0.8;  // chosen on the development half of data/eval, see README
+    double semanticWeight = 0.9;  // chosen on the development half of data/eval, see README
     static constexpr size_t kMaxLimit = 100;
     static constexpr size_t kMaxQueryBytes = 2000;
 };

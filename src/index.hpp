@@ -51,6 +51,11 @@ struct Posting {
     uint32_t weight;  // body count + kTitleWeight * title count
 };
 
+// An 8-bit copy of a vector: vector = scale * codes + rest, where the rest has length `error`.
+struct Coarse {
+    float scale = 0, error = 0;
+};
+
 class Shard {
 public:
     static constexpr uint32_t kTitleWeight = 2;
@@ -64,6 +69,8 @@ public:
     uint32_t length(uint32_t doc) const { return length_[doc]; }
     const Document& doc(uint32_t i) const { return docs_[i]; }
     const float* vector(size_t passage) const { return &vectors_[passage * dim_]; }
+    const int8_t* codes(size_t passage) const { return &codes_[passage * dim_]; }
+    const Coarse& coarse(size_t passage) const { return coarse_[passage]; }
     uint32_t passageDoc(size_t p) const { return passageDoc_[p]; }
     const Passage& passage(size_t p) const { return passages_[p]; }
     size_t firstPassage(uint32_t doc) const { return firstPassage_[doc]; }  // valid for doc == docCount()
@@ -79,6 +86,8 @@ private:
     std::vector<uint32_t> passageDoc_;
     std::vector<size_t> firstPassage_;
     std::vector<float> vectors_;
+    std::vector<int8_t> codes_;
+    std::vector<Coarse> coarse_;
     std::vector<std::string> terms_;  // sorted
     std::vector<size_t> termStart_;
     std::vector<Posting> postings_;

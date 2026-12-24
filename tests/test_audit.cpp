@@ -123,6 +123,46 @@ TEST_CASE("an older copy of a vault file is refused") {
     CHECK_THROWS_AS(v.loadIndex(pool), Error);
 }
 
+TEST_CASE("an older copy of the whole vault is refused until it is accepted") {
+    TempDir t, state;
+    fs::path dir = t.path / "v", backup = t.path / "backup";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf, state.path);
+    Vault v(dir, kPass, state.path);
+    v.updatePolicy(addDemoPolicy);
+    fs::copy(dir, backup);
+    v.updatePolicy([](Policy& p) { p.setDisabled("maya.chen", true); });
+    CHECK_THROWS_AS(v.loadPolicy().actAs("maya.chen"), Error);
+
+    fs::rename(dir, t.path / "newer");
+    fs::rename(backup, dir);
+    CHECK_THROWS_AS(v.loadPolicy(), Error);  // a running server notices too
+    Vault old(dir, kPass, state.path);
+    CHECK_THROWS_AS(old.loadPolicy(), Error);
+    CHECK_THROWS_AS(old.audit().verify(), Error);
+    CHECK_THROWS_AS(old.audit().append("operator", "x"), Error);
+    CHECK_THROWS_AS(old.updatePolicy([](Policy&) {}), Error);
+
+    // The newer vault still works, also from another place.
+    CHECK_NOTHROW(Vault(t.path / "newer", kPass, state.path).loadPolicy());
+
+    old.audit().acceptRestore();
+    CHECK_NOTHROW(old.loadPolicy().actAs("maya.chen"));
+    std::string last;
+    Vault(dir, kPass, state.path).audit().verify([&](const std::string& r) { last = r; });
+    CHECK(nlohmann::json::parse(last)["action"] == "vault.restore.accepted");
+
+    // Now the two histories have parted, and the abandoned one is refused.
+    for (int i = 0; i < 9; ++i) old.audit().append("operator", "x");
+    CHECK_THROWS_AS(Vault(t.path / "newer", kPass, state.path).loadPolicy(), Error);
+
+    // A computer without a witness can only start trusting what it sees.
+    TempDir other;
+    Vault elsewhere(dir, kPass, other.path);
+    CHECK_FALSE(elsewhere.audit().hasWitness());
+    CHECK_NOTHROW(elsewhere.loadPolicy());
+    CHECK(elsewhere.audit().hasWitness());
+}
+
 TEST_CASE("a save interrupted at any point leaves a usable vault") {
     TempDir t;
     fs::path dir = t.path / "v";

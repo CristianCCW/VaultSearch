@@ -7,7 +7,7 @@
 | is signed in with limited rights | read, find, count or infer the existence of documents they may not read, through results, scores, snippets, error messages or document links |
 | is not signed in | use anything but the sign-in page |
 | copies the vault directory | read documents, vectors, users, roles or the audit log without the passphrase |
-| can modify the vault directory | change a file without detection, or edit, reorder, insert or remove audit records |
+| can modify the vault directory | change a file without detection, bring back an older copy of it or of the whole directory, or edit, reorder, insert or remove audit records |
 | runs a malicious website you visit | make your browser query the local server |
 
 ## How
@@ -20,7 +20,7 @@
 
 **Storage.** A random 256-bit master key is wrapped with a key derived from the passphrase (Argon2id, 64 MiB, 3 passes). Each file has its own derived key and is sealed with XChaCha20-Poly1305 under its own name, so files cannot be swapped. The primitives come from Monocypher.
 
-**Audit.** Each record is sealed with its number and the tag of the previous one, and a separate sealed counter detects a cut-off end. Saves of the policy and index are recorded with a version number, so a single file cannot be swapped for its own older copy. An answer or an administrative change is released only after its record is on disk.
+**Audit.** Each record is sealed with its number and the tag of the previous one, and a separate sealed counter detects a cut-off end. Saves of the policy and index are recorded with a version number, so a single file cannot be swapped for its own older copy. A witness of the newest record is kept outside the vault, so replacing the whole directory with an older copy is refused as well. After restoring a backup on purpose, run `vaultsearch audit accept-restore`; the log records it. An answer or an administrative change is released only after its record is on disk.
 
 **Web.** The server listens on 127.0.0.1 only. It checks the Host header (DNS rebinding), Origin and content type (cross-site requests), and sends a strict Content Security Policy; the page inserts text only as text. Session tokens are random, stored hashed, `HttpOnly` and `SameSite=Strict`, with 15 minutes idle and 8 hours total lifetime. Five failed sign-ins start a growing delay, and unknown names behave like known ones. The table of failed sign-ins has a fixed size, so a flood of invented names cannot exhaust memory. Text printed to a terminal is stripped of control sequences.
 
@@ -28,7 +28,7 @@
 
 - **The operator is trusted.** Whoever has the passphrase can decrypt everything and act as any user from the command line. Those uses are audited.
 - **Memory is not protected.** While the program runs, the index and keys are in memory, readable by an administrator of the machine.
-- **Full rollback.** An older copy of the policy or index file alone is refused, because the audit log records the version of every save. Restoring an older copy of the *whole* directory is not detected. `vaultsearch audit verify` prints the record count and newest tag; note them elsewhere to detect that too.
+- **Rollback on another computer.** The witness lies in the user's own state folder (`%LOCALAPPDATA%\VaultSearch`, or `~/.local/state/vaultsearch`). Someone who can change that folder as well as the vault can hide a rollback, and a computer that has never opened the vault cannot recognize one; it says so. Point `VAULTSEARCH_STATE_DIR` at a place that an attacker of the vault cannot write, such as a different disk, for more protection, or compare the record count and tag from `vaultsearch audit verify` with a note kept elsewhere.
 - **Timing.** Query time depends on how much the user may read, and shared CPU load is observable in principle. Hidden parts are never scanned for a search, but the program does not claim constant time.
 - **Sign-in delays can be provoked.** Someone can delay another person's sign-in by failing on purpose. Existing sessions are unaffected.
 - **Networks need a proxy.** There is no built-in TLS. To serve other machines, put a TLS reverse proxy in front and use `--allow-host` and `--secure-cookie`.

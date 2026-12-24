@@ -34,13 +34,14 @@ void writeHeader(const fs::path& dir, std::string_view passphrase, const SecretK
 
 }  // namespace
 
-void Vault::create(const fs::path& dir, std::string_view passphrase, const Digest& model, size_t dim, const KdfParams& kdf) {
+void Vault::create(const fs::path& dir, std::string_view passphrase, const Digest& model, size_t dim, const KdfParams& kdf,
+                   const fs::path& stateDir) {
     if (fs::exists(dir) && !fs::is_empty(dir)) throw Error("directory is not empty: " + dir.string());
     if (passphrase.size() < Policy::kMinPassword)
         throw Error("the vault passphrase must have at least " + std::to_string(Policy::kMinPassword) + " characters");
     createPrivateDirectory(dir);
     SecretKey master = SecretKey::random();
-    AuditLog log(dir, master);
+    AuditLog log(dir, master, stateDir);
     log.initialize();
     log.append("operator", "vault.create");
     auto store = [&](const char* name, const Bytes& plain) {
@@ -53,7 +54,7 @@ void Vault::create(const fs::path& dir, std::string_view passphrase, const Diges
     writeHeader(dir, passphrase, master, kdf);  // last: a directory without one is recognizably incomplete
 }
 
-Vault::Vault(const fs::path& dir, std::string_view passphrase) : dir_(dir) {
+Vault::Vault(const fs::path& dir, std::string_view passphrase, const fs::path& stateDir) : dir_(dir) {
     if (!fs::exists(dir / "vault.json")) throw Error("no vault at " + dir.string());
     KdfParams kdf;
     Salt salt;
@@ -80,7 +81,7 @@ Vault::Vault(const fs::path& dir, std::string_view passphrase) : dir_(dir) {
     }
     master_ = SecretKey::from(key);
     wipe(key.data(), key.size());
-    audit_ = std::make_unique<AuditLog>(dir_, master_);
+    audit_ = std::make_unique<AuditLog>(dir_, master_, stateDir);
 }
 
 void Vault::changePassphrase(std::string_view next) {

@@ -149,6 +149,73 @@ TEST_CASE("input files with missing or misspelled access fields are refused") {
     CHECK_THROWS_AS(load("not json"), Error);
 }
 
+TEST_CASE("skipping hopeless documents never changes a result") {
+    ThreadPool pool(4);
+    // The real corpus, with real questions...
+    auto index = Index::build(corpus(), model()->dim(), model()->digest(), pool);
+    SearchEngine engine(model(), index, pool);
+    auto same = [&](const SearchEngine& e, const AuthorizedView& view, const std::string& text, const std::vector<float>& q) {
+        for (Mode mode : {Mode::Hybrid, Mode::Semantic})
+            for (size_t limit : {size_t{1}, size_t{10}, size_t{40}}) {
+                SearchOptions fast, slow;
+                fast.mode = slow.mode = mode;
+                fast.limit = slow.limit = limit;
+                slow.exhaustive = true;
+                checkSameHits(e.search(view, text, q, fast), e.search(view, text, q, slow));
+            }
+    };
+    AuthorizedView all(*index, demoPolicy().actAs("maya.chen"));
+    auto questions = nlohmann::json::parse(readTextFile(kRoot / "data/eval/queries.json"));
+    for (size_t i = 0; i < questions.size(); i += 8) {
+        const std::string text = questions[i]["query"];
+        same(engine, all, text, model()->embedQuery(text));
+    }
+    // ...and vectors made to be difficult: tight clusters, exact ties, zeros and odd sizes.
+    std::mt19937 rng(5);
+    std::normal_distribution<float> noise;
+    for (size_t dim : {size_t{1}, size_t{7}, size_t{33}, size_t{384}}) {
+        std::vector<EmbeddedDocument> docs;
+        std::vector<float> center(dim);
+        for (float& f : center) f = noise(rng);
+        for (int i = 0; i < 400; ++i) {
+            EmbeddedDocument e;
+            e.doc = {"d" + std::to_string(i), "t", "s", "word", {Level::Public, {"*"}, {}}};
+            e.passages = {{0, 2}, {2, 4}};
+            for (int p = 0; p < 2; ++p) {
+                std::vector<float> v = center;
+                for (float& f : v) f += (i % 3) * 0.003f * noise(rng);
+                float len = std::sqrt(simd::dot(v.data(), v.data(), dim));
+                for (float& f : v) f = i % 50 == 0 ? 0 : f / len;
+                e.vectors.insert(e.vectors.end(), v.begin(), v.end());
+            }
+            docs.push_back(std::move(e));
+        }
+        auto made = Index::build(std::move(docs), dim, Digest{}, pool);
+        SearchEngine plain(nullptr, made, pool);
+        AuthorizedView view(*made, demoPolicy().actAs("maya.chen"));
+        same(plain, view, "", center);
+        same(plain, view, "", std::vector<float>(dim));
+    }
+}
+
+TEST_CASE("8-bit products are exact on both code paths") {
+    std::mt19937 rng(6);
+    for (size_t n : {size_t{0}, size_t{1}, size_t{31}, size_t{32}, size_t{100}, size_t{768}}) {
+        std::vector<int8_t> a(n);
+        std::vector<int16_t> b(n);
+        int64_t want = 0;
+        for (size_t i = 0; i < n; ++i) {
+            a[i] = static_cast<int8_t>(static_cast<int>(rng() % 255) - 127);
+            b[i] = static_cast<int16_t>(static_cast<int>(rng() % 40001) - 20000);
+            want += a[i] * b[i];
+        }
+        CHECK(simd::dotI8(a.data(), b.data(), n) == want);
+        simd::limitTo(simd::Level::Scalar);
+        CHECK(simd::dotI8(a.data(), b.data(), n) == want);
+        simd::limitTo(simd::Level::Avx512);
+    }
+}
+
 TEST_CASE("weak results are recognised") {
     Hit unrelated, close, literal;
     unrelated.semantic = 0.1, unrelated.coverage = 0.12;

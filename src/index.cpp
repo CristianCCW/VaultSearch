@@ -181,6 +181,22 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim) : acl_(std::
     }
     firstPassage_.push_back(passages_.size());
 
+    codes_.resize(vectors_.size());
+    for (size_t p = 0; p < passages_.size(); ++p) {
+        const float* v = vector(p);
+        float peak = 0;
+        for (size_t i = 0; i < dim; ++i) peak = std::max(peak, std::abs(v[i]));
+        const float scale = peak / 127;
+        double rest = 0;
+        for (size_t i = 0; i < dim; ++i) {
+            const long code = scale > 0 ? std::clamp(std::lround(v[i] / scale), -127L, 127L) : 0;
+            codes_[p * dim + i] = static_cast<int8_t>(code);
+            const double r = static_cast<double>(v[i]) - static_cast<double>(scale) * static_cast<double>(code);
+            rest += r * r;
+        }
+        coarse_.push_back({scale, static_cast<float>(std::sqrt(rest))});
+    }
+
     terms_.reserve(inverted.size());
     for (auto& kv : inverted) terms_.push_back(kv.first);
     std::sort(terms_.begin(), terms_.end());

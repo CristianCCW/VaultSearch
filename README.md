@@ -45,8 +45,8 @@ Sign in as Alex (auditor) to read the audit log of all of it.
 | Part | How it works | Code |
 | --- | --- | --- |
 | Keyword search | Inverted index with BM25, Porter stemming, and identifiers such as `AC-2(1)` kept whole | `text.cpp`, `index.cpp` |
-| Meaning search | Two small language models, all-MiniLM-L6-v2 and snowflake-arctic-embed-xs, averaged. Tokenizer and transformer are implemented from scratch (AVX2 with a portable fallback), followed by an exact vector scan | `embedder.cpp`, `simd.cpp` |
-| Hybrid ranking | 0.8 × similarity of meaning + 0.2 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first | `engine.cpp` |
+| Meaning search | Two language models, gte-base and snowflake-arctic-embed-m, averaged. Tokenizer and transformer are implemented from scratch with 8-bit weights (AVX-512, AVX2 or portable code). An 8-bit scan rules out documents that provably cannot reach the results, and the rest are compared exactly | `embedder.cpp`, `simd.cpp` |
+| Hybrid ranking | 0.9 × similarity of meaning + 0.1 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first | `engine.cpp` |
 | Permissions | Classification level, allowed roles (with inheritance) and denied roles | `policy.cpp` |
 | Storage | XChaCha20-Poly1305 files, Argon2id passphrase | `vault.cpp`, `crypto.cpp` |
 | Audit log | Encrypted, chained records; an answer is released only after its record is on disk | `audit.cpp` |
@@ -66,33 +66,35 @@ Read [docs/SECURITY.md](docs/SECURITY.md) for the threat model and its limits.
 
 ### Search quality
 
-160 questions with hand-labelled answers, searched with an identity that may read everything. The fairest test is the last 40, written after the design was frozen and run without changing anything afterwards:
+246 questions with hand-labelled answers, searched with an identity that may read everything. The most demanding test is a set of 86 questions in everyday words only, such as "a big red button that cuts the electricity". They were written before any of the models below had seen them:
 
-| 40 blind questions | nDCG@10 | MRR | Recall@10 | First result correct |
+| 86 everyday questions | nDCG@10 | MRR | Recall@10 | First result correct |
 | --- | --- | --- | --- | --- |
-| Keyword only | 0.566 | 0.616 | 0.617 | 55% |
-| Meaning only | 0.704 | 0.810 | 0.738 | 75% |
-| **Hybrid** | **0.756** | **0.867** | **0.780** | **82.5%** |
+| Keyword only | 0.236 | 0.327 | 0.268 | 23% |
+| Meaning only | 0.599 | 0.702 | 0.651 | 62% |
+| **Hybrid** | **0.589** | **0.703** | **0.641** | **62%** |
 
-Averaging two models was a measured choice. On the same 40 questions, the hybrid with one model alone scored 0.719 nDCG (MiniLM) and 0.688 (Arctic). Larger single models and a re-ranking model were also tried on the earlier questions, and were no better or far slower.
+The previous version, with two small models (MiniLM and Arctic XS), scored 0.489 nDCG on the same questions and put a correct document first for 49%. Over all four question sets outside the development group, exact identifiers are found every time, and everyday wording gets a correct first result in 69% of cases.
 
-The other 120 questions were used along the way: 36 to choose the settings, 36 held out at first, and 48 to choose the models. Hybrid scored 0.800, 0.734 and 0.738 on them.
+How the models were chosen: fifteen approaches were compared on 160 earlier questions, including larger single models, learned sparse expansion, token-level matching, re-ranking, relevance feedback and sentence-level vectors. The best two candidates then met the 86 new questions, with the rule for choosing between them fixed in advance. The score weights were chosen on the 36 development questions only.
 
-One author wrote the questions, the labels and the fictional records, and 40 questions is a small sample, so read this as a comparison between methods, not a promise. Plain-word questions remain the hard kind: across all questions outside the settings group, 32% of them did not get a labelled answer first.
+One author wrote the questions, the labels and the fictional records, so read this as a comparison between methods, not a promise.
 
 Reproduce it with `vaultsearch eval --vault demo-vault` (the demo passphrase is `demo-vault-not-for-real-data`), adding `--sweep` for the settings comparison.
 
 ### Speed
 
-4 virtual CPU cores with AVX2, synthetic documents, user may read half of them. Turning the question into vectors is extra: about 25 ms on one thread, less when the cores share it.
+4 virtual CPU cores with AVX-512, synthetic documents, user may read half of them. Turning the question into vectors is extra: about 60 ms on one thread, less when the cores share it.
 
 | Documents | 1 thread, median | 4 threads, median | 4 threads, 99th percentile |
 | --- | --- | --- | --- |
-| 10,000 | 0.9 ms | 0.7 ms | 0.8 ms |
-| 50,000 | 9.1 ms | 1.7 ms | 2.3 ms |
-| 200,000 | 30.6 ms | 10.2 ms | 12.9 ms |
+| 10,000 | 0.7 ms | 0.6 ms | 0.9 ms |
+| 50,000 | 2.5 ms | 1.1 ms | 1.5 ms |
+| 200,000 | 23.8 ms | 3.6 ms | 5.6 ms |
 
-With 200,000 documents, throughput went from 32 queries per second with one user to 122 with four simultaneous users. Using two models doubles the vector work compared with one; that is the price of the better answers above. A complete web request on the demo corpus, including the language models and the durable audit record, took 11 ms (median). Gains above the thread count come from cache effects, so expect other machines to differ.
+With 200,000 documents, throughput went from 44 queries per second with one user to 190 with four simultaneous users. A complete web request on the demo corpus, including the language models and the durable audit record, took 28 ms (median). Gains above the thread count come from cache effects, so expect other machines to differ.
+
+**Adding documents is the slow part.** Each passage of about 160 tokens takes roughly 0.65 seconds of one core, more on CPUs without AVX-512. The demo corpus of 1,285 documents took 5 minutes on four cores, which is why its vectors are included. Only new and changed documents are processed.
 
 Run `vaultsearch bench` on your own machine; the figures above are in `docs/benchmark.json`.
 
@@ -116,13 +118,15 @@ Each line of a `.jsonl` file is one document. The access fields are required, an
 
 A role of `"*"` means every signed-in user. Changes to users, roles and documents apply to a running server immediately. Run `vaultsearch --help` for everything else.
 
+To back up a vault, copy its folder while no change is being made. If you restore an older copy, VaultSearch refuses it, because that is also what an attacker would do to bring back old rights. Run `vaultsearch audit accept-restore` to confirm that it was you.
+
 ## Tests
 
 ```sh
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-57 test cases in nine groups cover the ranking maths, agreement of both models with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`.
+60 test cases in nine groups cover the ranking maths, agreement of both models with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`.
 
 ## Limits
 

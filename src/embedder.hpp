@@ -56,8 +56,13 @@ public:
 
 private:
     struct Dense {
-        simd::PackedMatrix w;
+        simd::QuantizedMatrix w;
         std::vector<float> b;
+    };
+    struct Table {  // 8-bit rows, one scale each
+        std::vector<int8_t> codes;
+        std::vector<float> scale;
+        void addRow(size_t row, std::vector<float>::iterator out, size_t n) const;
     };
     struct Norm {
         std::vector<float> scale, shift;
@@ -74,7 +79,8 @@ private:
     float cosineFloor_ = 0;
     size_t vocab_ = 0, hidden_ = 0, heads_ = 0, ffn_ = 0, maxPos_ = 0, maxSeq_ = 0;
     WordPiece tok_;
-    std::vector<float> wordEmb_, posEmb_, typeEmb_;
+    Table wordEmb_, posEmb_;
+    std::vector<float> typeEmb_;
     Norm embNorm_;
     std::vector<Layer> layers_;
     Digest digest_{};

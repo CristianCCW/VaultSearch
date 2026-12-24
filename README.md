@@ -122,7 +122,7 @@ A role of `"*"` means every signed-in user. Changes to users, roles and document
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-57 test cases in nine groups cover the ranking maths, agreement of both models with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. There is also a libFuzzer target (`-DVS_FUZZ=ON`, Clang).
+57 test cases in nine groups cover the ranking maths, agreement of both models with ONNX Runtime, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`.
 
 ## Limits
 

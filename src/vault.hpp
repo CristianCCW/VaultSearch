@@ -11,6 +11,7 @@ namespace vs {
 
 class Vault {
 public:
+    static constexpr int kFormat = 2;
     static void create(const std::filesystem::path& dir, std::string_view passphrase, const Digest& model, size_t dim,
                        const KdfParams& kdf = {});
     Vault(const std::filesystem::path& dir, std::string_view passphrase);
@@ -30,6 +31,7 @@ public:
 
 private:
     std::string versionOf(const char* name) const;
+    static std::string versionIn(std::span<const uint8_t> sealed);
     void save(const char* name, std::span<const uint8_t> plain) const;
     Bytes load(const char* name) const;
 

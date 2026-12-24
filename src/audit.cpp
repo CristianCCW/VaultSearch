@@ -84,7 +84,9 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
         } catch (const Error&) {
             tampered(p.records, "record was modified, moved or removed");
         }
-        if (visit) visit(std::string(plain.begin(), plain.end()));
+        const std::string text(plain.begin(), plain.end());
+        track(p, text);
+        if (visit) visit(text);
         p.records += 1;
         p.bytes += 4 + n;
         p.tag.assign(sealed.begin() + 24, sealed.begin() + 40);
@@ -119,7 +121,32 @@ void AuditLog::append(const std::string& actor, const std::string& action, const
     next.bytes += frame.size();
     next.tag.assign(sealed.begin() + 24, sealed.begin() + 40);
     writeHead(next);
+    track(next, text);
     at_ = std::move(next);
+}
+
+void AuditLog::track(Position& p, const std::string& record) {
+    auto j = nlohmann::json::parse(record);
+    const std::string action = j.at("action");
+    if (j.at("actor") != "system" || (action != "file.saving" && action != "file.saved")) return;
+    FileVersion& v = p.files[j.at("detail").at("file")];
+    const std::string version = j.at("detail").at("version");
+    if (action == "file.saving") v.pending = version;
+    else v = {version, ""};
+}
+
+void AuditLog::beginSave(const std::string& file, const std::string& version) {
+    append("system", "file.saving", nlohmann::json{{"file", file}, {"version", version}}.dump());
+}
+void AuditLog::finishSave(const std::string& file, const std::string& version) {
+    append("system", "file.saved", nlohmann::json{{"file", file}, {"version", version}}.dump());
+}
+AuditLog::FileVersion AuditLog::fileVersion(const std::string& file) {
+    std::lock_guard lk(m_);
+    FileLock fl(lock_);
+    at_ = scan(at_, {}, false);
+    auto it = at_.files.find(file);
+    return it == at_.files.end() ? FileVersion{} : it->second;
 }
 
 AuditLog::Status AuditLog::verify(const std::function<void(const std::string&)>& visit) {

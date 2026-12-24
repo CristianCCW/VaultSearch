@@ -20,7 +20,7 @@ TEST_CASE("exceptions reach the caller and the pool stays usable") {
 
 TEST_CASE("thread count never changes results") {
     ThreadPool one(1), many(8);
-    auto a = Index::build(corpus(), 384, model()->digest(), one), b = Index::build(corpus(), 384, model()->digest(), many);
+    auto a = Index::build(corpus(), model()->dim(), model()->digest(), one), b = Index::build(corpus(), model()->dim(), model()->digest(), many);
     CHECK(a->serialize() == b->serialize());
     Policy p = demoPolicy();
     for (const char* q : {"password rules", "who approves purchases", "AC-1"})
@@ -30,7 +30,7 @@ TEST_CASE("thread count never changes results") {
 
 TEST_CASE("simultaneous users get their own results") {
     ThreadPool pool(4);
-    SearchEngine engine(model(), Index::build(corpus(), 384, model()->digest(), pool), pool);
+    SearchEngine engine(model(), Index::build(corpus(), model()->dim(), model()->digest(), pool), pool);
     Policy p = demoPolicy();
     const std::string q = "confidential plans for the company";
     std::vector<std::vector<Hit>> expected;

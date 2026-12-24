@@ -108,7 +108,7 @@ TEST_CASE("results are ordered, limited, highlighted and well formed") {
 
 TEST_CASE("an index built with another model is refused") {
     ThreadPool pool(1);
-    auto index = Index::build({}, 384, Digest{}, pool);
+    auto index = Index::build({}, model()->dim(), Digest{}, pool);
     CHECK_THROWS_AS(SearchEngine(model(), index, pool), Error);
 }
 
@@ -148,4 +148,15 @@ TEST_CASE("input files with missing or misspelled access fields are refused") {
     CHECK_THROWS_AS(load(R"({"id":"a","title":"t","text":"x","classification":"PUBLIC","roles":["*"],"denyroles":["b"]})"), Error);
     CHECK_THROWS_AS(load("not json"), Error);
 }
+
+TEST_CASE("weak results are recognised") {
+    Hit unrelated, close, literal;
+    unrelated.semantic = 0.1, unrelated.coverage = 0.12;
+    close.semantic = 0.3;
+    literal.coverage = 0.9;
+    CHECK(isWeakMatch({unrelated}));
+    CHECK_FALSE(isWeakMatch({unrelated, close}));
+    CHECK_FALSE(isWeakMatch({unrelated, literal}));
+}
+
 TEST_SUITE_END();

@@ -53,7 +53,7 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
     for (auto& j : nlohmann::json::parse(readTextFile(file))) {
         Query q{j.at("query"), j.at("type"), j.at("split"), {}, {}};
         for (auto& r : j.at("relevant")) q.relevant.insert(r.get<std::string>());
-        q.vec = model->embed(q.text);
+        q.vec = model->embedQuery(q.text);
         queries.push_back(std::move(q));
     }
     SearchEngine engine(model, vault.loadIndex(pool), pool);
@@ -88,7 +88,7 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
     const char* header = "  %-28s nDCG@10     MRR  Recall@10  Top hit   queries\n";
 
     if (sweep) {
-        std::printf("Development half only (used to choose the fusion settings)\n");
+        std::printf("Development questions only (used to choose the fusion settings)\n");
         std::printf(header, "");
         for (int w = 0; w <= 10; ++w) {
             SearchOptions o;
@@ -113,8 +113,13 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
         }
         return 0;
     }
-    for (const char* split : {"test", "dev"}) {
-        std::printf("%s\n", std::string(split) == "test" ? "Held-out half" : "Development half");
+    const std::pair<const char*, const char*> kSplits[] = {
+        {"blind", "Blind questions, written after the design was frozen"},
+        {"final", "Questions used to choose the embedding models"},
+        {"test", "First held-out questions"},
+        {"dev", "Development questions, used to choose settings"}};
+    for (auto& [split, title] : kSplits) {
+        std::printf("%s\n", title);
         std::printf(header, "");
         for (Mode mode : {Mode::Keyword, Mode::Semantic, Mode::Hybrid}) {
             SearchOptions o;
@@ -122,13 +127,22 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
             print(modeName(mode), run(o, split, ""));
         }
     }
-    std::printf("By kind of question (both halves)\n");
+    std::printf("All questions outside the development set, by kind\n");
     std::printf(header, "");
     for (const char* type : {"paraphrase", "keyword", "mixed"})
         for (Mode mode : {Mode::Keyword, Mode::Semantic, Mode::Hybrid}) {
             SearchOptions o;
             o.mode = mode;
-            print(std::string(type) + ", " + modeName(mode), run(o, "", type));
+            Metrics m;
+            for (const char* split : {"blind", "final", "test"}) {
+                const Metrics part = run(o, split, type);
+                m.ndcg += part.ndcg;
+                m.mrr += part.mrr;
+                m.recall += part.recall;
+                m.top1 += part.top1;
+                m.n += part.n;
+            }
+            print(std::string(type) + ", " + modeName(mode), m);
         }
     return 0;
 }

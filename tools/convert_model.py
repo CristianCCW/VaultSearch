@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Convert all-MiniLM-L6-v2 (ONNX export) into VaultSearch's model file, and write golden vectors.
+"""Convert a BERT-style sentence encoder (ONNX export) into VaultSearch's model file, with golden vectors.
 
 Requires: pip install numpy onnx onnxruntime "tokenizers<1"
-Source:   https://chroma-onnx-models.s3.amazonaws.com/all-MiniLM-L6-v2/onnx.tar.gz
-          sha256 913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3
-Usage:    convert_model.py <dir-with-model.onnx> <out.vsm> <golden.json>
+Usage:    convert_model.py <arctic|minilm> <dir-with-model.onnx> <out.vsm> <golden.json>
 
-The converted file is checked in, so this is only needed to change models.
-Layout (little endian): "VSMODEL1", 7 x u32 config, vocab, then float16 tensors in a fixed order.
+arctic    https://huggingface.co/Snowflake/snowflake-arctic-embed-xs (Apache-2.0), onnx/model.onnx
+          sha256 cf2698d30ff05da02c70a088313bad56e5c2f401d734cb24a8390d446111936c
+minilm    https://chroma-onnx-models.s3.amazonaws.com/all-MiniLM-L6-v2/onnx.tar.gz (Apache-2.0)
+          sha256 913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3
+The directory also needs config.json, vocab.txt and tokenizer.json.
+
+The converted files are checked in, so this is only needed to change models.
+Layout (little endian): "VSMODEL2", 7 x u32 config, u32 CLS pooling, f32 cosine floor,
+u32 length + query prefix, vocab, then float16 tensors in a fixed order.
 """
 import json
 import struct
@@ -17,6 +22,12 @@ from pathlib import Path
 import numpy as np
 import onnx
 from onnx import numpy_helper
+
+# Query prefix, CLS pooling, and roughly the median cosine between a question and an unrelated passage.
+MODELS = {
+    "arctic": ("Represent this sentence for searching relevant passages: ", True, 0.45),
+    "minilm": ("", False, 0.10),
+}
 
 SENTENCES = [
     "hello world",
@@ -37,7 +48,8 @@ SENTENCES = [
 ]
 
 
-def main(src, out, golden):
+def main(name, src, out, golden):
+    prefix, cls_pooling, floor = MODELS[name]
     src = Path(src)
     cfg = json.loads((src / "config.json").read_text())
     vocab = (src / "vocab.txt").read_text(encoding="utf-8").rstrip("\n").split("\n")
@@ -63,10 +75,12 @@ def main(src, out, golden):
         tensors += [init[p + "output.LayerNorm.weight"], init[p + "output.LayerNorm.bias"]]
 
     with open(out, "wb") as f:
-        f.write(b"VSMODEL1")
+        f.write(b"VSMODEL2")
         f.write(struct.pack("<7I", cfg["vocab_size"], cfg["hidden_size"], cfg["num_hidden_layers"],
                             cfg["num_attention_heads"], cfg["intermediate_size"],
                             cfg["max_position_embeddings"], 256))
+        f.write(struct.pack("<If", int(cls_pooling), floor))
+        f.write(struct.pack("<I", len(prefix)) + prefix.encode())
         for w in vocab:
             b = w.encode()
             f.write(struct.pack("<H", len(b)) + b)
@@ -87,11 +101,11 @@ def main(src, out, golden):
         a = np.array([ids], dtype=np.int64)
         h = sess.run(None, {"input_ids": a, "attention_mask": np.ones_like(a),
                             "token_type_ids": np.zeros_like(a)})[0][0]
-        v = h.mean(axis=0)
+        v = h[0] if cls_pooling else h.mean(axis=0)
         v /= np.linalg.norm(v)
         cases.append({"text": s, "ids": ids, "embedding": [round(float(x), 6) for x in v]})
     Path(golden).write_text(json.dumps(cases, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

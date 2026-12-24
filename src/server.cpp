@@ -141,8 +141,7 @@ public:
         });
         s.Get("/api/me", [this](const httplib::Request& q, httplib::Response& r) {
             auto who = user(q);
-            if (!who) return fail(r, 401, "Sign in first.");
-            send(r, describe(*who));
+            send(r, who ? describe(*who) : json{{"user", nullptr}});
         });
         s.Post("/api/search", [this](const httplib::Request& q, httplib::Response& r) { search(q, r); });
         s.Post("/api/document", [this](const httplib::Request& q, httplib::Response& r) { document(q, r); });
@@ -321,13 +320,13 @@ private:
                            {"source", h.source},
                            {"classification", levelName(h.level)},
                            {"score", h.score},
-                           {"keyword", h.keyword},
+                           {"coverage", h.coverage},
                            {"semantic", h.semantic},
                            {"snippet", parts}});
         }
         vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
-        send(r, {{"results", out}});
+        send(r, {{"results", out}, {"weak", isWeakMatch(hits)}});
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {
@@ -395,10 +394,28 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
     app.routes(s);
     int port = opt.port;
     if (port == 0) port = s.bind_to_any_port("127.0.0.1");
-    else if (!s.bind_to_port("127.0.0.1", port)) port = -1;
+    else if (!s.bind_to_port("127.0.0.1", port)) port = opt.anyPortIfBusy ? s.bind_to_any_port("127.0.0.1") : -1;
     if (port < 0) throw Error("cannot listen on port " + std::to_string(opt.port) + "; is it in use? Try --port");
     app.setPort(port);
-    if (opt.onStopper) opt.onStopper([&s] { s.stop(); });
+    // `stop` runs on another thread and must never touch the server after it is gone.
+    struct Handle {
+        std::mutex m;
+        httplib::Server* server;
+    };
+    auto handle = std::make_shared<Handle>();
+    handle->server = &s;
+    struct Release {
+        std::shared_ptr<Handle> h;
+        ~Release() {
+            std::lock_guard lk(h->m);
+            h->server = nullptr;
+        }
+    } release{handle};
+    if (opt.onStopper)
+        opt.onStopper([handle] {
+            std::lock_guard lk(handle->m);
+            if (handle->server) handle->server->stop();
+        });
     if (opt.onReady) opt.onReady(port);
     s.listen_after_bind();
 }

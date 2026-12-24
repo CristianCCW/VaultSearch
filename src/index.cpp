@@ -1,6 +1,7 @@
 #include "index.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <unordered_map>
 
@@ -93,13 +94,59 @@ std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok
     return out;
 }
 
-EmbeddedDocument embedDocument(Document doc, const Embedder& model) {
+VectorCache VectorCache::load(const std::filesystem::path& file, const Embedder& model) {
+    Bytes raw = readFile(file);
+    ByteReader r(raw);
+    if (std::memcmp(r.need(8), "VSVECTR1", 8) != 0 || std::memcmp(r.need(32), model.digest().data(), 32) != 0)
+        throw Error("the precomputed vectors belong to a different model: " + file.string());
+    VectorCache c;
+    for (uint32_t i = 0, n = r.count(); i < n; ++i) {
+        Digest key;
+        std::copy_n(r.need(key.size()), key.size(), key.begin());
+        std::vector<float> v(model.dim());
+        for (float& f : v) f = static_cast<float>(r.get<int16_t>());
+        model.normalize(v);
+        c.vectors_.emplace(key, std::move(v));
+    }
+    return c;
+}
+
+void VectorCache::save(const std::filesystem::path& file, const Embedder& model, const std::vector<EmbeddedDocument>& docs) {
+    std::map<Digest, std::vector<int16_t>> all;
+    for (auto& e : docs)
+        for (size_t p = 0; p < e.passages.size(); ++p) {
+            const float* v = &e.vectors[p * model.dim()];
+            float peak = 0;
+            for (size_t i = 0; i < model.dim(); ++i) peak = std::max(peak, std::abs(v[i]));
+            std::vector<int16_t> q(model.dim());
+            for (size_t i = 0; i < q.size(); ++i) q[i] = static_cast<int16_t>(std::lround(v[i] / peak * 32767));
+            all[blake2b(passageInput(e.doc, e.passages[p], model.tokenizer()))] = std::move(q);
+        }
+    ByteWriter w;
+    for (char c : std::string_view("VSVECTR1")) w.put(c);
+    for (uint8_t b : model.digest()) w.put(b);
+    w.put(static_cast<uint32_t>(all.size()));
+    for (auto& [k, v] : all) {
+        for (uint8_t b : k) w.put(b);
+        for (int16_t x : v) w.put(x);
+    }
+    writeFileAtomic(file, w.take());
+}
+
+const std::vector<float>* VectorCache::find(std::string_view input) const {
+    auto it = vectors_.find(blake2b(input));
+    return it == vectors_.end() ? nullptr : &it->second;
+}
+
+EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache) {
     if (doc.text.size() > UINT32_MAX / 2) throw Error("document too large: " + doc.id);
     EmbeddedDocument e;
     e.passages = splitPassages(doc.text, model.tokenizer(), kPassageTokens);
     e.vectors.reserve(e.passages.size() * model.dim());
     for (auto& p : e.passages) {
-        auto v = model.embed(passageInput(doc, p, model.tokenizer()));
+        const std::string input = passageInput(doc, p, model.tokenizer());
+        const std::vector<float>* known = cache ? cache->find(input) : nullptr;
+        const std::vector<float> v = known ? *known : model.embed(input);
         e.vectors.insert(e.vectors.end(), v.begin(), v.end());
     }
     e.doc = std::move(doc);

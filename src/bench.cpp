@@ -18,7 +18,7 @@ double ms(Clock::time_point a, Clock::time_point b) { return std::chrono::durati
 struct Corpus {
     std::mt19937_64 rng{42};
     std::vector<double> cdf;  // Zipf word frequencies
-    static constexpr size_t kWords = 20000, kDim = 384;
+    static constexpr size_t kWords = 20000, kDim = 768;
 
     Corpus() {
         double s = 0;

@@ -25,4 +25,10 @@ struct PackedMatrix {
 // out (m x B.n, row stride `os`) = X (m x B.k, row stride `xs`) * B
 void matmul(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* out, size_t os);
 
+// The same product restricted to columns [begin, end), for splitting work between threads.
+// `begin` must be a multiple of kPanel.
+inline constexpr size_t kPanel = 16;
+void matmulColumns(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* out, size_t os, size_t begin,
+                   size_t end);
+
 }  // namespace vs::simd

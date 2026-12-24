@@ -19,7 +19,6 @@
 namespace vs::simd {
 namespace {
 
-constexpr size_t kPanel = 16;
 std::atomic<bool> gForceScalar{false};
 
 bool detect() {
@@ -207,8 +206,13 @@ void PackedMatrix::pack(const float* src, size_t rows, size_t cols, size_t strid
 }
 
 void matmul(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* out, size_t os) {
+    matmulColumns(x, xs, m, b, out, os, 0, b.n);
+}
+
+void matmulColumns(const float* x, size_t xs, size_t m, const PackedMatrix& b, float* out, size_t os, size_t begin,
+                   size_t end) {
     [[maybe_unused]] const bool avx = hasAvx2();
-    for (size_t c0 = 0; c0 < b.n; c0 += kPanel) {
+    for (size_t c0 = begin; c0 < end; c0 += kPanel) {
         const float* panel = &b.data[c0 * b.k];
         size_t cols = std::min(kPanel, b.n - c0), r = 0;
 #ifdef VS_X64

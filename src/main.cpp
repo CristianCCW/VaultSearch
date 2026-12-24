@@ -17,7 +17,7 @@ namespace {
 constexpr const char* kUsage = R"(VaultSearch - offline, permission-aware semantic search
 
 Try it:
-  vaultsearch demo [--port N]              build the demo vault once, then open the web interface
+  vaultsearch demo [--port N] [--open]     sample documents and people; --open starts your browser
 
 Set up a vault (operator):
   vaultsearch init
@@ -33,7 +33,7 @@ Set up a vault (operator):
   vaultsearch passphrase                   change the vault passphrase
 
 Use it:
-  vaultsearch serve [--port N] [--allow-host NAME] [--secure-cookie]
+  vaultsearch serve [--port N] [--open] [--allow-host NAME] [--secure-cookie]
   vaultsearch search --as USER "question" [--mode hybrid|keyword|semantic] [--limit N] [--json]
   vaultsearch show --as USER DOCUMENT-ID
 
@@ -44,7 +44,7 @@ Check it:
 
 Options for every command:
   --vault DIR      vault directory (default: ./vault)
-  --model FILE     embedding model (default: models/minilm-l6-v2.vsm, near the program or here)
+  --model PATH     embedding model file or folder (default: all of models/, near the program or here)
   --threads N      worker threads (default: all cores)
 
 The passphrase is read from VAULTSEARCH_PASSPHRASE, or asked for. "search" and "show" are
@@ -56,7 +56,7 @@ struct Args {
     std::map<std::string, std::string> options;
 
     explicit Args(const std::vector<std::string>& argv) {
-        static const std::set<std::string> kFlags = {"--sweep", "--secure-cookie", "--json", "--help"};
+        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--help"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
                                                       "--as",    "--mode",    "--limit",   "--roles", "--clearance",
                                                       "--level", "--display", "--deny",    "--includes", "--max-docs"};
@@ -128,7 +128,7 @@ fs::path resource(const fs::path& rel) {
 }
 
 std::shared_ptr<const Embedder> loadModel(const Args& a) {
-    return std::make_shared<const Embedder>(a.has("--model") ? u8path(a.get("--model")) : resource("models/minilm-l6-v2.vsm"));
+    return std::make_shared<const Embedder>(a.has("--model") ? u8path(a.get("--model")) : resource("models"));
 }
 
 std::string passphrase(bool create = false) {
@@ -164,17 +164,18 @@ void printHits(const std::vector<Hit>& hits, bool asJson) {
         nlohmann::ordered_json out = nlohmann::ordered_json::array();
         for (auto& h : hits)
             out.push_back({{"id", h.id}, {"title", h.title}, {"source", h.source}, {"classification", levelName(h.level)},
-                           {"score", h.score}, {"keyword", h.keyword}, {"semantic", h.semantic}, {"snippet", h.snippet}});
+                           {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"snippet", h.snippet}});
         std::cout << out.dump(2) << "\n";
         return;
     }
     if (hits.empty()) std::cout << "No matching documents.\n";
+    else if (isWeakMatch(hits)) std::cout << "No strong match. These are the closest documents.\n\n";
     size_t n = 0;
     for (auto& h : hits) {
-        std::printf("%2zu. %s  [%s]\n", ++n, h.title.c_str(), levelName(h.level));
-        std::printf("    %s | %s | score %.3f (keyword %.2f, meaning %.2f)\n", h.id.c_str(), h.source.c_str(), h.score,
-                    h.keyword, h.semantic);
-        std::printf("    %s\n\n", h.snippet.c_str());
+        std::printf("%2zu. %s  [%s]\n", ++n, forTerminal(h.title).c_str(), levelName(h.level));
+        std::printf("    %s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(),
+                    forTerminal(h.source).c_str(), h.score, h.coverage, h.semantic);
+        std::printf("    %s\n\n", forTerminal(h.snippet).c_str());
     }
 }
 
@@ -184,12 +185,22 @@ void serveUntilStopped(Vault& vault, const std::shared_ptr<const Embedder>& mode
     opt.demo = demo;
     opt.secureCookie = a.has("--secure-cookie");
     if (a.has("--allow-host")) opt.allowedHosts = list(a.get("--allow-host"));
-    opt.onReady = [demo](int port) {
+    opt.anyPortIfBusy = demo && !a.has("--port");
+    opt.onReady = [demo, open = a.has("--open")](int port) {
         std::printf("VaultSearch is ready at http://localhost:%d  (Ctrl+C stops it)\n", port);
         if (demo) std::printf("Pick a demo person on the sign-in page. Everyone's password is: %s\n", kDemoPassword);
         std::fflush(stdout);
+        if (open) openInBrowser("http://localhost:" + std::to_string(port) + "/");
     };
     serve(vault, model, pool, opt);
+}
+
+// False for a demo vault from another version or model. Anything else that is wrong with it,
+// such as tampering, stays an error: showing those errors is part of the demonstration.
+bool demoIsCurrent(const fs::path& dir, const Embedder& model, ThreadPool& pool) {
+    auto header = nlohmann::json::parse(readTextFile(dir / "vault.json"), nullptr, false);
+    if (header.is_object() && header.value("format", 0) < Vault::kFormat) return false;
+    return Vault(dir, kDemoPassphrase).loadIndex(pool)->modelDigest() == model.digest();
 }
 
 int run(const Args& a) {
@@ -204,16 +215,31 @@ int run(const Args& a) {
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
 
+    if (cmd == "pack-vectors") {  // developer tool: refreshes data/demo.vectors
+        auto model = loadModel(a);
+        std::vector<Document> docs;
+        for (const char* f : {"data/nist/nist.jsonl", "data/internal/internal.jsonl"})
+            for (auto& d : loadJsonl(resource(f))) docs.push_back(std::move(d));
+        VectorCache::save(u8path(a.word(1, "output file")), *model, embedAll(std::move(docs), *model, pool, progressLine()));
+        return 0;
+    }
+
     if (cmd == "demo") {
         fs::path dir = u8path(a.get("--vault", "demo-vault"));
         auto model = loadModel(a);
+        if (fs::exists(dir / "vault.json") && !demoIsCurrent(dir, *model, pool)) {
+            // Only the default folder is known to hold nothing but demo data.
+            if (a.has("--vault")) throw Error("this vault was made by a different version; choose another folder");
+            std::printf("The demo vault was made by an earlier version and will be rebuilt.\n");
+            fs::remove_all(dir);
+        }
         if (!fs::exists(dir / "vault.json")) {
             std::error_code ec;
             if (fs::exists(dir) && !fs::is_empty(dir)) throw Error("directory is not empty: " + dir.string());
             fs::path building = dir;
             building += ".partial";  // so that an interrupted first run is not mistaken for a finished vault
             if (fs::exists(building)) fs::remove_all(building);
-            std::printf("Building the demo vault (first run only, takes a minute or two)\n");
+            std::printf("Building the demo vault (first run only)\n");
             std::fflush(stdout);
             Vault::create(building, kDemoPassphrase, model->digest(), model->dim());
             Vault v(building, kDemoPassphrase);
@@ -221,7 +247,13 @@ int run(const Args& a) {
             auto docs = loadJsonl(resource("data/nist/nist.jsonl"));
             auto internal = loadJsonl(resource("data/internal/internal.jsonl"));
             docs.insert(docs.end(), std::make_move_iterator(internal.begin()), std::make_move_iterator(internal.end()));
-            report(ingest(v, *model, pool, std::move(docs), progressLine()));
+            // Without matching precomputed vectors this is only slower: the model runs instead.
+            std::optional<VectorCache> cache;
+            try {
+                cache = VectorCache::load(resource("data/demo.vectors"), *model);
+            } catch (const Error&) {
+            }
+            report(ingest(v, *model, pool, std::move(docs), progressLine(), cache ? &*cache : nullptr));
             fs::remove(dir, ec);
             fs::rename(building, dir);
         }
@@ -336,7 +368,7 @@ int run(const Args& a) {
         const Document* d = AuthorizedView(*index, who).find(id);
         vault.audit().append("operator", d ? "document.view" : "document.refused", nlohmann::json{{"as", who.user()}, {"id", id}}.dump());
         if (!d) throw Error("no such document");
-        std::cout << d->title << "\n" << d->source << " [" << levelName(d->acl.level) << "]\n\n" << d->text << "\n";
+        std::cout << forTerminal(d->title + "\n" + d->source + " [" + levelName(d->acl.level) + "]\n\n" + d->text) << "\n";
     } else if (cmd == "audit") {
         const std::string& act = a.word(1, "action (verify or show)");
         if (act != "verify" && act != "show") throw Error("use: audit verify or audit show");
@@ -360,6 +392,7 @@ int run(const Args& a) {
 
 int main(int argc, char** argv) {
     try {
+        disableCoreDumps();
         auto args = utf8Args(argc, argv);
         if (!args.empty()) gProgram = u8path(args[0]);
         return run(Args(args));

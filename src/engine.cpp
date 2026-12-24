@@ -13,7 +13,7 @@ namespace {
 
 constexpr double kK1 = 1.2, kB = 0.75;
 constexpr double kRrfK = 60;
-constexpr double kMinCosine = 0.20;  // semantic matches weaker than this are noise
+constexpr double kMinSemantic = 0.05;  // weaker semantic matches are noise
 constexpr size_t kBlock = 2048;      // vectors per parallel work item
 
 struct Scored {
@@ -113,13 +113,14 @@ void markNamed(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<
     }
 }
 
+double share(double keyword, double ceiling) { return ceiling > 0 ? keyword / ceiling : 0; }
+
 double weightedScore(const Scored& d, double keywordCeiling, const SearchOptions& opt) {
     if (opt.mode == Mode::Keyword) return d.keyword;
     if (opt.mode == Mode::Semantic) return d.semantic;
     // Both parts are on an absolute 0..1 scale. Dividing by the best result instead would
     // turn one shared common word into a "perfect" keyword match.
-    double k = keywordCeiling > 0 ? d.keyword / keywordCeiling : 0;
-    return opt.semanticWeight * std::max(0.0, d.semantic) + (1 - opt.semanticWeight) * k;
+    return opt.semanticWeight * d.semantic + (1 - opt.semanticWeight) * share(d.keyword, keywordCeiling);
 }
 
 using Order = std::function<bool(const Scored&, const Scored&)>;
@@ -189,6 +190,10 @@ Mode parseMode(std::string_view s) {
 }
 const char* modeName(Mode m) { return m == Mode::Hybrid ? "hybrid" : m == Mode::Keyword ? "keyword" : "semantic"; }
 
+bool isWeakMatch(const std::vector<Hit>& hits) {
+    return std::none_of(hits.begin(), hits.end(), [](const Hit& h) { return h.semantic >= 0.22 || h.coverage >= 0.5; });
+}
+
 SearchEngine::SearchEngine(std::shared_ptr<const Embedder> model, std::shared_ptr<const Index> index, ThreadPool& pool)
     : model_(std::move(model)), index_(std::move(index)), pool_(pool) {
     if (model_ && !(index_->modelDigest() == model_->digest()))
@@ -202,7 +207,7 @@ std::vector<Hit> SearchEngine::search(const AccessContext& who, std::string_view
     std::vector<float> vec;
     if (opt.mode != Mode::Keyword) {
         if (!model_) throw Error("no embedding model loaded");
-        vec = model_->embed(query);
+        vec = model_->embedQuery(query, &pool_);
     }
     return search(AuthorizedView(*index_, who), query, vec, opt);
 }
@@ -242,10 +247,11 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
             r.passage = sh.firstPassage(d);
             if (!kw.empty()) r.keyword = kw[d];
             if (!semantic.empty()) {
-                r.semantic = semantic[s][d].cosine;
+                float c = semantic[s][d].cosine;
+                r.semantic = model_ ? model_->relevance(c) : std::max(0.0f, c);
                 r.passage = semantic[s][d].passage;
             }
-            if (r.keyword <= 0 && r.semantic < kMinCosine) continue;
+            if (r.keyword <= 0 && r.semantic < kMinSemantic) continue;
             r.score = byRank ? 0 : weightedScore(r, prepared.ceiling, opt);
             if (bonus[d] > 0) r.score += opt.mode == Mode::Keyword ? prepared.ceiling : bonus[d];
             perShard[s].push_back(r);
@@ -256,7 +262,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
     for (auto& v : perShard) docs.insert(docs.end(), v.begin(), v.end());
     if (byRank) {
         addReciprocalRanks(docs, &Scored::keyword, 0, byId);
-        addReciprocalRanks(docs, &Scored::semantic, kMinCosine, byId);
+        addReciprocalRanks(docs, &Scored::semantic, kMinSemantic, byId);
     }
     keepBest(docs);
 
@@ -273,6 +279,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         h.level = d.acl.level;
         h.score = r.score;
         h.keyword = r.keyword;
+        h.coverage = share(r.keyword, prepared.ceiling);
         h.semantic = semantic.empty() ? 0 : r.semantic;
         if (semantic.empty()) {  // no vector to choose by: take the passage with the most query terms
             size_t most = 0;

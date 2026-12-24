@@ -28,6 +28,12 @@ std::vector<float> readTensor(ByteReader& r, size_t n) {
     return v;
 }
 
+template <class F>
+void forEach(ThreadPool* pool, size_t n, const F& fn) {
+    if (pool) return pool->parallelFor(n, fn);
+    for (size_t i = 0; i < n; ++i) fn(i);
+}
+
 }  // namespace
 
 void WordPiece::setVocab(std::vector<std::string> words) {
@@ -102,11 +108,11 @@ std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
     return out;
 }
 
-Embedder::Embedder(const std::filesystem::path& file) {
+Encoder::Encoder(const std::filesystem::path& file) {
     Bytes raw = readFile(file);
     digest_ = blake2b(raw);
     ByteReader r(raw);
-    if (std::memcmp(r.need(8), "VSMODEL1", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+    if (std::memcmp(r.need(8), "VSMODEL2", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
     vocab_ = r.get<uint32_t>();
     hidden_ = r.get<uint32_t>();
     size_t nLayers = r.get<uint32_t>();
@@ -114,8 +120,12 @@ Embedder::Embedder(const std::filesystem::path& file) {
     ffn_ = r.get<uint32_t>();
     maxPos_ = r.get<uint32_t>();
     maxSeq_ = r.get<uint32_t>();
+    clsPooling_ = r.get<uint32_t>() != 0;
+    cosineFloor_ = r.get<float>();
+    queryPrefix_ = r.str();
     if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
-        !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_)
+        !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_ ||
+        !(cosineFloor_ >= 0 && cosineFloor_ < 1))
         throw Error("unsupported model configuration");
     std::vector<std::string> words;
     words.reserve(vocab_);
@@ -149,12 +159,16 @@ Embedder::Embedder(const std::filesystem::path& file) {
     if (r.remaining()) throw Error("model file has trailing data");
 }
 
-void Embedder::apply(const Dense& d, const float* x, size_t rows, float* out) const {
-    simd::matmul(x, d.w.k, rows, d.w, out, d.w.n);
+void Encoder::apply(const Dense& d, const float* x, size_t rows, float* out, ThreadPool* pool) const {
+    const size_t parts = pool ? std::min<size_t>(pool->threads(), 8) : 1;
+    const size_t step = (d.w.n / parts + simd::kPanel - 1) / simd::kPanel * simd::kPanel;
+    forEach(pool, (d.w.n + step - 1) / step, [&](size_t i) {
+        simd::matmulColumns(x, d.w.k, rows, d.w, out, d.w.n, i * step, std::min(d.w.n, (i + 1) * step));
+    });
     for (size_t i = 0; i < rows; ++i) simd::addInPlace(out + i * d.w.n, d.b.data(), d.w.n);
 }
 
-void Embedder::normalize(const Norm& n, float* x, size_t rows) const {
+void Encoder::normalize(const Norm& n, float* x, size_t rows) const {
     for (size_t t = 0; t < rows; ++t, x += hidden_) {
         double mean = 0, var = 0;
         for (size_t i = 0; i < hidden_; ++i) mean += x[i];
@@ -166,15 +180,23 @@ void Embedder::normalize(const Norm& n, float* x, size_t rows) const {
     }
 }
 
-std::vector<float> Embedder::embed(std::string_view text) const {
+std::vector<float> Encoder::embedQuery(std::string_view question, ThreadPool* pool) const {
+    return embed(queryPrefix_ + std::string(question), pool);
+}
+
+std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const {
     std::vector<int32_t> ids = tok_.tokenize(text);
     if (ids.size() > maxSeq_ - 2) ids.resize(maxSeq_ - 2);
     ids.insert(ids.begin(), tok_.cls());
     ids.push_back(tok_.sep());
 
     const size_t T = ids.size(), H = hidden_, dh = H / heads_;
-    std::vector<float> x(T * H), y(T * H), up(T * ffn_), q(T * H), k(T * H), v(T * H), kt(T * dh), att(T * T);
-    simd::PackedMatrix pk, pv;
+    std::vector<float> x(T * H), y(T * H), up(T * ffn_), q(T * H), k(T * H), v(T * H);
+    struct HeadScratch {
+        std::vector<float> kt, att;
+        simd::PackedMatrix pk, pv;
+    };
+    std::vector<HeadScratch> scratch(heads_);
     for (size_t t = 0; t < T; ++t) {
         const float* w = &wordEmb_[static_cast<size_t>(ids[t]) * H];
         const float* p = &posEmb_[t * H];
@@ -184,12 +206,15 @@ std::vector<float> Embedder::embed(std::string_view text) const {
 
     const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
     for (const Layer& l : layers_) {
-        apply(l.q, x.data(), T, q.data());
-        apply(l.k, x.data(), T, k.data());
-        apply(l.v, x.data(), T, v.data());
+        apply(l.q, x.data(), T, q.data(), pool);
+        apply(l.k, x.data(), T, k.data(), pool);
+        apply(l.v, x.data(), T, v.data(), pool);
         std::vector<float>& ctx = up;  // scratch: ffn_ >= hidden_ is not assumed
         ctx.resize(T * std::max(ffn_, H));
-        for (size_t h = 0; h < heads_; ++h) {
+        forEach(pool, heads_, [&](size_t h) {
+            auto& [kt, att, pk, pv] = scratch[h];
+            kt.resize(T * dh);
+            att.resize(T * T);
             for (size_t t = 0; t < T; ++t)
                 for (size_t i = 0; i < dh; ++i) kt[i * T + t] = k[t * H + h * dh + i];
             pk.pack(kt.data(), dh, T, T);
@@ -198,24 +223,79 @@ std::vector<float> Embedder::embed(std::string_view text) const {
             for (size_t t = 0; t < T; ++t) simd::softmax(&att[t * T], T);
             pv.pack(&v[h * dh], T, dh, H);
             simd::matmul(att.data(), T, T, pv, &ctx[h * dh], H);
-        }
-        apply(l.attnOut, ctx.data(), T, y.data());
+        });
+        apply(l.attnOut, ctx.data(), T, y.data(), pool);
         simd::addInPlace(x.data(), y.data(), T * H);
         normalize(l.attnNorm, x.data(), T);
 
-        apply(l.up, x.data(), T, up.data());
+        apply(l.up, x.data(), T, up.data(), pool);
         simd::gelu(up.data(), T * ffn_);
-        apply(l.down, up.data(), T, y.data());
+        apply(l.down, up.data(), T, y.data(), pool);
         simd::addInPlace(x.data(), y.data(), T * H);
         normalize(l.outNorm, x.data(), T);
     }
 
     std::vector<float> out(H, 0.0f);
-    for (size_t t = 0; t < T; ++t) simd::addInPlace(out.data(), &x[t * H], H);
+    for (size_t t = 0; t < (clsPooling_ ? 1 : T); ++t) simd::addInPlace(out.data(), &x[t * H], H);
     float len = std::sqrt(simd::dot(out.data(), out.data(), H));
     if (!(len > 0)) throw Error("embedding failed");
     for (float& f : out) f /= len;
     return out;
+}
+
+Embedder::Embedder(const std::filesystem::path& source) {
+    std::vector<std::filesystem::path> files;
+    if (std::filesystem::is_directory(source)) {
+        for (auto& e : std::filesystem::directory_iterator(source))
+            if (e.path().extension() == ".vsm") files.push_back(e.path());
+        std::sort(files.begin(), files.end());
+        if (files.empty()) throw Error("no .vsm model files in " + source.string());
+    } else {
+        files.push_back(source);
+    }
+    Bytes digests;
+    const auto n = static_cast<double>(files.size());
+    for (auto& f : files) {
+        parts_.push_back(std::make_unique<const Encoder>(f));
+        const Encoder& e = *parts_.back();
+        dim_ += e.dim();
+        offset_ += e.cosineFloor() / (1 - e.cosineFloor()) / n;
+        digests.insert(digests.end(), e.digest().begin(), e.digest().end());
+    }
+    digest_ = blake2b(digests);
+}
+
+std::vector<float> Embedder::embed(std::string_view text) const {
+    std::vector<float> out;
+    out.reserve(dim_);
+    for (auto& e : parts_) {
+        auto v = e->embed(text);
+        out.insert(out.end(), v.begin(), v.end());
+    }
+    return out;
+}
+
+std::vector<float> Embedder::embedQuery(std::string_view question, ThreadPool* pool) const {
+    std::vector<std::vector<float>> vecs(parts_.size());
+    forEach(pool, parts_.size(), [&](size_t i) {
+        vecs[i] = parts_[i]->embedQuery(question, pool);
+        const double w = 1 / (1 - parts_[i]->cosineFloor()) / static_cast<double>(parts_.size());
+        for (float& f : vecs[i]) f *= static_cast<float>(w);
+    });
+    std::vector<float> out;
+    out.reserve(dim_);
+    for (auto& v : vecs) out.insert(out.end(), v.begin(), v.end());
+    return out;
+}
+
+void Embedder::normalize(std::vector<float>& v) const {
+    size_t at = 0;
+    for (auto& e : parts_) {
+        float len = std::sqrt(simd::dot(&v[at], &v[at], e->dim()));
+        if (!(len > 0)) throw Error("damaged vector");
+        for (size_t i = 0; i < e->dim(); ++i) v[at + i] /= len;
+        at += e->dim();
+    }
 }
 
 }  // namespace vs

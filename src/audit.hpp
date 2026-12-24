@@ -6,6 +6,7 @@
 #pragma once
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 
@@ -23,6 +24,16 @@ public:
     // release the information the record describes.
     void append(const std::string& actor, const std::string& action, const std::string& detailJson = "{}");
 
+    // Which version of a vault file is current. Saves are logged before and after they happen,
+    // so while one is in progress (or was interrupted) two versions are acceptable.
+    struct FileVersion {
+        std::string committed, pending;
+        bool accepts(const std::string& v) const { return !v.empty() && (v == committed || v == pending); }
+    };
+    void beginSave(const std::string& file, const std::string& version);
+    void finishSave(const std::string& file, const std::string& version);
+    FileVersion fileVersion(const std::string& file);
+
     struct Status {
         uint64_t records = 0;
         std::string head;  // tag of the newest record; note it elsewhere to detect a full rollback
@@ -34,7 +45,9 @@ private:
     struct Position {
         uint64_t records = 0, bytes = 0;
         Bytes tag = Bytes(16);
+        std::map<std::string, FileVersion> files;
     };
+    static void track(Position& p, const std::string& record);
     std::string context(const Position& p) const;
     Position scan(Position from, const std::function<void(const std::string&)>& visit, bool repairTail);
     std::optional<Position> readHead() const;

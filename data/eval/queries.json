@@ -711,5 +711,854 @@
    "NIST-CSF:GV.RM-05"
   ],
   "split": "test"
+ },
+ {
+  "query": "what if the fire destroys the building our servers are in",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:CP-7",
+   "NIST-800-53:PE-13",
+   "NIST-800-53:CP-6",
+   "NIST-800-53:CP-2",
+   "MD-EXE-082",
+   "NIST-800-53:PE-13(1)",
+   "NIST-800-53:PE-13(2)"
+  ]
+ },
+ {
+  "query": "check the background of job applicants before hiring them",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:PS-3",
+   "NIST-800-171:03.09.01",
+   "NIST-CSF:GV.RR-04",
+   "NIST-800-53:PS-3(3)"
+  ]
+ },
+ {
+  "query": "show a warning message before people log in",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:AC-8",
+   "NIST-800-171:03.01.09"
+  ]
+ },
+ {
+  "query": "kick users off after they have been idle for a long time",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:AC-12",
+   "NIST-800-53:SC-10",
+   "NIST-800-171:03.01.11",
+   "NIST-800-171:03.13.09",
+   "NIST-800-53:AC-2(5)"
+  ]
+ },
+ {
+  "query": "hide the password characters while someone types",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:IA-6",
+   "NIST-800-171:03.05.11"
+  ]
+ },
+ {
+  "query": "prevent plugging in unknown thumb drives",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:MP-7",
+   "NIST-800-171:03.08.07",
+   "MD-POL-001",
+   "NIST-800-53:SC-41"
+  ]
+ },
+ {
+  "query": "get experts to break into our own network to find problems",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:CA-8",
+   "NIST-800-53:CA-8(1)",
+   "NIST-800-53:CA-8(2)",
+   "MD-SEC-045"
+  ]
+ },
+ {
+  "query": "remember lessons after a security problem so it does not happen again",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:IR-4",
+   "NIST-CSF:ID.IM-03",
+   "NIST-800-218:RV.3",
+   "MD-SEC-040"
+  ]
+ },
+ {
+  "query": "turn off computers and phones cameras and microphones remotely",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SC-15",
+   "NIST-800-171:03.13.12",
+   "NIST-800-53:SC-15(1)",
+   "NIST-800-53:SC-42"
+  ]
+ },
+ {
+  "query": "flooding a website with traffic until it falls over",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SC-5",
+   "NIST-800-53:SC-5(1)",
+   "NIST-800-53:SC-5(2)",
+   "NIST-800-53:SC-5(3)"
+  ]
+ },
+ {
+  "query": "getting the newest security fixes installed quickly",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SI-2",
+   "NIST-800-171:03.14.01",
+   "NIST-CSF:PR.PS-02",
+   "NIST-800-53:SI-2(3)",
+   "NIST-800-53:SI-2(5)",
+   "NIST-800-53:SI-2(4)",
+   "MD-IT-012"
+  ]
+ },
+ {
+  "query": "viruses and spyware on laptops",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SI-3",
+   "NIST-800-171:03.14.02",
+   "NIST-800-53:SI-8"
+  ]
+ },
+ {
+  "query": "keeping test systems apart from the live ones",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:CM-4(1)",
+   "NIST-800-53:SA-3(1)",
+   "NIST-800-218:PO.5",
+   "NIST-800-53:SA-11(5)"
+  ]
+ },
+ {
+  "query": "nobody should be able to alter the history of who did what",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:AU-9",
+   "NIST-800-53:AU-9(2)",
+   "NIST-800-53:AU-9(3)",
+   "NIST-800-171:03.03.08",
+   "NIST-800-53:AU-9(4)",
+   "NIST-800-53:AU-9(1)",
+   "NIST-800-53:AU-9(6)"
+  ]
+ },
+ {
+  "query": "workers signing a promise to follow the computer rules",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:PL-4",
+   "NIST-800-171:03.15.03",
+   "NIST-800-53:PS-6",
+   "NIST-800-53:PL-4(1)"
+  ]
+ },
+ {
+  "query": "which laws and contracts apply to our security",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-CSF:GV.OC-03",
+   "NIST-800-53:PM-10",
+   "NIST-800-53:SA-9"
+  ]
+ },
+ {
+  "query": "spotting strange behaviour on the network as it happens",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SI-4",
+   "NIST-800-53:SI-4(2)",
+   "NIST-800-171:03.14.06",
+   "NIST-CSF:DE.CM-01",
+   "NIST-800-53:SI-4(4)",
+   "NIST-800-53:SI-4(11)"
+  ]
+ },
+ {
+  "query": "letting outside companies fix our machines",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:MA-5",
+   "NIST-800-171:03.07.06",
+   "NIST-800-53:MA-4",
+   "NIST-800-53:MA-5(1)",
+   "NIST-800-53:MA-5(5)"
+  ]
+ },
+ {
+  "query": "collecting only the personal details we truly need",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SI-12(1)",
+   "NIST-800-53:PM-25",
+   "NIST-800-53:PT-3",
+   "NIST-800-53:PT-2",
+   "NIST-800-53:SA-8(33)"
+  ]
+ },
+ {
+  "query": "I left my work computer in a taxi",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-POL-004"
+  ]
+ },
+ {
+  "query": "do I need to change my password every few months",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-POL-002",
+   "NIST-800-53:IA-5(1)"
+  ]
+ },
+ {
+  "query": "how long do we have to keep old tax papers",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-POL-005"
+  ]
+ },
+ {
+  "query": "asking for a pay rise",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-HR-053",
+   "MD-HR-056"
+  ]
+ },
+ {
+  "query": "how do I get reimbursed for a taxi and dinner",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-HR-051"
+  ]
+ },
+ {
+  "query": "customers want their information deleted",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-LEG-072",
+   "NIST-800-53:SI-18(4)"
+  ]
+ },
+ {
+  "query": "the website is down in the middle of the night, who fixes it",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-ENG-021",
+   "MD-IT-010"
+  ]
+ },
+ {
+  "query": "can we release new code during Christmas",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-ENG-020"
+  ]
+ },
+ {
+  "query": "when is payday",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-FIN-064"
+  ]
+ },
+ {
+  "query": "competitor says we copied their invention",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-LEG-071"
+  ]
+ },
+ {
+  "query": "I am sick today, what should I do",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-HR-050"
+  ]
+ },
+ {
+  "query": "what are the company goals for the next few years",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-EXE-081"
+  ]
+ },
+ {
+  "query": "where do we meet when the alarm rings",
+  "type": "paraphrase",
+  "split": "final",
+  "relevant": [
+   "MD-FAC-091"
+  ]
+ },
+ {
+  "query": "IA-5(1)",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:IA-5(1)"
+  ]
+ },
+ {
+  "query": "SI-04",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SI-4"
+  ]
+ },
+ {
+  "query": "GV.OC-03",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "NIST-CSF:GV.OC-03"
+  ]
+ },
+ {
+  "query": "Brightwater",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "MD-LEG-070"
+  ]
+ },
+ {
+  "query": "VULN-311 badge controller",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "MD-SEC-044"
+  ]
+ },
+ {
+  "query": "Orchid firmware",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "MD-ENG-030"
+  ]
+ },
+ {
+  "query": "covert channel analysis",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SC-31",
+   "NIST-800-53:SC-31(1)",
+   "NIST-800-53:SC-31(2)",
+   "NIST-800-53:SC-31(3)"
+  ]
+ },
+ {
+  "query": "red team exercises",
+  "type": "keyword",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:CA-8(2)"
+  ]
+ },
+ {
+  "query": "session lock after inactivity",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:AC-11",
+   "NIST-800-171:03.01.10",
+   "NIST-800-53:AC-12",
+   "NIST-800-53:AC-11(1)"
+  ]
+ },
+ {
+  "query": "dual authorization for deleting backups",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:CP-9(7)",
+   "NIST-800-53:AC-3(2)",
+   "NIST-800-53:MP-6(7)"
+  ]
+ },
+ {
+  "query": "cloud provider security responsibilities",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SA-9",
+   "NIST-800-171:03.16.03",
+   "NIST-800-53:SA-9(3)"
+  ]
+ },
+ {
+  "query": "threat hunting",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:RA-10"
+  ]
+ },
+ {
+  "query": "encrypt data stored on disk",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-53:SC-28",
+   "NIST-800-53:SC-28(1)",
+   "NIST-CSF:PR.DS-01",
+   "NIST-800-171:03.13.08",
+   "NIST-800-53:SC-28(2)"
+  ]
+ },
+ {
+  "query": "contractor account expiry",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "MD-CON-090",
+   "NIST-800-53:AC-2(2)",
+   "NIST-800-53:AC-2(3)",
+   "NIST-800-53:AC-2"
+  ]
+ },
+ {
+  "query": "compiler and build tool security settings",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "NIST-800-218:PW.6",
+   "NIST-800-218:PO.3"
+  ]
+ },
+ {
+  "query": "supplier bank details changed by email",
+  "type": "mixed",
+  "split": "final",
+  "relevant": [
+   "MD-FIN-062"
+  ]
+ },
+ {
+  "query": "how do we know a person is who they claim to be before giving them an account",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:IA-12",
+   "NIST-800-53:IA-12(2)",
+   "NIST-800-53:IA-12(3)",
+   "NIST-800-53:IA-4",
+   "NIST-CSF:PR.AA-02",
+   "NIST-800-171:03.05.05"
+  ]
+ },
+ {
+  "query": "keep a record of everyone who came into the building",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PE-8",
+   "NIST-800-53:PE-8(1)",
+   "NIST-800-53:PE-3",
+   "NIST-800-171:03.10.07",
+   "MD-POL-006"
+  ]
+ },
+ {
+  "query": "computers overheating in the server room",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PE-14",
+   "NIST-800-53:PE-14(1)",
+   "NIST-800-53:PE-14(2)"
+  ]
+ },
+ {
+  "query": "water pipes bursting near equipment",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PE-15",
+   "NIST-800-53:PE-15(1)"
+  ]
+ },
+ {
+  "query": "limit how many times someone can be signed in at once",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:AC-10"
+  ]
+ },
+ {
+  "query": "block spam mail",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:SI-8",
+   "NIST-800-53:SI-8(2)",
+   "NIST-800-53:SI-8(3)"
+  ]
+ },
+ {
+  "query": "do not reveal too much in error pages",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:SI-11"
+  ]
+ },
+ {
+  "query": "check what people type into forms so it cannot break the program",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:SI-10",
+   "NIST-800-53:SI-10(3)",
+   "NIST-800-53:SI-10(5)"
+  ]
+ },
+ {
+  "query": "wiping data left in memory before another user gets it",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:SC-4",
+   "NIST-800-171:03.13.04",
+   "NIST-800-53:SC-4(2)"
+  ]
+ },
+ {
+  "query": "writing down how all our systems are set up",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:CM-2",
+   "NIST-800-171:03.04.01",
+   "NIST-800-53:CM-6",
+   "NIST-CSF:PR.PS-01",
+   "NIST-800-53:CM-9",
+   "NIST-800-53:PL-2"
+  ]
+ },
+ {
+  "query": "think about security before approving a change to a system",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:CM-4",
+   "NIST-800-171:03.04.04",
+   "NIST-800-53:CM-3",
+   "NIST-800-171:03.04.03"
+  ]
+ },
+ {
+  "query": "reuse well tested components instead of writing our own",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-218:PW.4"
+  ]
+ },
+ {
+  "query": "plan what could be attacked while designing an application",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-218:PW.1",
+   "NIST-800-53:SA-11(2)",
+   "NIST-800-53:SA-15(5)",
+   "NIST-800-53:SA-8"
+  ]
+ },
+ {
+  "query": "punishing staff who break security rules",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PS-8",
+   "NIST-CSF:GV.RR-04"
+  ]
+ },
+ {
+  "query": "someone moves to another department, what about their old access",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PS-5",
+   "NIST-800-171:03.09.02",
+   "NIST-800-53:AC-2"
+  ]
+ },
+ {
+  "query": "carrying backup tapes in a car to another site",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:MP-5",
+   "NIST-800-171:03.08.05",
+   "NIST-800-53:MP-5(3)",
+   "NIST-800-53:CP-9(5)"
+  ]
+ },
+ {
+  "query": "tell people outside the company after an attack",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-CSF:RS.CO-02",
+   "NIST-CSF:RS.CO-03",
+   "NIST-800-53:IR-6",
+   "NIST-CSF:RC.CO-04",
+   "MD-SEC-040"
+  ]
+ },
+ {
+  "query": "how much danger are we willing to accept",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-CSF:GV.RM-02",
+   "NIST-800-53:PM-28",
+   "NIST-800-53:RA-7",
+   "NIST-800-53:PM-9"
+  ]
+ },
+ {
+  "query": "hidden microphones and signals leaking from equipment",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PE-19",
+   "NIST-800-53:PE-19(1)",
+   "NIST-800-53:RA-6"
+  ]
+ },
+ {
+  "query": "old software the maker no longer supports",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:SA-22",
+   "NIST-800-171:03.16.02",
+   "NIST-CSF:PR.PS-02",
+   "NIST-CSF:PR.PS-03"
+  ]
+ },
+ {
+  "query": "can I bring my spouse to counselling paid by the company",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-HR-057"
+  ]
+ },
+ {
+  "query": "my laptop screen is cracked",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-IT-010"
+  ]
+ },
+ {
+  "query": "a stranger with boxes wants me to hold the door",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-POL-006"
+  ]
+ },
+ {
+  "query": "who has to sign off on a purchase of a hundred thousand dollars",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-FIN-061"
+  ]
+ },
+ {
+  "query": "is somebody getting promoted to lead the company",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-EXE-080"
+  ]
+ },
+ {
+  "query": "how often do we fall for fake emails",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-SEC-042"
+  ]
+ },
+ {
+  "query": "the secret formula in our new sensor",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-ENG-030"
+  ]
+ },
+ {
+  "query": "what must a partner sign before we show them our plans",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-LEG-073"
+  ]
+ },
+ {
+  "query": "how did the testers get full control of our network",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-SEC-045"
+  ]
+ },
+ {
+  "query": "how many days until a freelancer gets paid",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-CON-090"
+  ]
+ },
+ {
+  "query": "where is our order data stored and how do services talk",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-ENG-022"
+  ]
+ },
+ {
+  "query": "budget for security next year",
+  "type": "paraphrase",
+  "split": "blind",
+  "relevant": [
+   "MD-FIN-063"
+  ]
+ },
+ {
+  "query": "PE-14",
+  "type": "keyword",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PE-14"
+  ]
+ },
+ {
+  "query": "RS.CO-02",
+  "type": "keyword",
+  "split": "blind",
+  "relevant": [
+   "NIST-CSF:RS.CO-02"
+  ]
+ },
+ {
+  "query": "VULN-322",
+  "type": "keyword",
+  "split": "blind",
+  "relevant": [
+   "MD-SEC-044"
+  ]
+ },
+ {
+  "query": "Harbor Connect error",
+  "type": "keyword",
+  "split": "blind",
+  "relevant": [
+   "MD-IT-011"
+  ]
+ },
+ {
+  "query": "identity proofing evidence validation",
+  "type": "mixed",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:IA-12",
+   "NIST-800-53:IA-12(2)",
+   "NIST-800-53:IA-12(3)",
+   "NIST-800-53:IA-12(4)"
+  ]
+ },
+ {
+  "query": "session tokens never expire",
+  "type": "mixed",
+  "split": "blind",
+  "relevant": [
+   "MD-SEC-044",
+   "NIST-800-53:SC-23",
+   "NIST-800-53:IA-5(13)",
+   "NIST-800-53:SC-23(1)"
+  ]
+ },
+ {
+  "query": "vulnerability disclosure program",
+  "type": "mixed",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:RA-5(11)",
+   "NIST-CSF:ID.RA-08",
+   "NIST-800-218:RV.1"
+  ]
+ },
+ {
+  "query": "insider threat program",
+  "type": "mixed",
+  "split": "blind",
+  "relevant": [
+   "NIST-800-53:PM-12",
+   "MD-SEC-046",
+   "NIST-800-53:AT-2(2)",
+   "NIST-800-53:IR-4(6)"
+  ]
  }
 ]

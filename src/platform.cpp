@@ -19,12 +19,15 @@
 #else
 #include <fcntl.h>
 #include <sys/file.h>
+#include <spawn.h>
 #include <sys/random.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
 
 #include <cerrno>
+extern char** environ;
 #endif
 
 namespace fs = std::filesystem;
@@ -249,6 +252,43 @@ std::optional<std::string> envVar(const char* name) {
     const char* v = std::getenv(name);
     return v ? std::optional<std::string>(v) : std::nullopt;
 #endif
+}
+
+void openInBrowser(const std::string& url) {
+#ifdef _WIN32
+    ShellExecuteW(nullptr, L"open", std::filesystem::path(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#else
+#ifdef __APPLE__
+    std::string tool = "open";
+#else
+    std::string tool = "xdg-open";
+#endif
+    std::string arg = url;
+    char* argv[] = {tool.data(), arg.data(), nullptr};
+    pid_t pid;
+    (void)posix_spawnp(&pid, tool.c_str(), nullptr, nullptr, argv, environ);
+#endif
+}
+
+void disableCoreDumps() {
+#ifndef _WIN32
+    rlimit none{0, 0};
+    (void)setrlimit(RLIMIT_CORE, &none);
+#endif
+}
+
+std::string forTerminal(std::string_view s) {
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        auto c = static_cast<uint8_t>(s[i]);
+        if ((c < 0x20 && c != '\n' && c != '\t') || c == 0x7f) continue;
+        if (c == 0xC2 && i + 1 < s.size() && static_cast<uint8_t>(s[i + 1]) < 0xA0) {  // C1 controls
+            ++i;
+            continue;
+        }
+        out += s[i];
+    }
+    return out;
 }
 
 std::string utcNow() {

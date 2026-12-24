@@ -22,9 +22,9 @@ struct IngestResult {
 };
 // Adds or replaces documents by id. Vectors are reused when title and text did not change.
 IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::vector<Document> docs,
-                    const Progress& progress = {});
+                    const Progress& progress = {}, const VectorCache* cache = nullptr);
 std::vector<EmbeddedDocument> embedAll(std::vector<Document> docs, const Embedder& model, ThreadPool& pool,
-                                       const Progress& progress = {});
+                                       const Progress& progress = {}, const VectorCache* cache = nullptr);
 
 struct DemoUser {
     const char *name, *display, *title;
@@ -38,6 +38,7 @@ void addDemoPolicy(Policy& policy);
 
 struct ServerOptions {
     int port = 8080;  // 0 picks a free port
+    bool anyPortIfBusy = false;
     bool demo = false;
     bool secureCookie = false;              // set when a TLS reverse proxy is in front
     std::vector<std::string> allowedHosts;  // extra Host header values accepted (proxy setups)

@@ -1,14 +1,17 @@
-// Runs all-MiniLM-L6-v2 (a BERT sentence encoder) natively: no runtime, no network.
+// Turns text into vectors with BERT sentence encoders, run natively: no runtime, no network.
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include "simd.hpp"
+#include "threadpool.hpp"
 
 namespace vs {
 
@@ -30,11 +33,12 @@ private:
     int32_t cls_ = 0, sep_ = 0, unk_ = 0;
 };
 
-class Embedder {
+// One BERT-style sentence encoder.
+class Encoder {
 public:
-    explicit Embedder(const std::filesystem::path& modelFile);
-    Embedder(const Embedder&) = delete;
-    Embedder& operator=(const Embedder&) = delete;
+    explicit Encoder(const std::filesystem::path& modelFile);
+    Encoder(const Encoder&) = delete;
+    Encoder& operator=(const Encoder&) = delete;
 
     size_t dim() const { return hidden_; }
     size_t maxTokens() const { return maxSeq_; }
@@ -43,7 +47,12 @@ public:
 
     // Unit-length sentence embedding. Input beyond maxTokens() is truncated. Thread-safe.
     // Each text is embedded alone, so its vector never depends on other documents.
-    std::vector<float> embed(std::string_view text) const;
+    // With a pool the work inside one embedding is shared between threads; the result is identical.
+    std::vector<float> embed(std::string_view text, ThreadPool* pool = nullptr) const;
+    // Questions get the instruction the model was trained with; passages do not.
+    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr) const;
+    // The cosine this model gives to unrelated texts.
+    double cosineFloor() const { return cosineFloor_; }
 
 private:
     struct Dense {
@@ -57,14 +66,43 @@ private:
         Dense q, k, v, attnOut, up, down;
         Norm attnNorm, outNorm;
     };
-    void apply(const Dense& d, const float* x, size_t rows, float* out) const;
+    void apply(const Dense& d, const float* x, size_t rows, float* out, ThreadPool* pool) const;
     void normalize(const Norm& n, float* x, size_t rows) const;
 
+    bool clsPooling_ = false;
+    std::string queryPrefix_;
+    float cosineFloor_ = 0;
     size_t vocab_ = 0, hidden_ = 0, heads_ = 0, ffn_ = 0, maxPos_ = 0, maxSeq_ = 0;
     WordPiece tok_;
     std::vector<float> wordEmb_, posEmb_, typeEmb_;
     Norm embNorm_;
     std::vector<Layer> layers_;
+    Digest digest_{};
+};
+
+// Several encoders used together. Small models make different mistakes, and their average is
+// more reliable than either (see README). A passage vector is the encoders' unit vectors side by
+// side; a query vector is weighted so that one dot product yields the averaged similarity.
+class Embedder {
+public:
+    // A model file, or a directory whose .vsm files are all used, in name order.
+    explicit Embedder(const std::filesystem::path& modelFileOrDirectory);
+
+    size_t dim() const { return dim_; }
+    const Digest& digest() const { return digest_; }
+    const WordPiece& tokenizer() const { return parts_[0]->tokenizer(); }
+    const std::vector<std::unique_ptr<const Encoder>>& encoders() const { return parts_; }
+
+    std::vector<float> embed(std::string_view text) const;
+    std::vector<float> embedQuery(std::string_view question, ThreadPool* pool = nullptr) const;
+    // Similarity on a 0..1 scale, where 0 means unrelated, from a query-passage dot product.
+    double relevance(float dot) const { return std::max(0.0, static_cast<double>(dot) - offset_); }
+    void normalize(std::vector<float>& passageVector) const;  // makes each encoder's part unit length
+
+private:
+    std::vector<std::unique_ptr<const Encoder>> parts_;
+    size_t dim_ = 0;
+    double offset_ = 0;
     Digest digest_{};
 };
 

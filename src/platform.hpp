@@ -42,6 +42,10 @@ private:
 std::string promptHidden(const std::string& prompt);
 std::vector<std::string> utf8Args(int argc, char** argv);  // also sets the Windows console to UTF-8
 std::optional<std::string> envVar(const char* name);
+void openInBrowser(const std::string& url);  // best effort; `url` must be trusted
+void disableCoreDumps();                     // a crash must not write keys and documents to disk
+// Removes control characters, so that document text cannot send commands to the terminal.
+std::string forTerminal(std::string_view s);
 std::string utcNow();  // 2026-01-31T12:00:00Z
 
 inline std::filesystem::path u8path(const std::string& s) {

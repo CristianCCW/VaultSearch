@@ -4,6 +4,7 @@
 // AuthorizedView, which holds only the shards its user may read, so data the user may not
 // read is never touched: not scored, not counted in term statistics, not timed.
 #pragma once
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,7 +31,20 @@ struct EmbeddedDocument {
 };
 
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens);
-EmbeddedDocument embedDocument(Document doc, const Embedder& model);
+
+// Precomputed passage vectors, looked up by a digest of the exact model input. Ships with the
+// demo corpus so that the first start does not have to run the model on 1,285 documents.
+class VectorCache {
+public:
+    static VectorCache load(const std::filesystem::path& file, const Embedder& model);  // throws if made by another model
+    static void save(const std::filesystem::path& file, const Embedder& model, const std::vector<EmbeddedDocument>& docs);
+    const std::vector<float>* find(std::string_view input) const;
+
+private:
+    std::map<Digest, std::vector<float>> vectors_;
+};
+
+EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache = nullptr);
 
 struct Posting {
     uint32_t doc;

@@ -102,6 +102,55 @@ TEST_CASE("a write interrupted by a crash is cleaned up") {
     CHECK(AuditLog(t.path, key).verify().records == 4);
 }
 
+TEST_CASE("an older copy of a vault file is refused") {
+    TempDir t;
+    fs::path dir = t.path / "v";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf);
+    Vault v(dir, kPass);
+    v.updatePolicy(addDemoPolicy);
+    ThreadPool pool(1);
+    Bytes oldPolicy = readFile(dir / "policy.vault"), oldIndex = readFile(dir / "index.vault");
+    v.updatePolicy([](Policy& p) { p.setDisabled("maya.chen", true); });  // someone is fired...
+    Bytes newPolicy = readFile(dir / "policy.vault");
+    writeFileAtomic(dir / "policy.vault", oldPolicy);  // ...and puts the old rights back
+    CHECK_THROWS_AS(v.loadPolicy(), Error);
+    CHECK_THROWS_AS(Vault(dir, kPass).loadPolicy(), Error);
+    CHECK_THROWS_AS(v.updatePolicy([](Policy&) {}), Error);
+    writeFileAtomic(dir / "policy.vault", newPolicy);
+    CHECK_THROWS_AS(v.loadPolicy().actAs("maya.chen"), Error);
+    v.updateIndex(pool, [&](const Index& o) { return Index::build({}, o.dim(), o.modelDigest(), pool); });
+    writeFileAtomic(dir / "index.vault", oldIndex);
+    CHECK_THROWS_AS(v.loadIndex(pool), Error);
+}
+
+TEST_CASE("a save interrupted at any point leaves a usable vault") {
+    TempDir t;
+    fs::path dir = t.path / "v";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf);
+    Vault v(dir, kPass);
+    // Stopped after announcing the save, before replacing the file.
+    v.audit().beginSave("policy.vault", std::string(48, 'a'));
+    CHECK_NOTHROW(v.loadPolicy());
+    v.updatePolicy([](Policy& p) { p.addRole("one"); });
+    CHECK(v.loadPolicy().hasRole("one"));
+    // Stopped after replacing the file, before confirming. Repeated, to catch lost bookkeeping.
+    Bytes before = readFile(dir / "policy.vault");
+    v.updatePolicy([](Policy& p) { p.addRole("two"); });
+    Bytes after = readFile(dir / "policy.vault");
+    auto state = v.audit().fileVersion("policy.vault");
+    v.audit().finishSave("policy.vault", toHex(std::span(before).first(24)));  // pretend history: old committed...
+    v.audit().beginSave("policy.vault", state.committed);                      // ...new announced only
+    CHECK(v.loadPolicy().hasRole("two"));
+    v.updatePolicy([](Policy& p) { p.addRole("three"); });
+    CHECK(v.loadPolicy().hasRole("three"));
+    writeFileAtomic(dir / "policy.vault", after);
+    CHECK_THROWS_AS(v.loadPolicy(), Error);
+}
+
+TEST_CASE("terminal output carries no control sequences") {
+    CHECK(forTerminal("a\x1b[31mb\r\x07\nc\t\xC2\x9B" "d é") == "a[31mb\nc\td é");
+}
+
 TEST_CASE("concurrent writers keep the chain intact") {
     TempDir t;
     auto key = SecretKey::random();

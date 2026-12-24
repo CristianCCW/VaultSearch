@@ -81,12 +81,12 @@ std::vector<Document> loadTextDirectory(const fs::path& dir, const Acl& acl) {
 }
 
 std::vector<EmbeddedDocument> embedAll(std::vector<Document> docs, const Embedder& model, ThreadPool& pool,
-                                       const Progress& progress) {
+                                       const Progress& progress, const VectorCache* cache) {
     std::vector<EmbeddedDocument> out(docs.size());
     std::mutex m;
     size_t done = 0;
     pool.parallelFor(docs.size(), [&](size_t i) {
-        out[i] = embedDocument(std::move(docs[i]), model);
+        out[i] = embedDocument(std::move(docs[i]), model, cache);
         std::lock_guard lk(m);
         ++done;
         if (progress) progress(done, docs.size());
@@ -95,7 +95,7 @@ std::vector<EmbeddedDocument> embedAll(std::vector<Document> docs, const Embedde
 }
 
 IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::vector<Document> docs,
-                    const Progress& progress) {
+                    const Progress& progress, const VectorCache* cache) {
     Policy policy = vault.loadPolicy();
     std::set<std::string_view> ids;
     for (auto& d : docs) {
@@ -134,7 +134,7 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
             for (auto& [id, e] : all)
                 if (!ids.contains(id)) todo.push_back(e.doc);
         res.embedded = todo.size();
-        for (auto& e : embedAll(std::move(todo), model, pool, progress)) {
+        for (auto& e : embedAll(std::move(todo), model, pool, progress, cache)) {
             std::string id = e.doc.id;
             all.insert_or_assign(std::move(id), std::move(e));
         }

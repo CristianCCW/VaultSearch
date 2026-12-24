@@ -31,10 +31,14 @@ struct Hit {
     Level level = Level::Public;
     double score = 0;     // what results are ordered by
     double keyword = 0;   // BM25
-    double semantic = 0;  // cosine similarity of the best passage
+    double coverage = 0;  // BM25 as a share of what a perfect keyword match would score, 0..1
+    double semantic = 0;  // similarity of the best passage, 0 (unrelated) to 1
     std::string snippet;
     std::vector<Highlight> highlights;
 };
+
+// True when even the best result is probably not an answer. Depends only on visible results.
+bool isWeakMatch(const std::vector<Hit>& hits);
 
 class SearchEngine {
 public:

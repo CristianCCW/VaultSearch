@@ -19,7 +19,7 @@ inline constexpr KdfParams kFastKdf{64, 1};  // tests do not need slow hashing
 inline constexpr const char* kPass = "correct horse battery staple";
 
 inline std::shared_ptr<const Embedder> model() {
-    static auto m = std::make_shared<const Embedder>(kRoot / "models/minilm-l6-v2.vsm");
+    static auto m = std::make_shared<const Embedder>(kRoot / "models");
     return m;
 }
 
@@ -44,7 +44,8 @@ inline const std::vector<EmbeddedDocument>& corpus() {
         auto nist = loadJsonl(kRoot / "data/nist/nist.jsonl");
         for (size_t i = 0; i < nist.size(); i += 60) d.push_back(nist[i]);
         ThreadPool pool(std::max(1u, std::thread::hardware_concurrency()));
-        return embedAll(std::move(d), *model(), pool);
+        static const VectorCache cache = VectorCache::load(kRoot / "data/demo.vectors", *model());
+        return embedAll(std::move(d), *model(), pool, {}, &cache);
     }();
     return docs;
 }
@@ -62,7 +63,8 @@ inline void checkSameHits(const std::vector<Hit>& a, const std::vector<Hit>& b) 
         CHECK(a[i].title == b[i].title);
         CHECK(a[i].snippet == b[i].snippet);
         // Bit-for-bit: even a rounding difference would be an observable signal.
-        CHECK(std::tie(a[i].score, a[i].keyword, a[i].semantic) == std::tie(b[i].score, b[i].keyword, b[i].semantic));
+        CHECK(std::tie(a[i].score, a[i].keyword, a[i].coverage, a[i].semantic) ==
+              std::tie(b[i].score, b[i].keyword, b[i].coverage, b[i].semantic));
     }
 }
 }  // namespace vst

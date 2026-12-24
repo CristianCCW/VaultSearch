@@ -10,10 +10,8 @@ using nlohmann::ordered_json;
 namespace vs {
 namespace {
 
-constexpr int kFormat = 1;
-
 std::string headerContext(const KdfParams& kdf, const Salt& salt) {
-    return "vaultsearch-header:" + std::to_string(kFormat) + ":" + std::to_string(kdf.memoryKiB) + ":" +
+    return "vaultsearch-header:" + std::to_string(Vault::kFormat) + ":" + std::to_string(kdf.memoryKiB) + ":" +
            std::to_string(kdf.passes) + ":" + toHex(salt);
 }
 
@@ -24,7 +22,7 @@ void writeHeader(const fs::path& dir, std::string_view passphrase, const SecretK
     randomBytes(salt);
     SecretKey kek = argon2id(passphrase, salt, kdf);
     ordered_json j;
-    j["format"] = kFormat;
+    j["format"] = Vault::kFormat;
     j["kdf"] = "argon2id";
     j["memory_kib"] = kdf.memoryKiB;
     j["passes"] = kdf.passes;
@@ -42,14 +40,17 @@ void Vault::create(const fs::path& dir, std::string_view passphrase, const Diges
         throw Error("the vault passphrase must have at least " + std::to_string(Policy::kMinPassword) + " characters");
     createPrivateDirectory(dir);
     SecretKey master = SecretKey::random();
-    // The header goes last: a directory without one is recognizably incomplete.
-    SecretKey policyKey = master.derive("policy.vault"), indexKey = master.derive("index.vault");
-    writeFileAtomic(dir / "policy.vault", seal(policyKey, "policy.vault", Policy(kdf).serialize()));
-    writeFileAtomic(dir / "index.vault", seal(indexKey, "index.vault", Index(dim, model).serialize()));
-    writeHeader(dir, passphrase, master, kdf);
     AuditLog log(dir, master);
     log.initialize();
     log.append("operator", "vault.create");
+    auto store = [&](const char* name, const Bytes& plain) {
+        Bytes sealed = seal(master.derive(name), name, plain);
+        writeFileAtomic(dir / name, sealed);
+        log.finishSave(name, versionIn(sealed));
+    };
+    store("policy.vault", Policy(kdf).serialize());
+    store("index.vault", Index(dim, model).serialize());
+    writeHeader(dir, passphrase, master, kdf);  // last: a directory without one is recognizably incomplete
 }
 
 Vault::Vault(const fs::path& dir, std::string_view passphrase) : dir_(dir) {
@@ -60,7 +61,7 @@ Vault::Vault(const fs::path& dir, std::string_view passphrase) : dir_(dir) {
     try {
         auto j = ordered_json::parse(readTextFile(dir / "vault.json"));
         if (j.at("format").get<int>() != kFormat || j.at("kdf").get<std::string>() != "argon2id")
-            throw Error("unsupported vault format");
+            throw Error("this vault was made by a different version of VaultSearch");
         kdf.memoryKiB = j.at("memory_kib").get<uint32_t>();
         kdf.passes = j.at("passes").get<uint32_t>();
         Bytes s = fromHex(j.at("salt").get<std::string>());
@@ -97,14 +98,33 @@ std::string Vault::versionOf(const char* name) const {
     throw Error(std::string("cannot read ") + name);
 }
 
-void Vault::save(const char* name, std::span<const uint8_t> plain) const {
-    writeFileAtomic(dir_ / name, seal(master_.derive(name), name, plain));
+std::string Vault::versionIn(std::span<const uint8_t> sealed) {
+    if (sealed.size() < kSealOverhead) throw Error("sealed data is truncated");
+    return toHex(sealed.first(24));  // the random nonce
 }
+
+void Vault::save(const char* name, std::span<const uint8_t> plain) const {
+    Bytes sealed = seal(master_.derive(name), name, plain);
+    const std::string next = versionIn(sealed), now = versionOf(name);
+    // Settle a save that was interrupted after the file was replaced.
+    if (audit_->fileVersion(name).pending == now) audit_->finishSave(name, now);
+    audit_->beginSave(name, next);
+    writeFileAtomic(dir_ / name, sealed);
+    audit_->finishSave(name, next);
+}
+
 Bytes Vault::load(const char* name) const {
-    try {
-        return unseal(master_.derive(name), name, readFile(dir_ / name));
-    } catch (const Error& e) {
-        throw Error(std::string(name) + ": " + e.what());
+    for (int attempt = 0;; ++attempt) {
+        Bytes sealed = readFile(dir_ / name), plain;
+        try {
+            plain = unseal(master_.derive(name), name, sealed);
+        } catch (const Error& e) {
+            throw Error(std::string(name) + ": " + e.what());
+        }
+        if (audit_->fileVersion(name).accepts(versionIn(sealed))) return plain;
+        wipe(plain.data(), plain.size());
+        // Another process may have saved between the two reads; an old copy stays wrong.
+        if (attempt == 4) throw Error(std::string(name) + ": this is not the latest version; it was replaced by an older copy");
     }
 }
 

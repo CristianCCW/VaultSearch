@@ -46,12 +46,12 @@ static void makeVault(const fs::path& dir) {
 TEST_CASE("vault round trip, wrong passphrase and passphrase change") {
     TempDir t;
     fs::path dir = t.path / "v";
-    CHECK_THROWS_AS(Vault::create(dir, "short", model()->digest(), 384, kFastKdf), Error);
+    CHECK_THROWS_AS(Vault::create(dir, "short", model()->digest(), model()->dim(), kFastKdf), Error);
     makeVault(dir);
     ThreadPool pool(1);
     CHECK(Vault(dir, kPass).loadIndex(pool)->docCount() == corpus().size());
     CHECK_THROWS_AS(Vault(dir, "correct horse battery stapl"), Error);
-    CHECK_THROWS_AS(Vault::create(dir, kPass, model()->digest(), 384, kFastKdf), Error);  // never overwrites
+    CHECK_THROWS_AS(Vault::create(dir, kPass, model()->digest(), model()->dim(), kFastKdf), Error);  // never overwrites
     Vault(dir, kPass).changePassphrase("another long passphrase");
     CHECK_THROWS_AS(Vault(dir, kPass), Error);
     CHECK(Vault(dir, "another long passphrase").loadIndex(pool)->docCount() == corpus().size());
@@ -105,7 +105,7 @@ TEST_CASE("modified or swapped vault files are rejected") {
 TEST_CASE("parsers survive corrupted plaintext") {
     ThreadPool pool(1);
     std::vector<EmbeddedDocument> few(corpus().begin(), corpus().begin() + 3);
-    Bytes index = Index::build(few, 384, model()->digest(), pool)->serialize(), policy = demoPolicy().serialize();
+    Bytes index = Index::build(few, model()->dim(), model()->digest(), pool)->serialize(), policy = demoPolicy().serialize();
     std::mt19937 rng(3);
     for (int i = 0; i < 1500; ++i) {
         for (const Bytes* src : {&index, &policy}) {

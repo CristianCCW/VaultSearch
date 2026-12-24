@@ -26,7 +26,7 @@ async function call(path, body) {
   } catch {
     throw new Error("Cannot reach VaultSearch. Is it still running?");
   }
-  if (res.status === 401 && path !== "/api/login" && path !== "/api/me") {
+  if (res.status === 401 && path !== "/api/login") {
     showLogin("Your session ended. Sign in again.");
   }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
@@ -85,16 +85,18 @@ async function search() {
   $("suggestions").hidden = true;
   $("status").textContent = "Searching…";
   try {
-    const { results } = await call("/api/search", { query, mode });
+    const { results, weak } = await call("/api/search", { query, mode });
     if (mine !== latest) return;
     $("results").replaceChildren(...results.map(row));
     $("status").textContent = results.length
-      ? "Closest matches among the documents you can read"
+      ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
   } catch (e) {
     if (mine === latest) { $("results").replaceChildren(); $("status").textContent = e.message; }
   }
 }
+
+const percent = (x) => Math.round(Math.min(1, x) * 100) + "%";
 
 function row(hit) {
   const li = el("li"), h = el("h2"), open = el("button", hit.title), meta = el("div", undefined, "meta");
@@ -103,8 +105,8 @@ function row(hit) {
   h.append(open);
   meta.append(el("span", hit.classification, "level " + hit.classification), el("span", hit.source));
   const why = [];
-  if (hit.semantic > 0) why.push(`meaning ${hit.semantic.toFixed(2)}`);
-  if (hit.keyword > 0) why.push(`keywords ${hit.keyword.toFixed(1)}`);
+  if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
+  if (hit.coverage > 0) why.push(`keywords ${percent(hit.coverage)}`);
   meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) p.append(part.mark ? el("mark", part.text) : part.text);
@@ -156,6 +158,13 @@ $("audit-open").addEventListener("click", audit);
 $("audit-close").addEventListener("click", () => only("search"));
 $("doc-close").addEventListener("click", () => $("doc").close());
 
+$("doc").addEventListener("click", (e) => { if (e.target === $("doc")) $("doc").close(); });  // click outside
+document.addEventListener("keydown", (e) => {  // "/" jumps to the search box
+  if (e.key !== "/" || $("search").hidden || $("doc").open || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  e.preventDefault();
+  $("query").select();
+});
+
 $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
   const b = el("button", q);
   b.type = "button";
@@ -175,8 +184,9 @@ $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
       li.append(b);
       return li;
     }));
-    showSearch(await call("/api/me"));
+    const me = await call("/api/me");
+    me.user ? showSearch(me) : showLogin();
   } catch (e) {
-    showLogin(e.status === 401 ? "" : e.message);
+    showLogin(e.message);
   }
 })();

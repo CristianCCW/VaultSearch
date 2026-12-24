@@ -75,7 +75,7 @@ struct Browser {
 TEST_CASE("nothing is available without signing in") {
     Running s;
     Browser b(s);
-    CHECK(b.get("/api/me")->status == 401);
+    CHECK(json::parse(b.get("/api/me")->body)["user"] == nullptr);
     CHECK(b.post("/api/search", {{"query", "password"}})->status == 401);
     CHECK(b.post("/api/document", {{"id", "MD-POL-001"}})->status == 401);
     CHECK(b.get("/api/audit")->status == 401);
@@ -164,7 +164,31 @@ TEST_CASE("revoked rights and passwords take effect at once") {
     std::string old = c.headers.find("Cookie")->second;
     CHECK(c.post("/api/logout", json::object())->status == 200);
     c.headers.emplace("Cookie", old);
-    CHECK(c.get("/api/me")->status == 401);
+    CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
+}
+
+TEST_CASE("stopping the server is safe at any moment") {
+    TempDir t;
+    Vault::create(t.path / "v", kPass, model()->digest(), model()->dim(), kFastKdf);
+    Vault v(t.path / "v", kPass);
+    ThreadPool pool(1);
+    std::function<void()> late;
+    for (int i = 0; i < 30; ++i) {
+        std::function<void()> stop;
+        std::atomic<bool> ready{false};
+        ServerOptions opt;
+        opt.port = 0;
+        opt.onStopper = [&](auto s) { stop = s; };
+        opt.onReady = [&](int) { ready = true; };
+        std::thread th([&] { serve(v, model(), pool, opt); });
+        while (!ready) std::this_thread::yield();
+        if (i % 2) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        stop();
+        stop();
+        th.join();
+        late = stop;
+    }
+    late();  // after the server is gone
 }
 
 TEST_CASE("cross-site and malformed requests are refused") {

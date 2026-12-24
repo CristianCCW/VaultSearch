@@ -3,6 +3,7 @@
 | Component | Version | Licence | Where |
 | --- | --- | --- | --- |
 | all-MiniLM-L6-v2 weights and vocabulary (sentence-transformers), converted to float16 | ONNX export, 2023 | Apache-2.0 | `models/` |
+| snowflake-arctic-embed-xs weights and vocabulary (Snowflake), converted to float16 | ONNX export, 2024 | Apache-2.0 | `models/` |
 | Monocypher | 4.0.2 | BSD-2-Clause or CC0-1.0 | `third_party/monocypher` |
 | JSON for Modern C++ | 3.11.3 | MIT | `third_party/json` |
 | cpp-httplib | 0.72.0 | MIT | `third_party/httplib` |

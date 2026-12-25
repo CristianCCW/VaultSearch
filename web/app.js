@@ -45,7 +45,7 @@ function clearResults() {
   $("related").textContent = "";
   $("query").value = "";
   $("audit-rows").replaceChildren();
-  for (const id of ["doc-title", "doc-meta", "doc-text", "audit-status", "who-name"]) $(id).textContent = "";
+  for (const id of ["doc-title", "doc-meta", "doc-summary", "doc-text", "audit-status", "who-name"]) $(id).textContent = "";
   if ($("doc").open) $("doc").close();
 }
 
@@ -113,7 +113,9 @@ function row(hit) {
   meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) p.append(part.mark ? el("mark", part.text) : part.text);
-  li.append(h, meta, p);
+  li.append(h, meta);
+  if (hit.summary) li.append(el("p", "In plain words: " + hit.summary, "summary"));
+  li.append(p);
   return li;
 }
 
@@ -124,6 +126,7 @@ async function view(id) {
     if (mine !== latest) return;
     $("doc-title").textContent = d.title;
     $("doc-meta").replaceChildren(el("span", d.classification, "level " + d.classification), `  ${d.source}  ${d.id}`);
+    $("doc-summary").textContent = d.summary ? "In plain words: " + d.summary : "";
     $("doc-text").textContent = d.text;
     $("doc").showModal();
     $("doc-text").scrollTop = 0;

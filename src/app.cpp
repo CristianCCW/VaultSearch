@@ -20,7 +20,8 @@ void checkDocument(const Document& d) {
     };
     if (d.id.empty() || d.id.size() > 256 || !printable(d.id)) throw Error("invalid document id");
     if (d.title.empty() || d.title.size() > 1000 || !printable(d.title)) throw Error("invalid title in " + d.id);
-    for (auto* s : {&d.id, &d.title, &d.source, &d.text})
+    if (d.summary.size() > 500 || !printable(d.summary)) throw Error("invalid summary in " + d.id);
+    for (auto* s : {&d.id, &d.title, &d.source, &d.text, &d.summary})
         if (!uni::isValidUtf8(*s)) throw Error("text is not valid UTF-8 in " + d.id);
 }
 
@@ -39,7 +40,7 @@ std::vector<Document> loadJsonl(const fs::path& file) {
         try {
             json j = json::parse(line);
             static const std::set<std::string> kKnown = {"id",   "title", "text",      "source", "classification",
-                                                         "roles", "deny_roles"};
+                                                         "roles", "deny_roles", "summary"};
             for (auto& [k, v] : j.items())
                 if (!kKnown.contains(k)) throw Error("unknown field \"" + k + "\"");
             Document d;
@@ -47,6 +48,7 @@ std::vector<Document> loadJsonl(const fs::path& file) {
             d.title = j.at("title").get<std::string>();
             d.text = j.at("text").get<std::string>();
             d.source = j.value("source", "");
+            d.summary = j.value("summary", "");
             d.acl.level = parseLevel(j.at("classification").get<std::string>());
             d.acl.roles = j.at("roles").get<std::vector<std::string>>();
             d.acl.denyRoles = j.value("deny_roles", std::vector<std::string>{});
@@ -115,7 +117,8 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
         for (auto& d : docs) {
             d.acl.normalize();
             auto now = old.extract(d.id);
-            const bool sameText = now && sameModel && now->doc.title == d.title && now->doc.text == d.text;
+            const bool sameText = now && sameModel && now->doc.title == d.title && now->doc.text == d.text &&
+                                  now->doc.summary == d.summary;
             if (sameText && now->doc.acl == d.acl && now->doc.source == d.source) {
                 ++res.unchanged;
                 continue;

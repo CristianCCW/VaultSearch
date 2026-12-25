@@ -83,6 +83,30 @@ TEST_CASE("finds exact identifiers in every spelling") {
     CHECK(r.top("maya.chen", "VULN-318") == "MD-SEC-044");
 }
 
+TEST_CASE("a rare number in the question finds the document that states it") {
+    RealEngine r;
+    const char* q = "Looking to buy a company for 137 million with cash and potential risks involved";
+    CHECK(r.top("victoria.reyes", q) == "MD-LEG-070");
+    CHECK(r.top("sam.okafor", q) != "MD-LEG-070");  // may not read it
+}
+
+TEST_CASE("a summary is searched by meaning, shown and stored") {
+    ThreadPool pool(2);
+    std::vector<EmbeddedDocument> docs;
+    for (const char* summary : {"", "What to do when the coffee machine is broken."}) {
+        Document d{*summary ? "with" : "without", "Directive 7", "", "Units shall be descaled quarterly.", {Level::Public, {"*"}, {}}, summary};
+        docs.push_back(embedDocument(std::move(d), *model()));
+    }
+    auto built = Index::build(std::move(docs), model()->dim(), model()->digest(), pool);
+    auto index = Index::deserialize(built->serialize(), pool);
+    SearchEngine engine(model(), index, pool);
+    auto h = engine.search(demoPolicy().actAs("sam.okafor"), "my espresso maker does not work", {});
+    REQUIRE(h.size() == 1);  // nothing leads to the document without a summary
+    CHECK(h[0].id == "with");
+    CHECK(h[0].summary == "What to do when the coffee machine is broken.");
+    CHECK(h[0].snippet == "Units shall be descaled quarterly.");  // the document's own words
+}
+
 TEST_CASE("results are ordered, limited, highlighted and well formed") {
     RealEngine r;
     for (Mode m : {Mode::Hybrid, Mode::Keyword, Mode::Semantic})

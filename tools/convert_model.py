@@ -2,7 +2,7 @@
 """Convert a BERT-style sentence encoder into VaultSearch's model file, with golden vectors.
 
 Requires: pip install numpy safetensors "tokenizers<1"
-Usage:    convert_model.py <leaf-ir|leaf-mt> <dir> <out.vsm> <golden.json>
+Usage:    convert_model.py <leaf-ir|leaf-mt|second-look> <dir> <out> <golden.json>
 
 leaf-ir   https://huggingface.co/MongoDB/mdbr-leaf-ir (Apache-2.0)
           model.safetensors  sha256 82691b5531ec8323546aa2246f8a5de073aff3bd0d7d98bec0619d2e51ee1297
@@ -10,6 +10,8 @@ leaf-ir   https://huggingface.co/MongoDB/mdbr-leaf-ir (Apache-2.0)
 leaf-mt   https://huggingface.co/MongoDB/mdbr-leaf-mt (Apache-2.0)
           model.safetensors  sha256 08a4fce05c16baee8b6ca143d1ae11535ababb05412f506e7a89a8b56916a6a5
           2_Dense/model.safetensors  sha256 dfe95933b75110ca0c1650dc0a78f06d0a05a028892ac74ffc5aa3644283f16f
+second-look  https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2 (Apache-2.0)
+          model.safetensors  sha256 821d1aa69520101d6e0737f78a042ae25b19e5cb9160701909d10434f4aeb0ae
 The directory also needs config.json and tokenizer.json.
 
 The converted files are checked in, so this is only needed to change models.
@@ -17,6 +19,8 @@ Layout (little endian): "VSMODEL4", 7 x u32 config, u32 projected size,
 f32 cosine floor, u32 length + query prefix, vocab, then the tensors in a fixed order. Matrices
 have 8-bit weights: one float32 scale per output (or table row), then the codes. Everything else
 is float32, the projection included. The file is cut into parts of PART bytes.
+second-look reads two texts at once. Its file starts with "VSPAIR01", has no projected size, floor
+or prefix, two token types, and ends with the pooler and the classifier instead of the projection.
 """
 import io
 import json
@@ -37,6 +41,7 @@ MODELS = {"leaf-ir": (PREFIX, 0.172), "leaf-mt": (PREFIX, 0.443)}
 DIMENSIONS = 512
 PART = 50_000_000
 MAX_TOKENS = 256
+PAIR_TOKENS = 96  # longer inputs did not rank better
 
 
 def quantize(a, axis):
@@ -75,10 +80,10 @@ class Reference:
         x = (x - x.mean(1, keepdims=True)) / np.sqrt(x.var(1, keepdims=True) + 1e-12)
         return x * self.t[name + ".weight"] + self.t[name + ".bias"]
 
-    def embed(self, ids):
+    def run(self, ids, second):
         t, n, heads = self.t, len(ids), self.cfg["num_attention_heads"]
         x = t["embeddings.word_embeddings.weight"][ids] + t["embeddings.position_embeddings.weight"][:n]
-        x = self.norm(x + t["embeddings.token_type_embeddings.weight"][0], "embeddings.LayerNorm")
+        x = self.norm(x + t["embeddings.token_type_embeddings.weight"][(np.arange(n) >= second).astype(int)], "embeddings.LayerNorm")
         split = lambda a: a.reshape(n, heads, -1).transpose(1, 0, 2)
         for i in range(self.cfg["num_hidden_layers"]):
             p = f"encoder.layer.{i}."
@@ -90,7 +95,14 @@ class Reference:
             h = self.dense(x, p + "intermediate.dense")
             h = (0.5 * h * (1 + np.vectorize(math.erf)(h / math.sqrt(2)))).astype(np.float32)
             x = self.norm(x + self.dense(h, p + "output.dense"), p + "output.LayerNorm")
-        v = x.mean(0)
+        return x
+
+    def answers(self, ids, second):
+        (pool, pool_shift), (head, head_shift) = self.projection
+        return 1 / (1 + np.exp(-(np.tanh(self.run(ids, second)[0] @ pool + pool_shift) @ head + head_shift)))
+
+    def embed(self, ids):
+        v = self.run(ids, len(ids)).mean(0)
         v = v @ self.projection[0] + self.projection[1]
         return v / np.linalg.norm(v)
 
@@ -114,8 +126,19 @@ SENTENCES = [
 ]
 
 
+PAIRS = [
+    ("how long do I keep tax records", "Keep tax and accounting records for seven years."),
+    ("how long do I keep tax records", "Fire extinguishers are beside every stairwell."),
+    ("who can help me when my laptop is broken", "Getting Help from the Service Desk. Open a ticket in the portal."),
+    ("", "a"),
+    ("a", ""),
+    ("why " * 100, "Because the text goes on and on. " * 40),
+]
+
+
 def main(name, src, out, golden):
-    prefix, floor = MODELS[name]
+    pair = name == "second-look"
+    prefix, floor = MODELS.get(name, (None, None))
     src = Path(src)
     cfg = json.loads((src / "config.json").read_text())
     spec = json.loads((src / "tokenizer.json").read_text(encoding="utf-8"))
@@ -126,10 +149,14 @@ def main(name, src, out, golden):
     # Matrices are stored for products with row vectors: inputs x outputs.
     weights = {k.removeprefix("bert."): v.astype(np.float32) for k, v in load_file(src / "model.safetensors").items()}
     weights = {k: v.T if v.ndim == 2 and "embeddings" not in k else v for k, v in weights.items()}
-    d = load_file(src / "2_Dense/model.safetensors")
-    matrix = d["linear.weight"].astype(np.float32).T[:, :DIMENSIONS]
-    shift = d.get("linear.bias", np.zeros(DIMENSIONS)).astype(np.float32)[:DIMENSIONS]
-    projection = matrix, shift
+    if pair:
+        projection = ((weights["pooler.dense.weight"], weights["pooler.dense.bias"]),
+                      (weights["classifier.weight"][:, 0], weights["classifier.bias"]))
+    else:
+        d = load_file(src / "2_Dense/model.safetensors")
+        matrix = d["linear.weight"].astype(np.float32).T[:, :DIMENSIONS]
+        shift = d.get("linear.bias", np.zeros(DIMENSIONS)).astype(np.float32)[:DIMENSIONS]
+        projection = matrix, shift
 
     order = [("embeddings." + n, axis) for n, axis in (("word_embeddings.weight", 1), ("position_embeddings.weight", 1),
              ("token_type_embeddings.weight", None), ("LayerNorm.weight", None), ("LayerNorm.bias", None))]
@@ -141,23 +168,24 @@ def main(name, src, out, golden):
             order += [(p + ".weight", None if norm else 0), (p + ".bias", None)]
 
     with io.BytesIO() as f:
-        f.write(b"VSMODEL4")
+        f.write(b"VSPAIR01" if pair else b"VSMODEL4")
         f.write(struct.pack("<7I", cfg["vocab_size"], cfg["hidden_size"], cfg["num_hidden_layers"],
                             cfg["num_attention_heads"], cfg["intermediate_size"],
-                            cfg["max_position_embeddings"], MAX_TOKENS))
-        f.write(struct.pack("<If", DIMENSIONS, floor))
-        f.write(struct.pack("<I", len(prefix)) + prefix.encode())
+                            cfg["max_position_embeddings"], PAIR_TOKENS if pair else MAX_TOKENS))
+        if not pair:
+            f.write(struct.pack("<If", DIMENSIONS, floor))
+            f.write(struct.pack("<I", len(prefix)) + prefix.encode())
         for w in vocab:
             b = w.encode()
             f.write(struct.pack("<H", len(b)) + b)
         for n, axis in order:
             t = weights[n]
             if axis is None:
-                f.write((t[0] if t.ndim == 2 else t).astype("<f4").tobytes())
+                f.write((t[0] if t.ndim == 2 and not pair else t).astype("<f4").tobytes())
             else:
                 scale, codes = quantize(t, axis)
                 f.write(scale.astype("<f4").tobytes() + codes.tobytes())
-        for t in projection:
+        for t in sum(projection, ()) if pair else projection:
             f.write(t.astype("<f4").tobytes())
         data = f.getvalue()
     for i in range(0, len(data), PART):
@@ -166,7 +194,15 @@ def main(name, src, out, golden):
     tok = Tokenizer.from_str(json.dumps(spec))
     reference, original = Reference(cfg, weights, projection), Reference(cfg, weights, projection, rounded=False)
     cases = []
-    for s in SENTENCES:
+    for question, text in PAIRS if pair else ():
+        a, b = tok.encode(question, add_special_tokens=False).ids, tok.encode(text, add_special_tokens=False).ids
+        a = a[:PAIR_TOKENS // 2]
+        cls, sep = tok.token_to_id("[CLS]"), tok.token_to_id("[SEP]")
+        ids = [cls] + a + [sep] + b[:PAIR_TOKENS - 3 - len(a)] + [sep]
+        v = float(np.ravel(reference.answers(ids, len(a) + 2))[0])
+        print(f"{v:.4f} {float(np.ravel(original.answers(ids, len(a) + 2))[0]):.4f}  {question[:60]!r}")
+        cases.append({"question": question, "text": text, "answers": round(v, 6)})
+    for s in () if pair else SENTENCES:
         ids = tok.encode(s).ids
         if len(ids) > MAX_TOKENS:
             ids = ids[:MAX_TOKENS - 1] + ids[-1:]

@@ -15,6 +15,12 @@ namespace {
 constexpr double kK1 = 1.2, kB = 0.75;
 constexpr double kRrfK = 60;
 constexpr double kMinSemantic = 0.05;  // weaker semantic matches are noise
+constexpr double kNumberBonus = 0.15;  // for a rare number from the question, such as "137 million"
+constexpr size_t kRareShare = 200;     // rare: in at most one of this many documents
+// The second look: a model that reads question and text together can add at most this much,
+// so only documents that close to the best one need it.
+constexpr double kSecondLook = 0.1;
+constexpr size_t kCandidates = 5;
 constexpr size_t kBlock = 2048;        // vectors per parallel work item
 constexpr double kFloatSlack = 1e-5;   // generous allowance for rounding in the exact products
 
@@ -28,6 +34,7 @@ struct QueryTerm {
     std::string text;
     double count = 0, idf = 0;
     bool identifier = false;
+    bool rareNumber = false;
 };
 
 // Every statistic comes from the view, i.e. only from documents this user may read. With
@@ -39,8 +46,15 @@ struct PreparedQuery {
 
 PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
     std::map<std::string, QueryTerm> unique;
-    for (Term& t : analyze(query)) {
+    std::vector<Term> found = analyze(query);
+    const auto standsAlone = [&](const Term& t) {  // not a part of "SC-13"
+        return std::none_of(found.begin(), found.end(),
+                            [&](const Term& o) { return o.identifier && o.begin <= t.begin && t.end <= o.end; });
+    };
+    for (Term& t : found) {
         QueryTerm& q = unique[t.text];
+        const bool digits = std::all_of(t.text.begin(), t.text.end(), [](char c) { return c >= '0' && c <= '9'; });
+        q.rareNumber |= digits && t.text.size() >= 2 && standsAlone(t);
         q.count += 1;
         q.identifier |= t.identifier;
         q.text = std::move(t.text);
@@ -51,6 +65,7 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
         size_t df = 0;
         for (auto& s : view.shards()) df += s->postings(text).size();
         auto d = static_cast<double>(df);
+        q.rareNumber = q.rareNumber && df <= std::max<size_t>(1, view.docCount() / kRareShare);
         q.idf = std::log(1 + (n - d + 0.5) / (d + 0.5));
         out.ceiling += q.count * q.idf * (kK1 + 1);
         if (df > 0) out.terms.push_back(std::move(q));
@@ -148,6 +163,13 @@ void markNamed(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<
             for (const Term& w : analyze(s.doc(p.doc).title))
                 if (w.identifier && w.text == t.text) bonus[p.doc] = 1;
     }
+}
+
+// Numbers mean little to the language models, so a rare one that matches gets extra weight.
+void markNumbers(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<double>& bonus) {
+    for (auto& t : terms)
+        if (t.rareNumber)
+            for (const Posting& p : s.postings(t.text)) bonus[p.doc] = std::max(bonus[p.doc], kNumberBonus);
 }
 
 double share(double keyword, double ceiling) { return ceiling > 0 ? keyword / ceiling : 0; }
@@ -276,14 +298,15 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         return shards[a.shard]->doc(a.doc).id < shards[b.shard]->doc(b.doc).id;
     };
     const auto better = [&](const Scored& a, const Scored& b) { return a.score != b.score ? a.score > b.score : byId(a, b); };
-    const size_t limit = std::min(opt.limit, SearchOptions::kMaxLimit);
+    const bool byRank = opt.mode == Mode::Hybrid && opt.fusion == Fusion::ReciprocalRank;
+    const PairModel* judge = useVectors && opt.mode == Mode::Hybrid && !byRank && opt.limit > 0 && model_ ? model_->secondLook() : nullptr;
+    const size_t wanted = std::min(opt.limit, SearchOptions::kMaxLimit);
+    const size_t limit = judge ? std::max(wanted, kCandidates) : wanted;
     const auto keepBest = [&](std::vector<Scored>& v) {
         size_t k = std::min(v.size(), limit);
         std::partial_sort(v.begin(), v.begin() + static_cast<ptrdiff_t>(k), v.end(), better);
         v.resize(k);
     };
-    const bool byRank = opt.mode == Mode::Hybrid && opt.fusion == Fusion::ReciprocalRank;
-
     // Ranks need every similarity; scores only those that can reach the results.
     const bool skipHopeless = useVectors && !byRank && !opt.exhaustive;
     std::vector<std::vector<Range>> ranges;
@@ -312,6 +335,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         if (opt.mode != Mode::Semantic) {
             addKeywordScores(sh, queryTerms, avgLen, k.score);
             markNamed(sh, queryTerms, k.bonus);
+            if (opt.mode == Mode::Hybrid && !byRank) markNumbers(sh, queryTerms, k.bonus);
         }
         if (!skipHopeless || limit == 0) return;
         std::priority_queue<double, std::vector<double>, std::greater<>> top;
@@ -371,6 +395,20 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         addReciprocalRanks(docs, &Scored::semantic, kMinSemantic, byId);
     }
     keepBest(docs);
+    if (judge) {
+        size_t n = 0;
+        while (n < std::min(docs.size(), kCandidates) && docs[n].score > docs[0].score - kSecondLook) ++n;
+        if (n > 1)
+            pool_.parallelFor(n, [&](size_t i) {
+                const Shard& sh = *shards[docs[i].shard];
+                const Document& d = sh.doc(docs[i].doc);
+                Passage p = sh.passage(docs[i].passage);
+                if (p.end == 0) p = sh.passage(sh.firstPassage(docs[i].doc));
+                docs[i].score += kSecondLook * judge->answers(query, d.title + ". " + d.summary + " " + d.text.substr(p.begin, p.end - p.begin));
+            });
+        keepBest(docs);
+    }
+    if (docs.size() > wanted) docs.resize(wanted);
 
     std::set<std::string> termSet;
     for (auto& t : prepared.terms) termSet.insert(t.text);
@@ -382,13 +420,16 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         h.id = d.id;
         h.title = d.title;
         h.source = d.source;
+        h.summary = d.summary;
         h.level = d.acl.level;
         h.score = r.score;
         h.keyword = r.keyword;
         h.coverage = share(r.keyword, prepared.ceiling);
         h.semantic = useVectors ? r.semantic : 0;
-        if (!useVectors) {  // no vector to choose by: take the passage with the most query terms
+        if (!useVectors || sh.passage(r.passage).end == 0) {
+            // No vector to choose by, or the summary fits best: show the passage with the most query terms.
             size_t most = 0;
+            r.passage = sh.firstPassage(r.doc);
             for (size_t p = sh.firstPassage(r.doc); p < sh.firstPassage(r.doc + 1); ++p) {
                 const Passage& ps = sh.passage(p);
                 std::set<std::string> seen;

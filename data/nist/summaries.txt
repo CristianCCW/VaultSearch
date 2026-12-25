@@ -1,0 +1,542 @@
+NIST-800-53:AC-2|Creating, changing, checking and closing people's logins, and who approves them.
+NIST-800-53:AC-2(2)|Temporary and emergency accounts are removed automatically.
+NIST-800-53:AC-2(3)|Switching off accounts that nobody uses any more.
+NIST-800-53:AC-2(13)|Quickly blocking the account of a person who is a threat to the company.
+NIST-800-53:AC-3|Making the system check that a person is allowed before it lets them open or change something.
+NIST-800-53:AC-4|Controlling where information may travel, so different parts of the company and different systems only share what is allowed.
+NIST-800-53:AC-5|Splitting a sensitive job between two people so nobody can cheat or make a big mistake alone.
+NIST-800-53:AC-6|Giving people only the access they need for their job and nothing more.
+NIST-800-53:AC-6(5)|Only a few people get administrator accounts.
+NIST-800-53:AC-6(9)|Keeping a log of what administrators do.
+NIST-800-53:AC-7|What happens when someone types the wrong password too many times: the account is locked for a while.
+NIST-800-53:AC-7(2)|A phone or tablet wipes itself after too many wrong passwords.
+NIST-800-53:AC-8|The notice you must see before logging in to a system, such as a government one, saying that use is monitored.
+NIST-800-53:AC-9|Telling you when your account was last used, so you notice if somebody else signed in.
+NIST-800-53:AC-10|Limiting how many places one account can be signed in at the same time.
+NIST-800-53:AC-11|Locking the screen when you step away from your desk, until you type your password again.
+NIST-800-53:AC-11(1)|Hiding what is on the screen when the computer locks.
+NIST-800-53:AC-12|Automatically signing people out after a while or when they are done.
+NIST-800-53:AC-14|Things anyone may do on a system without signing in first.
+NIST-800-53:AC-16|Invisible tags that programs attach to data, so that every computer treats it the same way.
+NIST-800-53:AC-17|Working from home or on the road: safely connecting to company systems from outside.
+NIST-800-53:AC-17(2)|Encrypting the connection when you work from outside the office.
+NIST-800-53:AC-18|Rules for setting up and protecting the office wifi.
+NIST-800-53:AC-19|Rules for using phones and tablets for work, including your own.
+NIST-800-53:AC-19(5)|Encrypting the whole phone or tablet.
+NIST-800-53:AC-20|Using computers or online services the company does not control, such as your home PC, for work.
+NIST-800-53:AC-21|Deciding whether you may share sensitive information with other people or a partner.
+NIST-800-53:AC-22|Checking what gets posted on the public website so nothing private is published by mistake.
+NIST-800-53:AC-23|Stopping someone from pulling huge amounts of data out of a database.
+NIST-800-53:AC-24|How the yes or no decision about access is made for each request.
+NIST-800-53:AC-25|A tamper-proof gatekeeper in the system that checks every single access.
+NIST-800-53:AT-2|Teaching all staff the basics of staying safe online, such as spotting scams and tricks.
+NIST-800-53:AT-2(1)|Practice exercises for staff, such as a fake scam email.
+NIST-800-53:AT-2(2)|Teaching staff to notice a colleague who may steal data or do harm.
+NIST-800-53:AT-2(3)|Teaching staff to recognise tricks where someone pretends to be somebody else to get information.
+NIST-800-53:AT-3|Special security training for people whose job needs it, before they start that work.
+NIST-800-53:AT-4|Keeping proof of who has finished their security training.
+NIST-800-53:AT-6|Telling managers how staff did in their training.
+NIST-800-53:AU-2|Choosing which events on a system are logged for later checks.
+NIST-800-53:AU-3|What each log entry must say: what happened, when, where and who did it.
+NIST-800-53:AU-4|Having enough space so the logs do not fill up.
+NIST-800-53:AU-5|What to do when the logging stops working or runs out of room.
+NIST-800-53:AU-6|Looking through the logs for strange activity and telling the right people.
+NIST-800-53:AU-7|Tools that sort and summarise large logs so you can find what matters.
+NIST-800-53:AU-8|Putting the correct date and time on log entries.
+NIST-800-53:AU-9|Stopping people from changing or deleting the logs.
+NIST-800-53:AU-10|Proof that a person really did or sent something, so they cannot deny it later.
+NIST-800-53:AU-11|How long to keep the logs.
+NIST-800-53:AU-12|Turning on logging so systems record the chosen events.
+NIST-800-53:AU-13|Watching the internet for our private information that has leaked out.
+NIST-800-53:AU-14|Recording or watching everything a user does during a session.
+NIST-800-53:AU-16|Following somebody's activity across the logs of several companies.
+NIST-800-53:CA-2|Checking whether our systems are safe and our protections really work, done by someone independent.
+NIST-800-53:CA-2(3)|Using the results of security checks that others have already done.
+NIST-800-53:CA-3|Sharing information safely between our systems and another organization's systems, with an agreement first.
+NIST-800-53:CA-5|A to-do list of known security problems with who fixes them and by when.
+NIST-800-53:CA-6|A senior manager formally accepts the risk and says a system may be used.
+NIST-800-53:CA-7|Keeping track of how secure our systems are all the time, instead of checking once a year.
+NIST-800-53:CA-8|Hiring people to test our systems for security holes by trying to break in like hackers.
+NIST-800-53:CA-9|Connecting office devices to each other safely, such as computers, printers and phones, and deciding which connections are allowed.
+NIST-800-53:CM-2|Keeping a written record of how a system is set up, including updates, so you can compare it or go back to it.
+NIST-800-53:CM-3|Asking for, approving, testing and tracking changes to a system.
+NIST-800-53:CM-3(2)|Testing and writing down changes before they go live.
+NIST-800-53:CM-4|Thinking through what could break or become unsafe before making a change.
+NIST-800-53:CM-5|Only certain people may make changes to our systems.
+NIST-800-53:CM-6|Choosing the safest settings for our computers and programs and keeping track of exceptions.
+NIST-800-53:CM-7|Turning off features, programs and services that nobody needs.
+NIST-800-53:CM-8|A list of all the computers, devices and software our company has.
+NIST-800-53:CM-9|The plan that says who looks after system settings and how changes are managed.
+NIST-800-53:CM-10|Following software licences and not making illegal copies.
+NIST-800-53:CM-11|Whether employees may install programs on their work computers themselves.
+NIST-800-53:CM-11(2)|Only people with special permission can install software.
+NIST-800-53:CM-12|Knowing where our important information is stored and who can get to it.
+NIST-800-53:CM-13|A map of what data is handled in the system and what is done with it at each step.
+NIST-800-53:CM-14|Only installing software that is digitally signed by someone we trust.
+NIST-800-53:CP-2|The plan for keeping the business going when systems fail or disaster strikes.
+NIST-800-53:CP-2(8)|Listing the equipment the business cannot do without.
+NIST-800-53:CP-3|Teaching staff what their job is when an emergency takes our systems down.
+NIST-800-53:CP-4|Testing whether the emergency and backup plan really works.
+NIST-800-53:CP-6|A backup location far away where copies of our data are kept in case of a disaster.
+NIST-800-53:CP-7|A second place to run our systems if the main office is unavailable.
+NIST-800-53:CP-7(1)|The second place to work from is far enough away not to be hit by the same disaster.
+NIST-800-53:CP-8|Backup phone and internet lines in case the main connection goes down.
+NIST-800-53:CP-9|How to back up files and systems regularly and keep the copies safe.
+NIST-800-53:CP-9(1)|Regularly testing that our backups are readable and complete.
+NIST-800-53:CP-9(2)|Trying out whether a backup can really be restored, with a sample.
+NIST-800-53:CP-10|Getting systems running again after a crash, outage or attack.
+NIST-800-53:CP-11|Another way to communicate in an emergency when the normal technology does not work.
+NIST-800-53:CP-12|Running with only limited functions when something dangerous is detected.
+NIST-800-53:CP-13|What to do when a security system fails: other ways to stay protected.
+NIST-800-53:IA-2|Making sure employees are who they say they are when they sign in, with a second step such as a code on a phone.
+NIST-800-53:IA-2(1)|A second proof besides the password for administrators.
+NIST-800-53:IA-2(10)|Signing in once for several programs.
+NIST-800-53:IA-3|Checking that a computer or device is known before it may connect.
+NIST-800-53:IA-4|Handing out usernames and device names, and not giving an old one to someone else.
+NIST-800-53:IA-5|Rules for passwords, keys, tokens and badges: making strong ones, protecting them and replacing lost or broken ones.
+NIST-800-53:IA-5(1)|How long and how strong a password must be, and which passwords are forbidden.
+NIST-800-53:IA-5(7)|No passwords written inside program code.
+NIST-800-53:IA-6|Hiding the password on the screen while you type it.
+NIST-800-53:IA-7|How a person signs in to equipment that does the encryption.
+NIST-800-53:IA-8|Making sure customers, partners and other outsiders are who they say they are when they sign in.
+NIST-800-53:IA-9|Programs and services prove to each other that they are genuine.
+NIST-800-53:IA-10|Asking for extra proof when a sign-in looks unusual.
+NIST-800-53:IA-11|Having to enter your password again before something important or after a while.
+NIST-800-53:IA-12|Checking someone's real identity, such as an ID card, before giving them an account.
+NIST-800-53:IA-13|One central sign-in that confirms who you are for many programs.
+NIST-800-53:IR-2|Training people for their part in handling a hacking incident.
+NIST-800-53:IR-3|Practising how we respond to a hacking incident.
+NIST-800-53:IR-4|Handling an attack from start to finish: find it, stop it spreading, remove it, recover and learn from it.
+NIST-800-53:IR-4(4)|Combining reports from the whole company to see whether there is a bigger attack.
+NIST-800-53:IR-5|Keeping track of every security incident from start to finish.
+NIST-800-53:IR-6|How and where to report suspicious activity or a security problem.
+NIST-800-53:IR-6(1)|Reporting incidents automatically, for example with a button.
+NIST-800-53:IR-7|Where users can get help with a security problem.
+NIST-800-53:IR-8|Making a written plan for handling security incidents: who does what when we are hacked.
+NIST-800-53:IR-9|What to do when secret information leaks to the wrong place or person.
+NIST-800-53:MA-2|Scheduling, approving and recording repairs and servicing of equipment.
+NIST-800-53:MA-3|Checking the tools and software that repair people bring in.
+NIST-800-53:MA-4|Letting a technician fix a system over the internet, safely.
+NIST-800-53:MA-5|Managing the people who repair our computers, including outside companies.
+NIST-800-53:MA-6|Getting spare parts and repairs quickly when something breaks.
+NIST-800-53:MA-7|Whether equipment may be repaired on site instead of at a trusted workshop.
+NIST-800-53:MP-2|Who may use USB drives, disks and paper that hold sensitive information.
+NIST-800-53:MP-3|Putting labels on papers, disks and drives that show how sensitive they are.
+NIST-800-53:MP-4|Locking away disks, drives and papers safely.
+NIST-800-53:MP-5|Moving disks, drives or papers safely from one place to another, for example by courier.
+NIST-800-53:MP-6|Wiping or destroying old drives, computers and papers before you throw them out or give them away.
+NIST-800-53:MP-6(8)|Wiping a lost or stolen phone or laptop from a distance.
+NIST-800-53:MP-7|Not allowing USB sticks and other external drives at work, or only some of them.
+NIST-800-53:MP-8|Removing sensitive content from a disk or file so it can be treated as less secret.
+NIST-800-53:PE-2|The list of people who have permission to enter the building or room.
+NIST-800-53:PE-3|Locks, guards, keys and door checks that keep strangers out of the building.
+NIST-800-53:PE-3(1)|Extra door checks for the computer room.
+NIST-800-53:PE-4|Protecting network and phone cables so nobody can tap or damage them.
+NIST-800-53:PE-5|Keeping people from reading other people's printouts and screens.
+NIST-800-53:PE-6|Watching who enters the building, with cameras, alarms and entry logs.
+NIST-800-53:PE-6(1)|Alarms and cameras that watch the building.
+NIST-800-53:PE-8|Keeping a record of guests who visit the building.
+NIST-800-53:PE-9|Protecting power equipment and power cables from damage.
+NIST-800-53:PE-10|A switch to cut the power quickly in an emergency.
+NIST-800-53:PE-11|Batteries or a generator that keep things running when the power goes out.
+NIST-800-53:PE-12|Lights that come on and show the way out when the power fails.
+NIST-800-53:PE-13|Smoke alarms and sprinklers that protect against fire.
+NIST-800-53:PE-13(2)|Fire extinguishing that starts by itself and calls for help.
+NIST-800-53:PE-14|Keeping the server room at the right temperature and humidity.
+NIST-800-53:PE-15|Protecting equipment from leaking pipes and flooding.
+NIST-800-53:PE-16|Controlling who brings things into or out of the building, such as equipment and parcels.
+NIST-800-53:PE-17|Staying secure when you work from home or another place.
+NIST-800-53:PE-18|Where to put equipment in the building so it is safe from damage and strangers.
+NIST-800-53:PE-19|Stopping information from leaking out through electronic signals that equipment gives off.
+NIST-800-53:PE-20|Tracking where our equipment is, for example with location tags.
+NIST-800-53:PE-21|Protecting electronics from a powerful electromagnetic burst.
+NIST-800-53:PE-22|Labels on hardware that show how sensitive the information on it may be.
+NIST-800-53:PE-23|Choosing a building location with floods, earthquakes and other dangers in mind.
+NIST-800-53:PL-2|The document that describes one system and how it is kept secure and private.
+NIST-800-53:PL-4|What employees may and may not do with company computers and accounts, which they agree to in writing.
+NIST-800-53:PL-7|A description of how a system is meant to be used day to day.
+NIST-800-53:PL-8|The overall design of how our protections fit together.
+NIST-800-53:PL-9|Managing protections for the whole company from one place.
+NIST-800-53:PL-10|Picking a standard starting set of protections for a system.
+NIST-800-53:PL-11|Adjusting the standard set of protections to fit our own organization.
+NIST-800-53:PM-1|The overall plan for security across the whole company.
+NIST-800-53:PM-2|Naming one senior person in charge of information security.
+NIST-800-53:PM-3|Setting aside money and people for security and privacy.
+NIST-800-53:PM-4|Making sure security problems across the company get fixed and reported.
+NIST-800-53:PM-5|A list of all systems the organization runs.
+NIST-800-53:PM-6|Measuring how well our security and privacy efforts work.
+NIST-800-53:PM-7|Planning the company's technology as a whole with security in mind.
+NIST-800-53:PM-8|Protecting services the country or public depends on.
+NIST-800-53:PM-9|How our company manages risks: the overall plan and rules.
+NIST-800-53:PM-10|How systems get official approval before use, across the company.
+NIST-800-53:PM-11|Working out what the business does, what information it needs and how much protection that takes.
+NIST-800-53:PM-12|Protecting the company from employees who might steal data or do harm from inside.
+NIST-800-53:PM-13|Building up skilled security and privacy staff.
+NIST-800-53:PM-14|Making sure tests, training and monitoring are planned and carried out.
+NIST-800-53:PM-15|Staying in touch with outside security groups to learn from others.
+NIST-800-53:PM-16|Learning and sharing news about new cyber threats.
+NIST-800-53:PM-17|Protecting sensitive government information that outside companies hold for us.
+NIST-800-53:PM-18|The overall plan for protecting people's personal information.
+NIST-800-53:PM-19|Naming one senior person in charge of privacy.
+NIST-800-53:PM-20|Explaining to people what we do with their information, on a public web page with contact details of the privacy team.
+NIST-800-53:PM-21|Keeping a record of when and to whom we gave someone's personal information.
+NIST-800-53:PM-22|Making sure personal information is correct, and fixing or deleting what is wrong.
+NIST-800-53:PM-23|A group of people who set the rules for how our data is used.
+NIST-800-53:PM-24|A board that reviews programs comparing people's records between agencies.
+NIST-800-53:PM-25|Not using real people's data for testing, training or research unless needed.
+NIST-800-53:PM-26|How people can complain about the way we handle their personal information.
+NIST-800-53:PM-27|Reports to leaders and authorities on how we protect privacy.
+NIST-800-53:PM-28|Writing down the assumptions, limits and priorities we use when judging risk.
+NIST-800-53:PM-29|Naming the senior people in charge of risk management.
+NIST-800-53:PM-30|The company-wide approach to dangers that come from suppliers.
+NIST-800-53:PM-31|The company-wide plan for continuously checking security.
+NIST-800-53:PM-32|Checking that systems are only used for what they were meant for.
+NIST-800-53:PS-2|Rating how sensitive each job is and how carefully people must be checked for it.
+NIST-800-53:PS-3|Checking whether someone is trustworthy, with background checks, before giving them access.
+NIST-800-53:PS-4|What to do when someone quits or is fired: stop their access to our computers and take back keys and equipment.
+NIST-800-53:PS-4(1)|Reminding people who leave which duties, such as secrecy, still apply.
+NIST-800-53:PS-5|Updating someone's access when they move to a different job or team.
+NIST-800-53:PS-6|Papers people sign, such as a confidentiality promise, before they get access.
+NIST-800-53:PS-7|Security rules for contractors and staff from other companies who work with us.
+NIST-800-53:PS-8|Punishment for employees who break the security rules.
+NIST-800-53:PS-9|Writing security duties into job descriptions.
+NIST-800-53:PT-2|Whether we have the legal right to collect and use personal information.
+NIST-800-53:PT-3|The reasons we use personal information, stated in advance, and using it only for those.
+NIST-800-53:PT-4|Asking people for permission before using their personal information, and letting them change their mind.
+NIST-800-53:PT-5|Telling people what we do with their personal information when we collect it.
+NIST-800-53:PT-5(1)|Telling people about the use of their data at the moment they give it.
+NIST-800-53:PT-6|Publishing an official notice about a system that keeps records on people, and following its privacy rules.
+NIST-800-53:PT-7|Extra care for very sensitive personal details, such as social security numbers or religion.
+NIST-800-53:PT-8|Rules for comparing people's records between computer systems before acting against them.
+NIST-800-53:RA-2|Rating how bad it would be if a system's information leaked, changed or was lost.
+NIST-800-53:RA-3|Doing a risk check of a system: what could go wrong, how likely it is and how much it would hurt.
+NIST-800-53:RA-5|Checking our computers and systems for security issues and weak spots with regular scans, and fixing what is found.
+NIST-800-53:RA-6|Searching the office for hidden cameras, microphones and other spying devices.
+NIST-800-53:RA-7|Deciding what to do about a risk or a problem found in a check: fix it, accept it, avoid it or pass it on.
+NIST-800-53:RA-8|Checking how a new system or project affects people's privacy before it starts.
+NIST-800-53:RA-9|Finding out which parts of a system matter most.
+NIST-800-53:RA-10|Actively looking for hackers who are already hiding in our network.
+NIST-800-53:SA-2|Putting money for security into the budget of each project.
+NIST-800-53:SA-3|Thinking about security at every stage of building and running a system.
+NIST-800-53:SA-4|What to demand about security and privacy in the contract when you buy a system or service.
+NIST-800-53:SA-4(1)|What each protection in a system does, described by the seller.
+NIST-800-53:SA-5|Manuals that explain how to set up and use a system safely.
+NIST-800-53:SA-8|Building systems on sound safety and privacy principles from the start.
+NIST-800-53:SA-9|Making sure outside companies that run services for us follow our security rules, and checking on them.
+NIST-800-53:SA-10|Developers keep track of every version and change to what they build.
+NIST-800-53:SA-11|Developers test what they build and fix the flaws they find.
+NIST-800-53:SA-15|Developers follow a written way of working with approved tools.
+NIST-800-53:SA-16|The maker of a system teaches our people how to use it safely.
+NIST-800-53:SA-17|Designing a secure system: developers draw up the security design before building it.
+NIST-800-53:SA-20|Building the most important parts ourselves instead of buying them.
+NIST-800-53:SA-21|Background checks on the people who build our software.
+NIST-800-53:SA-22|Replacing old products that the maker no longer updates.
+NIST-800-53:SA-23|Specially adapting a system for a very important task.
+NIST-800-53:SA-24|Making systems more resistant to cyber attacks, so they keep working while under attack.
+NIST-800-53:SC-2|Keeping administrator screens and tools apart from what normal users see.
+NIST-800-53:SC-3|Keeping the security settings and security parts of a system separate from everything else.
+NIST-800-53:SC-4|Making sure leftovers from one user's work cannot be seen by the next user of the same computer.
+NIST-800-53:SC-5|Keeping our website and systems up when attackers flood them with traffic.
+NIST-800-53:SC-6|Sharing computer power fairly so that important work is not slowed down.
+NIST-800-53:SC-7|Protecting our network from hackers and other outside threats with firewalls, and splitting it into separate parts.
+NIST-800-53:SC-7(10)|Stopping people or programs from secretly sending company data out.
+NIST-800-53:SC-7(21)|Keeping different parts of the company's systems apart from each other.
+NIST-800-53:SC-8|Protecting messages and data while they are sent, so nobody can intercept, read or change them.
+NIST-800-53:SC-10|Cutting a connection when it is finished or idle.
+NIST-800-53:SC-11|A connection you can be sure goes to the real system and not to a fake login screen.
+NIST-800-53:SC-12|How to set up, store, share and replace the secret keys used for encryption.
+NIST-800-53:SC-13|Using approved encryption to scramble information.
+NIST-800-53:SC-15|Cameras, microphones and meeting equipment must not be switched on without people knowing.
+NIST-800-53:SC-16|Sending the sensitivity tags along with data when it goes to another system.
+NIST-800-53:SC-17|Getting digital certificates from a trusted source.
+NIST-800-53:SC-18|Controlling small programs that run automatically in web pages, documents and links.
+NIST-800-53:SC-20|Protecting our DNS, so that web addresses lead to the genuine site.
+NIST-800-53:SC-21|Checking that the answer to a web address lookup is genuine.
+NIST-800-53:SC-22|Having more than one server for looking up web addresses, so it does not fail.
+NIST-800-53:SC-23|Stopping someone from taking over your signed-in session.
+NIST-800-53:SC-24|When a system breaks, it should stop in a safe condition.
+NIST-800-53:SC-25|Simple terminals that store hardly anything themselves.
+NIST-800-53:SC-26|Setting traps with fake systems to catch hackers.
+NIST-800-53:SC-27|Programs that run on different kinds of computers.
+NIST-800-53:SC-28|Protecting stored information, for example by encrypting the disk of a laptop or server.
+NIST-800-53:SC-29|Using different kinds of technology so one flaw does not hit everything.
+NIST-800-53:SC-30|Hiding our computers and systems from hackers, or disguising them.
+NIST-800-53:SC-31|Looking for secret ways information could be smuggled out of a system.
+NIST-800-53:SC-32|Keeping parts of the company's systems apart on separate machines or rooms, so a problem in one part does not reach the others.
+NIST-800-53:SC-34|Running programs from storage that nobody can change.
+NIST-800-53:SC-35|Actively looking for dangerous websites and harmful code out on the internet.
+NIST-800-53:SC-36|Spreading work and storage over several locations.
+NIST-800-53:SC-37|Sending something important, such as a password or key, by a different route than usual.
+NIST-800-53:SC-38|Protecting sensitive information about our plans by not giving away small details.
+NIST-800-53:SC-39|Keeping running programs from interfering with each other.
+NIST-800-53:SC-40|Protecting radio signals from jamming and eavesdropping.
+NIST-800-53:SC-41|Switching off or blocking USB ports and drives on computers.
+NIST-800-53:SC-42|Controlling the sensors in phones and other devices, such as camera, microphone and location.
+NIST-800-53:SC-43|Rules and limits for using certain equipment or technology.
+NIST-800-53:SC-44|Opening suspicious files, emails and links in a safe, isolated test area to see what they do.
+NIST-800-53:SC-45|Keeping all clocks set to the same time.
+NIST-800-53:SC-46|Enforcing rules when data moves between areas with different secrecy levels.
+NIST-800-53:SC-47|A second way to reach and control systems when the main network is down.
+NIST-800-53:SC-48|Moving monitoring devices around the network to catch hackers who move around in it.
+NIST-800-53:SC-49|Using hardware to keep areas with different secrecy apart.
+NIST-800-53:SC-50|Software that keeps different parts of the company's systems and data apart from each other.
+NIST-800-53:SC-51|Switches on hardware that stop its built-in software from being changed.
+NIST-800-53:SI-2|Installing updates and fixing software bugs quickly.
+NIST-800-53:SI-2(2)|Automatically checking whether all computers have the latest updates.
+NIST-800-53:SI-3|Protecting computers from viruses and other harmful software.
+NIST-800-53:SI-4|Keeping an eye on our computers and network for attacks and other problems.
+NIST-800-53:SI-4(14)|Finding unknown wifi devices and attacks on our wifi.
+NIST-800-53:SI-5|Staying up to date on new security problems through official warnings, and acting on them.
+NIST-800-53:SI-6|Checking that the protections still work, for example after a restart.
+NIST-800-53:SI-7|Detecting when files or programs were changed without permission.
+NIST-800-53:SI-8|Blocking junk and unwanted email.
+NIST-800-53:SI-8(2)|Automatically updating the spam filter.
+NIST-800-53:SI-10|Checking what people type into forms so bad input cannot do harm.
+NIST-800-53:SI-11|Error messages that help without giving secrets away.
+NIST-800-53:SI-12|How long to keep information and how to handle it until it is deleted.
+NIST-800-53:SI-13|Replacing parts before they are expected to break, and having spares ready.
+NIST-800-53:SI-14|Using temporary systems that are wiped and started again from a clean copy, so hackers cannot stay.
+NIST-800-53:SI-15|Checking that a program shows the right information.
+NIST-800-53:SI-16|Protecting computer memory from code that should not run.
+NIST-800-53:SI-17|What a system should safely do by itself when something fails.
+NIST-800-53:SI-18|Checking, correcting and deleting wrong personal information about people.
+NIST-800-53:SI-18(4)|People can ask us to correct or delete their personal information.
+NIST-800-53:SI-19|Removing names and details from data so people cannot be recognised.
+NIST-800-53:SI-20|Planting marked data so we find out if someone stole it.
+NIST-800-53:SI-21|Refreshing or deleting information often so there is less to steal.
+NIST-800-53:SI-22|Having more than one source for important information.
+NIST-800-53:SI-23|Splitting information into parts stored in different systems, so a thief gets only a piece.
+NIST-800-53:SR-2|The plan for dealing with dangers that come from the companies we buy from.
+NIST-800-53:SR-3|Finding and fixing weaknesses in our supply chain.
+NIST-800-53:SR-4|Knowing where a product and its parts came from and who had it.
+NIST-800-53:SR-5|Buying in ways that lower the risk of bad or fake products.
+NIST-800-53:SR-5(1)|Having enough spare parts and important components in stock or from several suppliers.
+NIST-800-53:SR-6|Checking whether a supplier is trustworthy before and while we work with them.
+NIST-800-53:SR-7|Not letting outsiders learn too much about what we buy and from whom.
+NIST-800-53:SR-8|Agreements that suppliers tell us when they have been hacked or have a problem.
+NIST-800-53:SR-9|Noticing when a product has been tampered with.
+NIST-800-53:SR-10|Inspecting equipment to see if someone tampered with it.
+NIST-800-53:SR-11|Avoiding fake parts and reporting them.
+NIST-800-53:SR-12|Getting rid of old parts and documents safely.
+NIST-800-171:03.01.01|Creating, changing, checking and closing people's logins, and who approves them.
+NIST-800-171:03.01.02|Making the system check that a person is allowed before it lets them open or change something.
+NIST-800-171:03.01.03|Controlling where information may travel, so different parts of the company and different systems only share what is allowed.
+NIST-800-171:03.01.04|Splitting a sensitive job between two people so nobody can cheat or make a big mistake alone.
+NIST-800-171:03.01.05|Giving people only the access they need for their job and nothing more.
+NIST-800-171:03.01.06|Only a few people get administrator accounts, and they use a normal account for everyday work.
+NIST-800-171:03.01.07|Normal users cannot do administrator tasks, and special tasks are recorded.
+NIST-800-171:03.01.08|What happens when someone types the wrong password too many times: the account is locked for a while.
+NIST-800-171:03.01.09|The notice you must see before logging in to a system, such as a government one, saying that use is monitored.
+NIST-800-171:03.01.10|Locking the screen when you step away from your desk, until you type your password again.
+NIST-800-171:03.01.11|Automatically signing people out after a while or when they are done.
+NIST-800-171:03.01.12|Working from home or on the road: safely connecting to company systems from outside.
+NIST-800-171:03.01.16|Rules for setting up and protecting the office wifi.
+NIST-800-171:03.01.18|Rules for using phones and tablets for work, including your own.
+NIST-800-171:03.01.20|Using computers or online services the company does not control, such as your home PC, for work.
+NIST-800-171:03.01.22|Checking what gets posted on the public website so nothing private is published by mistake.
+NIST-800-171:03.02.01|Teaching all staff the basics of staying safe online, such as spotting scams and tricks.
+NIST-800-171:03.02.02|Special security training for people whose job needs it.
+NIST-800-171:03.03.01|Choosing which events on a system are logged for later checks.
+NIST-800-171:03.03.02|What each log entry must say: what happened, when, where and who did it.
+NIST-800-171:03.03.03|Turning on logging so systems record the chosen events.
+NIST-800-171:03.03.04|What to do when the logging stops working or runs out of room.
+NIST-800-171:03.03.05|Looking through the logs for strange activity and telling the right people.
+NIST-800-171:03.03.06|Tools that sort and summarise large logs so you can find what matters.
+NIST-800-171:03.03.07|Putting the correct date and time on log entries.
+NIST-800-171:03.03.08|Stopping people from changing or deleting the logs.
+NIST-800-171:03.04.01|Keeping a written record of how a system is set up, including updates, so you can compare it or go back to it.
+NIST-800-171:03.04.02|Choosing the safest settings for our computers and programs and keeping track of exceptions.
+NIST-800-171:03.04.03|Asking for, approving, testing and tracking changes to a system.
+NIST-800-171:03.04.04|Thinking through what could break or become unsafe before making a change.
+NIST-800-171:03.04.05|Only certain people may make changes to our systems.
+NIST-800-171:03.04.06|Turning off features, programs and services that nobody needs.
+NIST-800-171:03.04.08|Only programs on an approved list may run on our computers.
+NIST-800-171:03.04.10|A list of all the computers, devices and software our company has.
+NIST-800-171:03.04.11|Knowing where our important information is stored and who can get to it.
+NIST-800-171:03.04.12|Preparing laptops and phones for trips to risky countries and checking them afterwards.
+NIST-800-171:03.05.01|Everyone has their own login and proves who they are when signing in.
+NIST-800-171:03.05.02|Checking that a computer or device is known before it may connect.
+NIST-800-171:03.05.03|A second step besides the password when you sign in, such as a code on your phone.
+NIST-800-171:03.05.04|Stopping someone from recording a login and using it again later.
+NIST-800-171:03.05.05|Handing out usernames and device names, and not giving an old one to someone else.
+NIST-800-171:03.05.07|Rules for passwords: long ones, no common or leaked ones, stored safely.
+NIST-800-171:03.05.11|Hiding the password on the screen while you type it.
+NIST-800-171:03.05.12|Handing out, replacing and protecting passwords, keys and cards.
+NIST-800-171:03.06.01|Handling an attack from start to finish: find it, stop it spreading, remove it, recover and learn from it.
+NIST-800-171:03.06.02|Tracking security incidents, reporting suspicious things and getting help.
+NIST-800-171:03.06.03|Practising how we respond to a hacking incident.
+NIST-800-171:03.06.04|Training people for their part in handling a hacking incident.
+NIST-800-171:03.06.05|Making a written plan for handling security incidents: who does what when we are hacked.
+NIST-800-171:03.07.04|Checking the tools and software that repair people bring in.
+NIST-800-171:03.07.05|Letting a technician fix a system over the internet, safely.
+NIST-800-171:03.07.06|Managing the people who repair our computers, including outside companies.
+NIST-800-171:03.08.01|Locking away disks, drives and papers safely.
+NIST-800-171:03.08.02|Who may use USB drives, disks and paper that hold sensitive information.
+NIST-800-171:03.08.03|Wiping or destroying old drives, computers and papers before you throw them out or give them away.
+NIST-800-171:03.08.04|Putting labels on papers, disks and drives that show how sensitive they are.
+NIST-800-171:03.08.05|Moving disks, drives or papers safely from one place to another, for example by courier.
+NIST-800-171:03.08.07|Not allowing USB sticks and other external drives at work, or only some of them.
+NIST-800-171:03.08.09|Protecting backup copies with encryption so nobody can read them.
+NIST-800-171:03.09.01|Checking whether someone is trustworthy, with background checks, before giving them access.
+NIST-800-171:03.09.02|What to do when someone leaves, is fired or changes jobs: close access and take back property.
+NIST-800-171:03.10.01|The list of people who have permission to enter the building or room.
+NIST-800-171:03.10.02|Watching who enters the building, with cameras, alarms and entry logs.
+NIST-800-171:03.10.06|Staying secure when you work from home or another place.
+NIST-800-171:03.10.07|Locks, guards, keys and door checks that keep strangers out of the building.
+NIST-800-171:03.10.08|Protecting network and phone cables so nobody can tap or damage them.
+NIST-800-171:03.11.01|Doing a risk check of a system: what could go wrong, how likely it is and how much it would hurt.
+NIST-800-171:03.11.02|Checking our computers and systems for security issues and weak spots with regular scans, and fixing what is found.
+NIST-800-171:03.11.04|Deciding what to do about a risk or a problem found in a check: fix it, accept it, avoid it or pass it on.
+NIST-800-171:03.12.01|Checking whether our protections really work.
+NIST-800-171:03.12.02|A to-do list of known security problems with who fixes them and by when.
+NIST-800-171:03.12.03|Keeping track of how secure our systems are all the time, instead of checking once a year.
+NIST-800-171:03.12.05|Sharing information safely between our systems and another organization's systems, with an agreement first.
+NIST-800-171:03.13.01|Protecting our network from hackers and other outside threats with firewalls, and splitting it into separate parts.
+NIST-800-171:03.13.04|Making sure leftovers from one user's work cannot be seen by the next user of the same computer.
+NIST-800-171:03.13.06|Blocking all network traffic except what we have approved.
+NIST-800-171:03.13.08|Protecting information with encryption while it is sent and stored.
+NIST-800-171:03.13.09|Cutting a connection when it is finished or idle.
+NIST-800-171:03.13.10|How to set up, store, share and replace the secret keys used for encryption.
+NIST-800-171:03.13.11|Using approved encryption to scramble information.
+NIST-800-171:03.13.12|Cameras, microphones and meeting equipment must not be switched on without people knowing.
+NIST-800-171:03.13.13|Controlling small programs that run automatically in web pages, documents and links.
+NIST-800-171:03.13.15|Stopping someone from taking over your signed-in session.
+NIST-800-171:03.14.01|Installing updates and fixing software bugs quickly.
+NIST-800-171:03.14.02|Protecting computers from viruses and other harmful software.
+NIST-800-171:03.14.03|Staying up to date on new security problems through official warnings, and acting on them.
+NIST-800-171:03.14.06|Keeping an eye on our computers and network for attacks and other problems.
+NIST-800-171:03.14.08|How long to keep information and how to handle it until it is deleted.
+NIST-800-171:03.15.01|Writing down security rules and procedures, sharing them and keeping them up to date.
+NIST-800-171:03.15.02|The document that describes a system and how it is kept secure.
+NIST-800-171:03.15.03|What employees may and may not do with company computers and accounts, which they agree to in writing.
+NIST-800-171:03.16.01|Building systems on sound safety principles from the start.
+NIST-800-171:03.16.02|Replacing old products that the maker no longer updates.
+NIST-800-171:03.16.03|Making sure outside companies that run services for us follow our security rules, and checking on them.
+NIST-800-171:03.17.01|The plan for dealing with dangers that come from the companies we buy from.
+NIST-800-171:03.17.02|Buying in ways that lower the risk of bad or fake products.
+NIST-800-171:03.17.03|Finding and fixing weaknesses in our supply chain.
+NIST-800-218:PO.1|Writing down the security rules that software we build or buy must meet.
+NIST-800-218:PO.2|Deciding who does what for security in a software team, and training them.
+NIST-800-218:PO.3|Choosing tools that automatically help developers make safer software.
+NIST-800-218:PO.4|Deciding when software is safe enough to release and collecting the proof.
+NIST-800-218:PO.5|Keeping developers' computers and build servers safe.
+NIST-800-218:PS.1|Keeping program code safe so nobody can steal or change it.
+NIST-800-218:PS.2|Letting customers check that the software they downloaded is genuine and unchanged.
+NIST-800-218:PS.3|Keeping a safe copy of every software version and a list of what is in it.
+NIST-800-218:PW.1|Thinking about attacks while planning a new program, before any code is written.
+NIST-800-218:PW.2|Having someone else review the design of a new program for mistakes before it is built.
+NIST-800-218:PW.4|Using trusted ready-made software parts instead of writing your own.
+NIST-800-218:PW.5|Writing code in a safe way that avoids common mistakes.
+NIST-800-218:PW.6|Setting up the tools that turn code into a program so that it is harder to attack.
+NIST-800-218:PW.7|Reading through our code to find security mistakes before it is released.
+NIST-800-218:PW.8|Testing the finished program for security holes before it is released.
+NIST-800-218:PW.9|Shipping software so that it is safe as soon as it is installed, without changing settings.
+NIST-800-218:RV.1|Learning about security holes in our software after it is released.
+NIST-800-218:RV.2|Deciding which security holes to fix first and fixing them.
+NIST-800-218:RV.3|Finding out why a security hole happened so it does not happen again.
+NIST-CSF:GV.OC-01|Everyone understands what the company is for, so security can support it.
+NIST-CSF:GV.OC-02|Knowing what customers, staff, partners and authorities expect from us on security.
+NIST-CSF:GV.OC-03|Which laws, regulations and contracts on security and privacy apply to us.
+NIST-CSF:GV.OC-04|Knowing which of our services other people depend on.
+NIST-CSF:GV.OC-05|Knowing which outside services and suppliers our company relies on, and what happens if they fail.
+NIST-CSF:GV.OV-01|Leaders look at results to see if the security strategy works.
+NIST-CSF:GV.OV-02|Updating the security strategy so it covers all risks and duties.
+NIST-CSF:GV.OV-03|Checking how well we manage security risk, with reports to the board.
+NIST-CSF:GV.PO-01|Having a written security policy that everyone knows and follows.
+NIST-CSF:GV.PO-02|Reviewing the security policy regularly and updating it when things change.
+NIST-CSF:GV.RM-01|Agreeing on goals for managing cybersecurity risks in the company.
+NIST-CSF:GV.RM-02|Deciding how much risk the company is willing to take.
+NIST-CSF:GV.RM-03|Treating security risk together with money, legal and other business risks.
+NIST-CSF:GV.RM-04|How to manage a risk: when to accept, avoid, reduce or insure against it.
+NIST-CSF:GV.RM-05|Who tells whom about cybersecurity risks, so that all departments and the bosses hear about them.
+NIST-CSF:GV.RM-06|One common way to score and compare security risks.
+NIST-CSF:GV.RM-07|Seeing the opportunities as well as the dangers when discussing risks.
+NIST-CSF:GV.RR-01|The bosses are responsible for security and set a good example.
+NIST-CSF:GV.RR-02|Cybersecurity roles and responsibilities: who in the company does what.
+NIST-CSF:GV.RR-03|Having enough people, money and tools for security.
+NIST-CSF:GV.RR-04|Security checks when hiring people, moving them to another job or letting them go.
+NIST-CSF:GV.SC-01|Setting up a company programme for dangers that come from suppliers.
+NIST-CSF:GV.SC-02|Agreeing who does what for security between us, suppliers and customers.
+NIST-CSF:GV.SC-03|Making supplier risk part of the company's normal risk management.
+NIST-CSF:GV.SC-04|Knowing all our suppliers and which ones matter most.
+NIST-CSF:GV.SC-05|Security demands we put into contracts with suppliers.
+NIST-CSF:GV.SC-06|Checking out a supplier before we sign a contract.
+NIST-CSF:GV.SC-07|Managing the security risks of our suppliers while we work with them.
+NIST-CSF:GV.SC-08|What to do when a supplier is hacked or has a security problem, and including suppliers in our emergency plans.
+NIST-CSF:GV.SC-09|Checking suppliers' security practices for as long as we use their products.
+NIST-CSF:GV.SC-10|Ending a contract or partnership with a supplier safely: closing their access and getting our data back.
+NIST-CSF:ID.AM-01|A list of all computers, phones and other devices we own.
+NIST-CSF:ID.AM-02|A list of all programs and online services we use.
+NIST-CSF:ID.AM-03|A map of how our networks connect and where data flows.
+NIST-CSF:ID.AM-04|A list of the services we use from outside companies.
+NIST-CSF:ID.AM-05|Knowing which systems and data are the most important to protect.
+NIST-CSF:ID.AM-07|A list of what important data we have, where it is, how it is labelled and who owns it.
+NIST-CSF:ID.AM-08|Looking after equipment, software and data from purchase to safe disposal.
+NIST-CSF:ID.IM-01|Learning from checks and audits what we can do better.
+NIST-CSF:ID.IM-02|Learning from tests and drills what we can do better.
+NIST-CSF:ID.IM-03|Learning from daily work and past incidents what we can do better.
+NIST-CSF:ID.IM-04|Keeping emergency plans and security plans up to date and improving them.
+NIST-CSF:ID.RA-01|Finding and writing down the weak spots in our systems.
+NIST-CSF:ID.RA-02|Getting news about new cyber threats from outside groups, so we can prepare.
+NIST-CSF:ID.RA-03|Knowing who might attack us, from outside or inside.
+NIST-CSF:ID.RA-04|Working out how likely an attack is and how much damage it would do.
+NIST-CSF:ID.RA-05|Using what we know about threats to decide what to deal with first.
+NIST-CSF:ID.RA-06|Choosing what to do about each risk, planning it and following it up.
+NIST-CSF:ID.RA-07|Checking the risk of changes and exceptions and keeping track of them.
+NIST-CSF:ID.RA-08|A way for outsiders to tell us about security holes they found.
+NIST-CSF:ID.RA-09|Making sure hardware and software is genuine before we buy or use it.
+NIST-CSF:ID.RA-10|Checking important suppliers before we buy from them.
+NIST-CSF:PR.AA-01|Managing the logins and keys of people, services and devices.
+NIST-CSF:PR.AA-02|Checking who a person really is before giving them a login.
+NIST-CSF:PR.AA-03|People and devices prove who they are when they sign in.
+NIST-CSF:PR.AA-04|Protecting the sign-in message passed between systems with single sign-on.
+NIST-CSF:PR.AA-05|Deciding who may access what, giving only what is needed and reviewing it.
+NIST-CSF:PR.AA-06|Keeping strangers out of buildings and rooms and watching who enters.
+NIST-CSF:PR.AT-01|Teaching all staff how to work safely and recognise cyber threats and scams.
+NIST-CSF:PR.AT-02|Extra security training for people with special jobs.
+NIST-CSF:PR.DS-01|Keeping stored company data safe from being stolen or changed, for example with encryption.
+NIST-CSF:PR.DS-02|Protecting data while it is sent or shared between systems, and stopping private data from being emailed or uploaded outside.
+NIST-CSF:PR.DS-10|Protecting data while a program is working with it.
+NIST-CSF:PR.DS-11|Making backup copies, keeping them safe and testing that they work.
+NIST-CSF:PR.IR-01|Protecting our network from hackers and outside threats, and keeping its parts separate.
+NIST-CSF:PR.IR-02|Protecting equipment from fire, floods, heat and power problems.
+NIST-CSF:PR.IR-03|Building systems so they keep working when something breaks.
+NIST-CSF:PR.IR-04|Having enough storage, computing power and network capacity.
+NIST-CSF:PR.PS-01|Setting up computers in a safe standard way and tracking changes to settings.
+NIST-CSF:PR.PS-02|Keeping our software secure and up to date, and removing it when it is too old.
+NIST-CSF:PR.PS-03|Replacing and safely disposing of old hardware.
+NIST-CSF:PR.PS-04|Making systems keep logs that can be checked.
+NIST-CSF:PR.PS-05|Preventing people from installing or running programs that are not approved.
+NIST-CSF:PR.PS-06|Building software securely from the first day to the last.
+NIST-CSF:DE.AE-02|Looking closely at suspicious activity to understand what it is.
+NIST-CSF:DE.AE-03|Putting together clues from different sources to see an attack.
+NIST-CSF:DE.AE-04|Working out how far a suspicious event reaches and what it affects.
+NIST-CSF:DE.AE-06|Getting alerts to the right people.
+NIST-CSF:DE.AE-07|Using news about threats to understand suspicious events.
+NIST-CSF:DE.AE-08|Deciding when something suspicious officially counts as an incident.
+NIST-CSF:DE.CM-01|Watching the network for signs of an attack.
+NIST-CSF:DE.CM-02|Keeping an eye on buildings and rooms for signs of break-ins and trouble.
+NIST-CSF:DE.CM-03|Watching for unusual behaviour by employees.
+NIST-CSF:DE.CM-06|Watching what outside service companies do in our systems.
+NIST-CSF:DE.CM-09|Watching computers and programs for viruses, tampering and other problems.
+NIST-CSF:RS.AN-03|Finding out what happened in an incident and what caused it.
+NIST-CSF:RS.AN-06|Writing down everything investigators do and keeping those notes safe.
+NIST-CSF:RS.AN-07|Collecting and protecting evidence after an attack.
+NIST-CSF:RS.AN-08|Working out how big an incident really is.
+NIST-CSF:RS.CO-02|Telling customers, partners and authorities about a data breach or attack.
+NIST-CSF:RS.CO-03|Sharing details of an incident with the people who need them.
+NIST-CSF:RS.MA-01|Starting the emergency plan once we know we are under attack, together with outside helpers.
+NIST-CSF:RS.MA-02|Checking whether a reported incident is real and how urgent it is.
+NIST-CSF:RS.MA-03|Sorting incidents by type and importance.
+NIST-CSF:RS.MA-04|Passing a serious incident up to higher management.
+NIST-CSF:RS.MA-05|Deciding when to start recovery after an incident.
+NIST-CSF:RS.MI-01|Stopping an attack from spreading.
+NIST-CSF:RS.MI-02|Removing the attacker and the harmful software completely.
+NIST-CSF:RC.CO-03|Keeping staff and partners informed about how the recovery is going.
+NIST-CSF:RC.CO-04|Telling the public about our recovery after an incident.
+NIST-CSF:RC.RP-01|Starting the recovery plan to get back to normal after an incident.
+NIST-CSF:RC.RP-02|Choosing what to bring back first after an incident and doing it.
+NIST-CSF:RC.RP-03|Making sure backups are clean and complete before we restore from them.
+NIST-CSF:RC.RP-04|Deciding which work comes first and what normal looks like after an incident.
+NIST-CSF:RC.RP-05|Checking that restored systems are safe and working before people use them again.
+NIST-CSF:RC.RP-06|Officially ending the recovery after a problem is solved, and writing the final report.

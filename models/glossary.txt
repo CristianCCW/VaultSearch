@@ -95,7 +95,7 @@ safe mode; fail-safe procedures | run with only the bare minimum when there is t
 fail in known state; fail secure | if it breaks it should stay locked; a crash must not expose anything; stay safe when it stops working
 predictable failure prevention; standby components | swap parts before they wear out; have a spare ready to take over
 # --- Incidents
-incident response plan; incident handling | we have been hacked, what now; steps after a break-in; deal with a cyber attack; somebody got into our systems
+incident response plan; incident handling | what do I do if there is a security problem; something bad happened at work, what now; we have been hacked, what now; steps after a break-in; deal with a cyber attack; somebody got into our systems
 incident response testing; incident response training; simulated events | fire drill for a cyber attack; practise dealing with hackers; play out a pretend break-in
 incident reporting | who do I tell about something suspicious; report a security problem; I think I clicked on something bad
 incident response assistance; service desk; help desk | who can help me with a computer problem; my computer is not working; ask IT for help
@@ -228,7 +228,7 @@ employee assistance; wellbeing | I feel stressed; talk to a counsellor; too much
 financial results; quarterly revenue | how much money did we make; are we making a profit; how is the business doing
 purchasing approval limits; procurement | who has to sign off when I buy something; can I buy a new chair; how much may I spend without asking
 payment fraud; business email compromise | someone tried to trick us into sending money; fake invoice; supplier's bank account suddenly changed
-acquisition of a company; corporate merger; takeover | taking over a business; purchase a rival firm; are we going to own another firm; is our company being bought; joining up with a competitor
+acquisition of a company; corporate merger; takeover | looking to buy a company; plans to buy another company; taking over a business; purchase a rival firm; are we going to own another firm; is our company being bought; joining up with a competitor
 litigation hold; legal hold; preserve documents | we are being sued; do not delete files because of a court case; lawyers want us to keep everything
 board minutes; succession | what did the directors decide; who will be the next chief executive; new boss of the company
 corporate strategy | where is the company heading; plans for the next few years; long term goals

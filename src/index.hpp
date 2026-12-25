@@ -20,10 +20,11 @@ namespace vs {
 struct Document {
     std::string id, title, source, text;
     Acl acl;
+    std::string summary = {};  // optional: what it is about in everyday words, searched by meaning as well
 };
 
 struct Passage {
-    uint32_t begin = 0, end = 0;  // byte range in Document::text
+    uint32_t begin = 0, end = 0;  // byte range in Document::text; empty for the summary
 };
 
 struct EmbeddedDocument {

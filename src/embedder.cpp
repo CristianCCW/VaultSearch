@@ -12,6 +12,8 @@
 namespace vs {
 namespace {
 
+constexpr const char* kSecondLookFile = "second-look.pair";
+
 std::vector<float> readFloats(ByteReader& r, size_t n) {
     std::vector<float> v(n);
     std::memcpy(v.data(), r.need(n * sizeof(float)), n * sizeof(float));
@@ -119,25 +121,19 @@ std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
     return out;
 }
 
-Encoder::Encoder(const std::filesystem::path& file) {
-    const Bytes raw = readParts(file);
-    digest_ = blake2b(raw);
-    ByteReader r(raw);
-    if (std::memcmp(r.need(8), "VSMODEL4", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+template <class Rest>
+void Bert::load(ByteReader& r, size_t types, const Rest& rest) {
     vocab_ = r.get<uint32_t>();
     hidden_ = r.get<uint32_t>();
-    size_t nLayers = r.get<uint32_t>();
+    const size_t nLayers = r.get<uint32_t>();
     heads_ = r.get<uint32_t>();
     ffn_ = r.get<uint32_t>();
     maxPos_ = r.get<uint32_t>();
     maxSeq_ = r.get<uint32_t>();
-    out_ = r.get<uint32_t>();
-    cosineFloor_ = r.get<float>();
-    queryPrefix_ = r.str();
-    if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !out_ || out_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
-        !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_ ||
-        !(cosineFloor_ >= 0 && cosineFloor_ < 1))
+    if (!vocab_ || vocab_ > 1000000 || !hidden_ || hidden_ > 4096 || !heads_ || hidden_ % heads_ || nLayers > 64 ||
+        !ffn_ || ffn_ > 65536 || maxPos_ > 65536 || maxSeq_ < 8 || maxSeq_ > maxPos_)
         throw Error("unsupported model configuration");
+    rest();
     std::vector<std::string> words;
     words.reserve(vocab_);
     for (size_t i = 0; i < vocab_; ++i) {
@@ -154,7 +150,7 @@ Encoder::Encoder(const std::filesystem::path& file) {
     };
     table(wordEmb_, vocab_);
     table(posEmb_, maxPos_);
-    typeEmb_ = readFloats(r, hidden_);
+    typeEmb_ = readFloats(r, types * hidden_);
     auto norm = [&](Norm& n) {
         n.scale = readFloats(r, hidden_);
         n.shift = readFloats(r, hidden_);
@@ -173,17 +169,14 @@ Encoder::Encoder(const std::filesystem::path& file) {
         dense(l.down, ffn_, hidden_);
         norm(l.outNorm);
     }
-    projection_.pack(readFloats(r, hidden_ * out_).data(), hidden_, out_, out_);
-    projectionShift_ = readFloats(r, out_);
-    if (r.remaining()) throw Error("model file has trailing data");
 }
 
-void Encoder::Table::addRow(size_t row, std::vector<float>::iterator out, size_t n) const {
+void Bert::Table::addRow(size_t row, std::vector<float>::iterator out, size_t n) const {
     const int8_t* c = &codes[row * n];
     for (size_t i = 0; i < n; ++i) out[static_cast<ptrdiff_t>(i)] += scale[row] * static_cast<float>(c[i]);
 }
 
-void Encoder::apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const {
+void Bert::apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const {
     const size_t parts = pool ? std::min<size_t>(pool->threads(), 8) : 1;
     const size_t step = (d.w.n / parts + simd::kPanel - 1) / simd::kPanel * simd::kPanel;
     forEach(pool, (d.w.n + step - 1) / step, [&](size_t i) {
@@ -191,20 +184,11 @@ void Encoder::apply(const Dense& d, const simd::QuantizedRows& x, float* out, Th
     });
 }
 
-void Encoder::normalize(const Norm& n, float* x, size_t rows) const {
+void Bert::normalize(const Norm& n, float* x, size_t rows) const {
     for (size_t t = 0; t < rows; ++t) simd::layerNorm(x + t * hidden_, n.scale.data(), n.shift.data(), hidden_);
 }
 
-std::vector<float> Encoder::embedQuery(std::string_view question, ThreadPool* pool) const {
-    return embed(queryPrefix_ + std::string(question), pool);
-}
-
-std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const {
-    std::vector<int32_t> ids = tok_.tokenize(text);
-    if (ids.size() > maxSeq_ - 2) ids.resize(maxSeq_ - 2);
-    ids.insert(ids.begin(), tok_.cls());
-    ids.push_back(tok_.sep());
-
+std::vector<float> Bert::run(const std::vector<int32_t>& ids, size_t second, ThreadPool* pool) const {
     const size_t T = ids.size(), H = hidden_, dh = H / heads_;
     std::vector<float> x(T * H), y(T * H), up(T * ffn_), q(T * H), k(T * H), v(T * H);
     struct HeadScratch {
@@ -215,7 +199,7 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
     simd::QuantizedRows rows;
     for (size_t t = 0; t < T; ++t) {
         const auto row = x.begin() + static_cast<ptrdiff_t>(t * H);
-        std::copy(typeEmb_.begin(), typeEmb_.end(), row);
+        std::copy_n(typeEmb_.begin() + static_cast<ptrdiff_t>(t < second ? 0 : H), H, row);
         wordEmb_.addRow(static_cast<size_t>(ids[t]), row, H);
         posEmb_.addRow(t, row, H);
     }
@@ -255,6 +239,37 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
         normalize(l.outNorm, x.data(), T);
     }
 
+    return x;
+}
+
+Encoder::Encoder(const std::filesystem::path& file) {
+    const Bytes raw = readParts(file);
+    digest_ = blake2b(raw);
+    ByteReader r(raw);
+    if (std::memcmp(r.need(8), "VSMODEL4", 8) != 0) throw Error("not a VaultSearch model file: " + file.string());
+    load(r, 1, [&] {
+        out_ = r.get<uint32_t>();
+        cosineFloor_ = r.get<float>();
+        queryPrefix_ = r.str();
+        if (!out_ || out_ > 4096 || !(cosineFloor_ >= 0 && cosineFloor_ < 1)) throw Error("unsupported model configuration");
+    });
+    projection_.pack(readFloats(r, hidden_ * out_).data(), hidden_, out_, out_);
+    projectionShift_ = readFloats(r, out_);
+    if (r.remaining()) throw Error("model file has trailing data");
+}
+
+std::vector<float> Encoder::embedQuery(std::string_view question, ThreadPool* pool) const {
+    return embed(queryPrefix_ + std::string(question), pool);
+}
+
+std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const {
+    std::vector<int32_t> ids = tok_.tokenize(text);
+    if (ids.size() > maxSeq_ - 2) ids.resize(maxSeq_ - 2);
+    ids.insert(ids.begin(), tok_.cls());
+    ids.push_back(tok_.sep());
+
+    const size_t T = ids.size(), H = hidden_;
+    const std::vector<float> x = run(ids, T, pool);
     std::vector<float> mean(H), out(out_);
     for (size_t t = 0; t < T; ++t) simd::addInPlace(mean.data(), &x[t * H], H);
     for (float& f : mean) f /= static_cast<float>(T);
@@ -264,6 +279,36 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
     if (!(len > 0)) throw Error("embedding failed");
     for (float& f : out) f /= len;
     return out;
+}
+
+PairModel::PairModel(const std::filesystem::path& file) {
+    const Bytes raw = readParts(file);
+    ByteReader r(raw);
+    if (std::memcmp(r.need(8), "VSPAIR01", 8) != 0) throw Error("not a VaultSearch pair model: " + file.string());
+    load(r, 2, [] {});
+    pooler_.pack(readFloats(r, hidden_ * hidden_).data(), hidden_, hidden_, hidden_);
+    poolerShift_ = readFloats(r, hidden_);
+    head_ = readFloats(r, hidden_);
+    headShift_ = readFloats(r, 1)[0];
+    if (r.remaining()) throw Error("model file has trailing data");
+}
+
+double PairModel::answers(std::string_view question, std::string_view text) const {
+    std::vector<int32_t> ids = tok_.tokenize(question), more = tok_.tokenize(text);
+    ids.resize(std::min(ids.size(), maxSeq_ / 2));
+    more.resize(std::min(more.size(), maxSeq_ - 3 - ids.size()));
+    ids.insert(ids.begin(), tok_.cls());
+    ids.push_back(tok_.sep());
+    const size_t second = ids.size();
+    ids.insert(ids.end(), more.begin(), more.end());
+    ids.push_back(tok_.sep());
+
+    const std::vector<float> x = run(ids, second, nullptr);
+    std::vector<float> pooled(hidden_);
+    simd::matmul(x.data(), hidden_, 1, pooler_, pooled.data(), hidden_);
+    double sum = headShift_;
+    for (size_t i = 0; i < hidden_; ++i) sum += std::tanh(pooled[i] + poolerShift_[i]) * head_[i];
+    return 1 / (1 + std::exp(-sum));
 }
 
 Embedder::Embedder(const std::filesystem::path& source) {
@@ -287,6 +332,8 @@ Embedder::Embedder(const std::filesystem::path& source) {
     }
     digest_ = blake2b(digests);
     // The digest leaves the glossary out: it affects questions only, so stored vectors stay valid.
+    // So does the second look, for the same reason.
+    if (std::filesystem::exists(source / kSecondLookFile)) secondLook_ = std::make_unique<const PairModel>(source / kSecondLookFile);
     if (std::filesystem::exists(source / kGlossaryFile)) glossary_.emplace(source / kGlossaryFile, *this);
 }
 

@@ -10,8 +10,8 @@
 
 namespace vs {
 
-// One JSON object per line: id, title, text, classification, roles, and optionally source and
-// deny_roles. Unknown keys and missing access fields are errors, never guesses.
+// One JSON object per line: id, title, text, classification, roles, and optionally source,
+// summary and deny_roles. Unknown keys and missing access fields are errors, never guesses.
 std::vector<Document> loadJsonl(const std::filesystem::path& file);
 std::vector<Document> loadTextDirectory(const std::filesystem::path& dir, const Acl& acl);
 

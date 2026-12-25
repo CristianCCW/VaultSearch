@@ -165,7 +165,7 @@ void printHits(const std::vector<Hit>& hits, bool asJson) {
         nlohmann::ordered_json out = nlohmann::ordered_json::array();
         for (auto& h : hits)
             out.push_back({{"id", h.id}, {"title", h.title}, {"source", h.source}, {"classification", levelName(h.level)},
-                           {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"snippet", h.snippet}});
+                           {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"summary", h.summary}, {"snippet", h.snippet}});
         std::cout << out.dump(2) << "\n";
         return;
     }
@@ -176,6 +176,7 @@ void printHits(const std::vector<Hit>& hits, bool asJson) {
         std::printf("%2zu. %s  [%s]\n", ++n, forTerminal(h.title).c_str(), levelName(h.level));
         std::printf("    %s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(),
                     forTerminal(h.source).c_str(), h.score, h.coverage, h.semantic);
+        if (!h.summary.empty()) std::printf("    In plain words: %s\n", forTerminal(h.summary).c_str());
         std::printf("    %s\n\n", forTerminal(h.snippet).c_str());
     }
 }
@@ -201,7 +202,9 @@ void serveUntilStopped(Vault& vault, const std::shared_ptr<const Embedder>& mode
 bool demoIsCurrent(const fs::path& dir, const Embedder& model, ThreadPool& pool) {
     auto header = nlohmann::json::parse(readTextFile(dir / "vault.json"), nullptr, false);
     if (header.is_object() && header.value("format", 0) < Vault::kFormat) return false;
-    return Vault(dir, kDemoPassphrase).loadIndex(pool)->modelDigest() == model.digest();
+    const auto index = Vault(dir, kDemoPassphrase).loadIndex(pool);
+    const auto sample = index->extract("NIST-800-53:AC-2");  // vaults of earlier versions have no summaries
+    return index->modelDigest() == model.digest() && sample && !sample->doc.summary.empty();
 }
 
 int run(const Args& a) {

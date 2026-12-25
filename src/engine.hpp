@@ -28,7 +28,7 @@ struct Highlight {
 };
 
 struct Hit {
-    std::string id, title, source;
+    std::string id, title, source, summary;
     Level level = Level::Public;
     double score = 0;     // what results are ordered by
     double keyword = 0;   // BM25

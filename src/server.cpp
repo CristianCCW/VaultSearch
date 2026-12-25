@@ -319,6 +319,7 @@ private:
             out.push_back({{"id", h.id},
                            {"title", h.title},
                            {"source", h.source},
+                           {"summary", h.summary},
                            {"classification", levelName(h.level)},
                            {"score", h.score},
                            {"coverage", h.coverage},
@@ -346,6 +347,7 @@ private:
         send(r, {{"id", d->id},
                  {"title", d->title},
                  {"source", d->source},
+                 {"summary", d->summary},
                  {"classification", levelName(d->acl.level)},
                  {"text", d->text}});
     }

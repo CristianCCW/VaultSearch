@@ -115,8 +115,9 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
         return 0;
     }
     const std::pair<const char*, const char*> kSplits[] = {
-        {"ai-2", "Written by another language model, never used for any choice (one source document each)"},
-        {"ai-1", "Written by another language model, half of them used to tune the glossary"},
+        {"rounds", "Nine rounds of 30 written by another language model, graded by hand (repeats left out)"},
+        {"ai-2", "Written by another language model (one source document each)"},
+        {"ai-1", "Written by another language model, earlier (one source document each)"},
         {"everyday", "Everyday wording, by the author of the glossary"},
         {"blind", "Second round of questions"},
         {"final", "First round of questions"},

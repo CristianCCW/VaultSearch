@@ -13,6 +13,7 @@ namespace {
 
 constexpr size_t kPassageTokens = 160;
 constexpr size_t kTitleTokens = 48;
+constexpr uint32_t kIndexVersion = 2;  // 1 had no summaries
 
 // Splits after line breaks and sentence punctuation; ranges cover all non-blank text.
 std::vector<Passage> splitSentences(const std::string& t) {
@@ -46,7 +47,7 @@ std::string passageInput(const Document& d, const Passage& p, const WordPiece& t
         }
         title.resize(cut);
     }
-    return title + ". " + d.text.substr(p.begin, p.end - p.begin);
+    return title + ". " + (p.end == 0 ? d.summary : d.text.substr(p.begin, p.end - p.begin));
 }
 
 }  // namespace
@@ -145,6 +146,7 @@ EmbeddedDocument embedDocument(Document doc, const Embedder& model, const Vector
     if (doc.text.size() > UINT32_MAX / 2) throw Error("document too large: " + doc.id);
     EmbeddedDocument e;
     e.passages = splitPassages(doc.text, model.tokenizer(), kPassageTokens);
+    if (!doc.summary.empty() && e.passages.back().end > 0) e.passages.push_back({0, 0});
     e.vectors.reserve(e.passages.size() * model.dim());
     for (auto& p : e.passages) {
         const std::string input = passageInput(doc, p, model.tokenizer());
@@ -329,7 +331,7 @@ std::optional<EmbeddedDocument> Index::extract(std::string_view id) const {
 
 Bytes Index::serialize() const {
     ByteWriter w;
-    w.put(uint32_t{1});
+    w.put(kIndexVersion);
     w.put(static_cast<uint32_t>(dim_));
     for (uint8_t b : model_) w.put(b);
     w.put(static_cast<uint32_t>(docCount()));
@@ -337,7 +339,7 @@ Bytes Index::serialize() const {
         for (uint32_t d = 0; d < s->docCount(); ++d) {
             const Document& doc = s->doc(d);
             const size_t first = s->firstPassage(d), count = s->firstPassage(d + 1) - first;
-            for (auto* f : {&doc.id, &doc.title, &doc.source, &doc.text}) w.str(*f);
+            for (auto* f : {&doc.id, &doc.title, &doc.source, &doc.text, &doc.summary}) w.str(*f);
             w.put(static_cast<uint8_t>(doc.acl.level));
             for (auto* list : {&doc.acl.roles, &doc.acl.denyRoles}) {
                 w.put(static_cast<uint32_t>(list->size()));
@@ -351,7 +353,8 @@ Bytes Index::serialize() const {
 
 std::shared_ptr<const Index> Index::deserialize(std::span<const uint8_t> data, ThreadPool& pool) {
     ByteReader r(data);
-    if (r.get<uint32_t>() != 1) throw Error("unsupported index version");
+    const auto version = r.get<uint32_t>();
+    if (version < 1 || version > kIndexVersion) throw Error("unsupported index version");
     size_t dim = r.get<uint32_t>();
     if (dim == 0 || dim > 65536) throw Error("corrupt index");
     Digest model;
@@ -359,6 +362,7 @@ std::shared_ptr<const Index> Index::deserialize(std::span<const uint8_t> data, T
     std::vector<EmbeddedDocument> docs(r.count());
     for (auto& e : docs) {
         for (auto* f : {&e.doc.id, &e.doc.title, &e.doc.source, &e.doc.text}) *f = r.str();
+        if (version >= 2) e.doc.summary = r.str();
         uint8_t level = r.get<uint8_t>();
         if (level > 3) throw Error("corrupt index");
         e.doc.acl.level = static_cast<Level>(level);

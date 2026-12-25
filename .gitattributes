@@ -2,3 +2,4 @@
 *.vsm binary
 *.vsm.* binary
 *.vectors binary
+*.pair binary

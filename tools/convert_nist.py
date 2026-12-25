@@ -42,7 +42,7 @@ def param_text(pid, params, depth=0):
 
 def fill(text, params, depth=0):
     text = INSERT.sub(lambda m: param_text(m.group(1), params, depth), text)
-    text = re.sub(r"\[([^\]]+)\]\(#[^)]+\)", r"\1", text)  # internal markdown links
+    text = re.sub(r"\[([^\]]*)\]\(#[^)]+\)", r"\1", text)  # internal markdown links
     return re.sub(r"\s+", " ", text).replace(" ;", ";").replace(" ,", ",").strip()
 
 
@@ -143,6 +143,10 @@ def main(src, dst):
     ids = [d["id"] for d in docs]
     assert len(ids) == len(set(ids)), "duplicate ids"
     assert all(d["text"] and "{{" not in d["text"] for d in docs)
+    summaries = Path(__file__).parent.parent / "data/nist/summaries.txt"  # written for this project, not by NIST
+    for line in summaries.read_text(encoding="utf-8").splitlines():
+        doc_id, summary = line.split("|", 1)
+        next(d for d in docs if d["id"] == doc_id)["summary"] = summary
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
         for d in docs:
             f.write(json.dumps(d, ensure_ascii=False) + "\n")

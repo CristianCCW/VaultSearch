@@ -33,6 +33,20 @@ TEST_CASE("tokenizer and embeddings match the reference implementation") {
     }
 }
 
+TEST_CASE("the second-look model matches the reference implementation") {
+    REQUIRE(model()->secondLook());
+    for (auto& c : golden("models/second-look.pair")) {
+        CAPTURE(c.dump().substr(0, 80));
+        const double got = model()->secondLook()->answers(c["question"].get<std::string>(), c["text"].get<std::string>());
+        CHECK(std::abs(got - c["answers"].get<double>()) < 0.03);
+    }
+    TempDir t;
+    Bytes b = readFile(kRoot / "models/second-look.pair");
+    writeFileAtomic(t.path / "short", std::span(b).first(b.size() - 1));
+    CHECK_THROWS_AS(PairModel(t.path / "short"), Error);
+    CHECK_THROWS_AS(PairModel(kRoot / "models/leaf-ir.vsm"), Error);
+}
+
 TEST_CASE("one dot product gives the average of the encoders' similarities") {
     const char *q = "who can see my salary", *p = "Payroll data is limited to the finance team.";
     double want = 0;

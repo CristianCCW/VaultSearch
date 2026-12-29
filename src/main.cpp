@@ -288,7 +288,7 @@ int run(const Args& a) {
         if (!dir.has_filename() && dir.has_relative_path()) dir = dir.parent_path();  // "folder/"
         auto model = loadModel(a);
         // Someone may start the demo twice; the second one waits and then uses the finished vault.
-        createPrivateDirectory(userStateDirectory());
+        if (!fs::is_directory(userStateDirectory())) createPrivateDirectory(userStateDirectory());
         std::optional<FileLock> preparing(std::in_place, userStateDirectory() / "demo.lock");
         if (fs::exists(dir / "vault.json") && !demoIsCurrent(dir, *model, pool)) {
             if (a.has("--vault")) throw Error("this vault was made by a different version; choose another folder");
@@ -396,18 +396,16 @@ int run(const Args& a) {
         a.word(1, "file");
         std::vector<Document> docs;
         for (size_t i = 1; i < a.words.size(); ++i)
+            if (fs::is_directory(u8path(a.words[i]))) throw Error("ingest reads .jsonl files; for a folder of documents use: vaultsearch import");
+        for (size_t i = 1; i < a.words.size(); ++i)
             for (auto& d : loadJsonl(u8path(a.words[i]))) docs.push_back(std::move(d));
         report(ingest(vault, *loadModel(a), pool, std::move(docs), progressLine()));
     } else if (cmd == "import") {
         Acl acl{parseLevel(a.need("--level")), list(a.need("--roles")), list(a.get("--deny"))};
         a.word(1, "file or folder");
-        FolderImport files;
-        for (size_t i = 1; i < a.words.size(); ++i) {
-            FolderImport more = loadFiles(u8path(a.words[i]), acl);
-            files.docs.insert(files.docs.end(), std::make_move_iterator(more.docs.begin()), std::make_move_iterator(more.docs.end()));
-            files.skipped.insert(files.skipped.end(), more.skipped.begin(), more.skipped.end());
-            files.otherKinds += more.otherKinds;
-        }
+        std::vector<fs::path> paths;
+        for (size_t i = 1; i < a.words.size(); ++i) paths.push_back(u8path(a.words[i]));
+        FolderImport files = loadFiles(paths, acl);
         for (auto& [name, reason] : files.skipped)
             std::cerr << "skipped " << forTerminal(name) << ": " << forTerminal(reason) << "\n";
         if (files.otherKinds) std::cerr << files.otherKinds << " files of other kinds were left out.\n";
@@ -461,10 +459,12 @@ int run(const Args& a) {
         const std::string& act = a.word(1, "action (verify, show or accept-restore)");
         if (act == "accept-restore") {
             vault.audit().acceptRestore();
+            vault.checkHeader();
             std::cout << "Accepted. The audit log records it.\n";
             return 0;
         }
         if (act != "verify" && act != "show") throw Error("use: audit verify, audit show or audit accept-restore");
+        vault.checkHeader();
         auto s = vault.audit().verify([&](const std::string& r) {
             if (act == "show") std::cout << plainJson(r) << "\n";
         });

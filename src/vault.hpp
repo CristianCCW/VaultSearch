@@ -18,6 +18,8 @@ public:
     // `stateDir` lies outside the vault and holds the witness against rollback (see audit.hpp).
     Vault(const std::filesystem::path& dir, std::string_view passphrase,
           const std::filesystem::path& stateDir = userStateDirectory());
+    // Throws if an older header was put back, with which a former passphrase opens the vault.
+    void checkHeader() const;
     void changePassphrase(std::string_view next);
 
     Policy loadPolicy() const;
@@ -38,7 +40,6 @@ private:
     static std::string versionIn(const char* name, std::span<const uint8_t> content);
     void save(const char* name, std::span<const uint8_t> plain) const;
     void replace(const char* name, std::span<const uint8_t> content) const;
-    void checkHeader() const;
     Bytes load(const char* name, std::string* version = nullptr) const;
 
     std::filesystem::path dir_;

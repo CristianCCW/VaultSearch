@@ -18,7 +18,7 @@ Everything runs on one machine in one program: no Python, no model server, no ne
 
 ## Try it
 
-GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml) (GitHub asks you to sign in, and deletes them after 90 days). The Linux one needs a system from 2022 or newer. Unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
+GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml) (GitHub asks you to sign in, and deletes them after 90 days). The Linux one needs glibc 2.35 or newer, as in Ubuntu 22.04 and Debian 12. Unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
 
 To build it yourself, clone the repository (about 71 MB, most of it the language models). You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 
@@ -196,7 +196,7 @@ vaultsearch ingest records.jsonl
 vaultsearch serve
 ```
 
-A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. If someone removes or changes a document while an import is replacing it, their change stands and the import lists the document. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
+A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. If someone removes or changes a document while an import is replacing it, their change stands and the import lists the document. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`, of at most 1,024 bytes. Files that were deleted from the folder stay in the vault until you `remove` them.
 
 Each line of a `.jsonl` file is one document. The access fields are required, and a misspelled field or role stops the import:
 
@@ -219,7 +219,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-89 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+96 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

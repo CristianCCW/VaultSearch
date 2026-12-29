@@ -18,14 +18,13 @@ struct Running {
     std::function<void()> stop;
     int port = 0;
 
-    Running() {
+    explicit Running(ServerOptions opt = {}) {
         Vault::create(dir, kPass, model()->digest(), model()->dim(), kFastKdf);
         vault = std::make_unique<Vault>(dir, kPass);
         vault->updatePolicy(addDemoPolicy);
         vault->updateIndex(pool, [&](const Index& o) { return Index::build(corpus(), o.dim(), o.modelDigest(), pool); });
         std::mutex m;
         std::condition_variable cv;
-        ServerOptions opt;
         opt.port = 0;
         opt.onStopper = [&](auto s) { stop = s; };
         opt.onReady = [&](int p) {
@@ -150,7 +149,9 @@ TEST_CASE("the number of results can be chosen, and each names its passage") {
     for (size_t i = 0; i < 3; ++i) CHECK(few[i] == many[i]);
     const std::string text = json::parse(b.post("/api/document", {{"id", few[0]["id"]}})->body)["text"];
     CHECK(few[0]["passage"][0].get<size_t>() < few[0]["passage"][1].get<size_t>());
-    CHECK(few[0]["passage"][1].get<size_t>() <= text.size());
+    const Passage shown{few[0]["passage"][0], few[0]["passage"][1]};
+    const auto all = splitPassages(text, model()->tokenizer(), 160);
+    CHECK(std::any_of(all.begin(), all.end(), [&](auto& p) { return p.begin == shown.begin && p.end == shown.end; }));
     for (const json& bad : {json(0), json(51), json(-1), json("5"), json(1.5), json(nullptr)}) CHECK(ask(bad)->status == 400);
 }
 
@@ -180,6 +181,42 @@ TEST_CASE("revoked rights and passwords take effect at once") {
     CHECK(c.post("/api/logout", json::object())->status == 200);
     c.headers.emplace("Cookie", old);
     CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
+}
+
+TEST_CASE("sessions end after a while, and cookies can be limited to HTTPS") {
+    ServerOptions opt;
+    opt.secureCookie = true;
+    opt.idleLimit = std::chrono::seconds(1);
+    Running s(opt);
+    Browser b(s);
+    CHECK(b.login("maya.chen")->get_header_value("Set-Cookie").find("; Secure") != std::string::npos);
+    CHECK(json::parse(b.get("/api/me")->body)["user"] == "maya.chen");
+    std::this_thread::sleep_for(std::chrono::milliseconds(2200));
+    CHECK(json::parse(b.get("/api/me")->body)["user"] == nullptr);
+
+    opt.idleLimit = std::chrono::hours(1);
+    opt.sessionLimit = std::chrono::seconds(1);
+    Running t(opt);
+    Browser c(t);
+    c.login("maya.chen");
+    for (int i = 0; i < 4; ++i) {  // being busy does not prolong it
+        std::this_thread::sleep_for(std::chrono::milliseconds(550));
+        c.get("/api/me");
+    }
+    CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
+}
+
+TEST_CASE("idle connections do not hold up others") {
+    Running s;
+    std::vector<std::unique_ptr<httplib::Client>> idle;
+    for (int i = 0; i < 60; ++i) {
+        idle.push_back(std::make_unique<httplib::Client>("127.0.0.1", s.port));
+        idle.back()->set_keep_alive(true);
+        REQUIRE(idle.back()->Get("/style.css"));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(Browser(s).get("/api/me")->status == 200);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(900));
 }
 
 TEST_CASE("two servers never share a port") {
@@ -243,6 +280,8 @@ TEST_CASE("cross-site and malformed requests are refused") {
 TEST_CASE("the audit log is for auditors, and records who asked what") {
     Running s;
     Browser maya(s), alex(s);
+    maya.login("maya.chen", "not the password");
+    maya.login("nobody.here", "not the password");
     maya.login("maya.chen");
     maya.post("/api/search", {{"query", "zebra crossing"}});
     maya.post("/api/document", {{"id", "MD-LEG-070"}});
@@ -251,12 +290,15 @@ TEST_CASE("the audit log is for auditors, and records who asked what") {
     auto j = json::parse(alex.get("/api/audit")->body);
     CHECK(j["status"]["intact"] == true);
     bool search = false, refused = false;
+    std::multiset<std::string> failed;
     for (auto& r : j["records"]) {
+        if (r["action"] == "login.failed") failed.insert(r["actor"].get<std::string>());
         search |= r["actor"] == "maya.chen" && r["action"] == "search" && r["detail"]["query"] == "zebra crossing";
         refused |= r["action"] == "document.refused" && r["detail"]["id"] == "MD-LEG-070" && r["detail"]["exists"] == true;
     }
     CHECK(search);
     CHECK(refused);
+    CHECK(failed == std::multiset<std::string>{"(unknown or disabled)", "maya.chen"});
 }
 
 TEST_CASE("if the audit log cannot be trusted, nothing is released") {

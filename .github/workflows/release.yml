@@ -13,7 +13,7 @@ jobs:
         include:
           - { os: windows-latest, name: Windows-x64, program: build/Release/vaultsearch.exe }
           # An older system, so that the program also starts on systems from 2022 on.
-          - { os: ubuntu-22.04, name: Linux-x64, program: build/vaultsearch, options: -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" }
+          - { os: ubuntu-22.04, name: Linux-x64, program: build/vaultsearch, options: -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -26,6 +26,13 @@ jobs:
       - run: cmake -S . -B build ${{ matrix.options }}
       - run: cmake --build build --config Release --parallel 4
       - run: ctest --test-dir build -C Release --output-on-failure --parallel 2
+      - name: Check that the program starts on systems from 2022 on
+        if: runner.os == 'Linux'
+        run: |
+          newest=$(objdump -T build/vaultsearch | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1)
+          echo "needs $newest"
+          printf '%s\nGLIBC_2.35\n' "$newest" | sort -VC
+          ! objdump -T build/vaultsearch | grep GLIBCXX
       - name: Collect the package
         run: |
           out="VaultSearch-${{ matrix.name }}"

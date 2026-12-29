@@ -126,6 +126,23 @@ TEST_CASE("a vault still opens after a crash at any point of writing to the log"
     }
 }
 
+TEST_CASE("a record whose end never reached the disk is dropped, unless it was counted") {
+    TempDir t, state;
+    const fs::path dir = t.path / "v", log = dir / "audit.log", head = dir / "audit.head";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf, state.path);
+    const Bytes count = readFile(head);
+    const auto kept = fs::file_size(log);
+    Vault(dir, kPass, state.path).audit().append("a", "b");
+    Bytes all = readFile(log);
+    std::fill(all.end() - 20, all.end(), uint8_t{0});
+    writeFileAtomic(log, all);
+    CHECK_THROWS_AS(Vault(dir, kPass, state.path).audit().verify(), Error);
+    writeFileAtomic(head, count);
+    fs::remove_all(state.path);
+    CHECK_NOTHROW(Vault(dir, kPass, state.path).audit().verify());
+    CHECK(fs::file_size(log) == kept);
+}
+
 TEST_CASE("a former passphrase cannot be brought back") {
     TempDir t;
     const fs::path dir = t.path / "v";
@@ -136,6 +153,7 @@ TEST_CASE("a former passphrase cannot be brought back") {
     CHECK_NOTHROW(Vault(dir, "another long passphrase").loadPolicy());
     writeFileAtomic(dir / "vault.json", old);
     CHECK_THROWS_AS(Vault(dir, kPass).loadPolicy(), Error);
+    CHECK_THROWS_AS(Vault(dir, kPass).checkHeader(), Error);
     writeFileAtomic(dir / "vault.json", now);
     CHECK_NOTHROW(Vault(dir, "another long passphrase").loadPolicy());
 }

@@ -27,6 +27,7 @@ constexpr size_t kMaxOperations = 20'000'000;
 // A tiny file can describe a huge one, by compression or by naming the same part many times. So
 // everything that is unpacked or kept is counted, however often it was seen before.
 constexpr size_t kMaxKept = 6'000'000;     // values and table entries of the whole file
+constexpr size_t kMaxSkipped = 50'000'000;  // values that are read but not kept
 constexpr size_t kMaxAtOnce = 1'000'000;  // values between two operators of a page
 
 struct TooComplex : Error {
@@ -334,9 +335,11 @@ private:
             if (!id) continue;
             Lexer lex(data_, word + 3, &kept_);
             Object o;
+            const size_t before = kept_;
             o.value = tryNext(lex);
             o.position = word;
             at = std::max(at, lex.at());
+            if (skip(o.value, before)) continue;
             if (o.value.is(Kind::Map) && !lex.done() && data_.substr(lex.at()).starts_with("stream")) {
                 size_t begin = lex.at() + 6;
                 if (begin < data_.size() && data_[begin] == '\r') ++begin;
@@ -360,6 +363,15 @@ private:
             }
             objects_[*id] = std::move(o);
         }
+    }
+
+    // The structure for screen readers can be most of a file and is not needed. `before` is what
+    // kept_ was before this value was read.
+    bool skip(const Value& v, size_t before) {
+        if (!raw(v, "Type").isName("StructElem")) return false;
+        if ((skipped_ += kept_ - before) > kMaxSkipped) throw TooComplex();
+        kept_ = before;
+        return true;
     }
 
     static Value tryNext(Lexer& lex) {
@@ -410,7 +422,9 @@ private:
                 if (at < 0 || at >= static_cast<double>(text.size())) continue;
                 Lexer lex(text, static_cast<size_t>(at), &kept_);
                 Object o;
+                const size_t before = kept_;
                 o.value = tryNext(lex);
+                if (skip(o.value, before)) continue;
                 o.position = s->position;
                 found.emplace_back(static_cast<int64_t>(id.number), std::move(o));
             }
@@ -430,6 +444,7 @@ private:
     std::unordered_map<int64_t, Object> objects_;
     Value root_;
     mutable size_t unpacked_ = 0, kept_ = 0;
+    size_t skipped_ = 0;
 };
 
 // --- Fonts -------------------------------------------------------------------------------
@@ -837,7 +852,7 @@ private:
         const bool blank = g.text.empty() || (g.text.size() == 1 && uni::isSpace(g.text[0]));
         if (!blank) {
             // Some programs make bold letters by drawing each one twice, a hair apart.
-            if (hasLast_ && g.text == last_ && std::hypot(m.e - lastX_, m.f - lastY_) < 0.08 * size) return;
+            if (hasLast_ && g.text == last_ && std::hypot(m.e - lastX_, m.f - lastY_) < std::min(0.08 * size, 0.3 * std::abs(width) * along)) return;
             if (hasLast_) {
                 const double dx = m.e - endX_, dy = m.f - endY_;
                 const double gap = dx * ux + dy * uy, drop = std::abs(dy * ux - dx * uy), em = std::max(size, lastSize_);

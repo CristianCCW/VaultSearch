@@ -17,6 +17,8 @@
 
 namespace vs {
 
+inline constexpr size_t kMaxIdBytes = 1024;  // of a document
+
 struct Document {
     std::string id, title, source, text;
     Acl acl;
@@ -49,7 +51,7 @@ private:
     std::map<Digest, std::vector<float>> vectors_;
 };
 
-EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache = nullptr);
+EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache = nullptr, ThreadPool* pool = nullptr);
 
 struct Posting {
     uint32_t doc;

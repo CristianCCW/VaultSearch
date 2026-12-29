@@ -1,4 +1,6 @@
 // Reading PDF, Word and web pages, including damaged and hostile ones.
+#include <fstream>
+
 #include "extract.hpp"
 #include "helpers.hpp"
 #include "text.hpp"
@@ -196,6 +198,32 @@ TEST_CASE("keeps identifiers whole that a line or a hyphen divides") {
     CHECK(lines("page 3 -", "4 of 5") == "page 3 - 4 of 5");
     // Bold letters that are drawn twice.
     CHECK(pdf(onePage("BT /F1 10 Tf 50 700 Td (B) Tj ET BT /F1 10 Tf 50.3 700 Td (B) Tj ET BT /F1 10 Tf 55.2 700 Td (ell) Tj ET")) == "Bell");
+}
+
+TEST_CASE("keeps the text behind careless markup") {
+    const auto html = [](const char* s) { return extract(bytes(s), ".html").text; };
+    CHECK(html("<a href=\"x.html\"\">Seven years.</a><p>Next.</p>") == "Seven years.\nNext.");
+    CHECK(html("<p title=\"the 5\" rule\">Rule.</p><p>More.</p>") == "Rule.\n\nMore.");
+    CHECK(html("<p>before</p><svg width=\"1\"/><p>after</p>") == "before\n\nafter");
+    CHECK(html("<p title = '>'>x</p>") == "x");
+}
+
+TEST_CASE("the structure for screen readers does not count against a large PDF") {
+    std::string tree;
+    for (int i = 0; i < 700'000; ++i) tree += "9 0 obj<</Type/StructElem/A[1 2 3 4]>>endobj\n";
+    CHECK(pdf(onePage("BT /F1 10 Tf 50 700 Td (will) Tj ET", tree)) == "will");
+}
+
+TEST_CASE("one file or name given twice does not stop an import") {
+    TempDir t;
+    for (const char* f : {"a", "b"}) {
+        fs::create_directories(t.path / f / "docs");
+        std::ofstream(t.path / f / "docs/p.txt") << "text of " << f;
+    }
+    const auto r = loadFiles({t.path / "a/docs", t.path / "a/docs/p.txt", t.path / "b/docs"}, Acl{Level::Public, {"*"}, {}});
+    REQUIRE(r.docs.size() == 1);
+    CHECK(r.docs[0].text == "text of a");
+    CHECK(r.skipped.size() == 1);
 }
 
 TEST_CASE("reads letters that web pages write as names") {

@@ -1,3 +1,5 @@
+#include <chrono>
+
 #include "helpers.hpp"
 
 TEST_SUITE_BEGIN("policy");
@@ -118,4 +120,19 @@ TEST_CASE("policy survives storage") {
     CHECK(p.authenticate("maya.chen", kDemoPassword));
     CHECK(p.describe().find(kDemoPassword) == std::string::npos);
 }
+TEST_CASE("an unknown name costs as much time as a wrong password") {
+    Policy p(KdfParams{16 * 1024, 1});
+    p.addUser("jane", "Jane", "a long password for jane", Level::Public, {});
+    const auto time = [&](const char* name) {
+        auto best = std::chrono::steady_clock::duration::max();
+        for (int i = 0; i < 5; ++i) {
+            const auto start = std::chrono::steady_clock::now();
+            CHECK_FALSE(p.authenticate(name, "a wrong password"));
+            best = std::min(best, std::chrono::steady_clock::now() - start);
+        }
+        return best;
+    };
+    CHECK(time("nobody") * 3 > time("jane"));
+}
+
 TEST_SUITE_END();

@@ -278,8 +278,10 @@ void walkMarkup(std::string_view s, const Text& text, const Tag& tag) {
             continue;
         }
         size_t gt = lt + 1;
+        char last = 0;  // a quote counts only after "="; a stray one must not swallow the text behind it
         for (char quote = 0; gt < s.size() && (quote || s[gt] != '>'); ++gt) {
-            if (quote ? s[gt] == quote : (s[gt] == '"' || s[gt] == '\'')) quote = quote ? '\0' : s[gt];
+            if (quote ? s[gt] == quote : last == '=' && (s[gt] == '"' || s[gt] == '\'')) quote = quote ? '\0' : s[gt];
+            if (!uni::isSpace(static_cast<uint8_t>(s[gt]))) last = s[gt];
         }
         const std::string_view inside = s.substr(lt + 1, gt - lt - 1);
         std::string name(inside.substr(0, inside.find_first_of(" \t\r\n/", 1)));
@@ -294,11 +296,13 @@ Extracted fromWord(std::span<const uint8_t> file) {
     auto xml = fromZip(file, "word/document.xml");
     if (!xml) {
         const std::string relations = fromZip(file, "_rels/.rels").value_or("");
+        bool found = false;
         walkMarkup(relations, [](std::string_view) {}, [&](const std::string&, bool, size_t next) {
             const size_t begin = relations.rfind('<', next - 1);
             const std::string_view tag = std::string_view(relations).substr(begin, next - begin);
             const size_t name = tag.find("Target=\"");
-            if (!xml && tag.find("/officeDocument\"") != std::string_view::npos && name != std::string_view::npos) {
+            if (!found && tag.find("/officeDocument\"") != std::string_view::npos && name != std::string_view::npos) {
+                found = true;
                 std::string_view part = tag.substr(name + 8);
                 part = part.substr(0, part.find('"'));
                 xml = fromZip(file, part.starts_with('/') ? part.substr(1) : part);
@@ -309,12 +313,12 @@ Extracted fromWord(std::span<const uint8_t> file) {
     if (!xml) throw Error("this is not a Word document");
     Extracted out;
     bool inText = false;
-    int repeated = 0;  // text boxes are stored twice, the second time for old programs
+    int repeated = 0;  // text boxes are stored twice, the second time for old programs, and so is moved text
     walkMarkup(
         *xml, [&](std::string_view s) { if (inText && !repeated) out.text += decodeEntities(s); },
         [&](const std::string& name, bool empty, size_t next) {
-            if (name == "mc:fallback") repeated += empty ? 0 : 1;
-            else if (name == "/mc:fallback") repeated = std::max(0, repeated - 1);
+            if (name == "mc:fallback" || name == "w:movefrom") repeated += empty ? 0 : 1;
+            else if (name == "/mc:fallback" || name == "/w:movefrom") repeated = std::max(0, repeated - 1);
             else if (repeated) return next;
             else if (name == "w:t") inText = !empty;  // deleted text and field codes have other names
             else if (name == "/w:t") inText = false;
@@ -339,7 +343,8 @@ Extracted fromHtml(std::string_view html) {
             std::replace_if(t.begin(), t.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
             (inTitle ? out.title : out.text) += t;
         },
-        [&](const std::string& name, bool, size_t next) {
+        [&](const std::string& name, bool empty, size_t next) {
+            if (name == "svg" && empty) return next;
             for (std::string_view skip : {"script", "style", "template", "noscript", "svg"}) {
                 if (name != skip) continue;
                 const std::string close = "</" + name;

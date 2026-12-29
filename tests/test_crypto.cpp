@@ -65,6 +65,7 @@ TEST_CASE("nothing readable is stored on disk") {
         for (const char* secret : {"Nightjar", "Larkspur", "nightjar", "maya.chen", "NIST", "vault.create"})
             CHECK_MESSAGE(raw.find(secret) == std::string::npos, e.path().filename().string());
 #ifndef _WIN32
+        CHECK((fs::status(t.path / "v").permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
         CHECK((fs::status(e.path()).permissions() & (fs::perms::group_all | fs::perms::others_all)) == fs::perms::none);
 #endif
     }

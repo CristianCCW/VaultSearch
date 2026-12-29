@@ -24,7 +24,8 @@ void checkDocument(const Document& d) {
     auto printable = [](const std::string& s) {
         return std::none_of(s.begin(), s.end(), [](char c) { return static_cast<uint8_t>(c) < 0x20 || c == 0x7f; });
     };
-    if (d.id.empty() || d.id.size() > 256 || !printable(d.id)) throw Error("invalid document id");
+    if (d.id.size() > kMaxIdBytes) throw Error("the path or document id is too long (" + std::to_string(d.id.size()) + " bytes, at most " + std::to_string(kMaxIdBytes) + ")");
+    if (d.id.empty() || !printable(d.id)) throw Error("invalid document id");
     if (d.title.empty() || d.title.size() > 1000 || !printable(d.title)) throw Error("invalid title in " + d.id);
     if (d.summary.size() > 500 || !printable(d.summary)) throw Error("invalid summary in " + d.id);
     for (auto* s : {&d.id, &d.title, &d.source, &d.text, &d.summary})
@@ -126,13 +127,30 @@ FolderImport loadFiles(const fs::path& path, const Acl& acl) {
     return out;
 }
 
+FolderImport loadFiles(const std::vector<fs::path>& paths, const Acl& acl) {
+    FolderImport out;
+    std::map<std::string, Digest> seen;
+    for (const fs::path& path : paths) {
+        FolderImport more = loadFiles(path, acl);
+        for (Document& d : more.docs) {
+            const Digest text = blake2b(d.text);
+            const auto [known, isNew] = seen.emplace(d.id, text);
+            if (isNew) out.docs.push_back(std::move(d));
+            else if (known->second != text) out.skipped.emplace_back(d.id, "another file in this import has the same folder and file name");
+        }
+        out.skipped.insert(out.skipped.end(), more.skipped.begin(), more.skipped.end());
+        out.otherKinds += more.otherKinds;
+    }
+    return out;
+}
+
 std::vector<EmbeddedDocument> embedAll(std::vector<Document> docs, const Embedder& model, ThreadPool& pool,
                                        const Progress& progress, const VectorCache* cache) {
     std::vector<EmbeddedDocument> out(docs.size());
     std::mutex m;
     size_t done = 0;
     pool.parallelFor(docs.size(), [&](size_t i) {
-        out[i] = embedDocument(std::move(docs[i]), model, cache);
+        out[i] = embedDocument(std::move(docs[i]), model, cache, &pool);
         std::lock_guard lk(m);
         ++done;
         if (progress) progress(done, docs.size());
@@ -223,7 +241,9 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
             res.embedded += todo.size();
             for (auto& e : embedAll(std::move(todo), model, pool, show, cache)) put.push_back(std::move(e));
             json detail = {{"added", r.added}, {"updated", r.updated}, {"unchanged", r.unchanged}};
-            if (changed.size() <= 1000) detail["ids"] = changed;
+            size_t bytes = 0;  // an audit record has a limited size
+            for (auto& id : changed) bytes += id.size();
+            if (bytes <= 200'000) detail["ids"] = changed;
             auto next = sameModel ? old.with(std::move(put), {}, pool) : Index::build(std::move(put), model.dim(), model.digest(), pool);
             vault.audit().append("operator", "index.ingest", detail.dump());
             return next;

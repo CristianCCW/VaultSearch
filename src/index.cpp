@@ -145,18 +145,20 @@ const std::vector<float>* VectorCache::find(std::string_view input) const {
     return it == vectors_.end() ? nullptr : &it->second;
 }
 
-EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache) {
+EmbeddedDocument embedDocument(Document doc, const Embedder& model, const VectorCache* cache, ThreadPool* pool) {
     if (doc.text.size() > UINT32_MAX / 2) throw Error("document too large: " + doc.id);
     EmbeddedDocument e;
     e.passages = splitPassages(doc.text, model.tokenizer(), kPassageTokens);
     if (!doc.summary.empty() && e.passages.back().end > 0) e.passages.push_back({0, 0});
-    e.vectors.reserve(e.passages.size() * model.dim());
-    for (auto& p : e.passages) {
-        const std::string input = passageInput(doc, p, model.tokenizer());
+    e.vectors.resize(e.passages.size() * model.dim());
+    const auto embed = [&](size_t p) {
+        const std::string input = passageInput(doc, e.passages[p], model.tokenizer());
         const std::vector<float>* known = cache ? cache->find(input) : nullptr;
         const std::vector<float> v = known ? *known : model.embed(input);
-        e.vectors.insert(e.vectors.end(), v.begin(), v.end());
-    }
+        std::copy(v.begin(), v.end(), e.vectors.begin() + static_cast<ptrdiff_t>(p * model.dim()));
+    };
+    if (pool) pool->parallelFor(e.passages.size(), embed);
+    else for (size_t p = 0; p < e.passages.size(); ++p) embed(p);
     e.doc = std::move(doc);
     return e;
 }

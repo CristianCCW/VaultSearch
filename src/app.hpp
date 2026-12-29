@@ -1,5 +1,6 @@
 // Operations shared by the command line, the server and the tests.
 #pragma once
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <string>
@@ -21,6 +22,7 @@ struct FolderImport {
     std::vector<std::pair<std::string, std::string>> skipped;  // name, reason
     size_t otherKinds = 0;                                      // files of kinds that are not read
 };
+FolderImport loadFiles(const std::vector<std::filesystem::path>& paths, const Acl& acl);
 FolderImport loadFiles(const std::filesystem::path& path, const Acl& acl);
 
 using Progress = std::function<void(size_t done, size_t total)>;
@@ -49,6 +51,7 @@ struct ServerOptions {
     int port = 8080;  // 0 picks a free port
     bool anyPortIfBusy = false;
     bool demo = false;
+    std::chrono::seconds idleLimit{15 * 60}, sessionLimit{8 * 60 * 60};
     bool secureCookie = false;              // set when a TLS reverse proxy is in front
     std::vector<std::string> allowedHosts;  // extra Host header values accepted (proxy setups)
     std::function<void(int port)> onReady;

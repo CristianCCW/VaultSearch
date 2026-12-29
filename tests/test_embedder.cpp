@@ -235,4 +235,19 @@ TEST_CASE("glossary files are checked, and missing vectors are computed") {
         CHECK_THROWS_AS(Glossary(t.path / kGlossaryFile, *model()), Error);
     }
 }
+TEST_CASE("a document's vectors are those of its title with each whole passage") {
+    Document d{"x", "Leave", "", "", {}};
+    for (int i = 0; i < 60; ++i) d.text += "Rule " + std::to_string(i) + " says how many days off a new employee gets. ";
+    d.summary = "How much holiday you get.";
+    ThreadPool pool(3);
+    const EmbeddedDocument alone = embedDocument(d, *model()), shared = embedDocument(d, *model(), nullptr, &pool);
+    REQUIRE(alone.passages.size() > 3);
+    CHECK(alone.vectors == shared.vectors);
+    for (size_t p = 0; p < alone.passages.size(); ++p) {
+        const Passage& r = alone.passages[p];
+        const auto want = model()->embed("Leave. " + (r.end ? d.text.substr(r.begin, r.end - r.begin) : d.summary));
+        CHECK(std::equal(want.begin(), want.end(), alone.vectors.begin() + static_cast<ptrdiff_t>(p * model()->dim())));
+    }
+}
+
 TEST_SUITE_END();

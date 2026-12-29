@@ -50,6 +50,8 @@ void randomBytes(std::span<uint8_t> out) {
 }
 
 Bytes readFile(const fs::path& p) {
+    std::error_code ec;
+    if (fs::is_directory(p, ec)) throw Error(p.string() + " is a folder, not a file");
     std::ifstream f(p, std::ios::binary | std::ios::ate);
     if (!f) throw Error("cannot open " + p.string());
     auto n = f.tellg();
@@ -192,12 +194,14 @@ FileLock::~FileLock() {
 }
 
 fs::path userStateDirectory() {
-    if (auto dir = envVar("VAULTSEARCH_STATE_DIR")) return u8path(*dir);
+    // An empty or relative value would mean another folder each time, and rollbacks would go unnoticed.
+    const auto usable = [](const std::optional<std::string>& dir) { return dir && u8path(*dir).is_absolute(); };
+    if (auto dir = envVar("VAULTSEARCH_STATE_DIR"); dir && !dir->empty()) return u8path(*dir);
 #ifdef _WIN32
-    if (auto dir = envVar("LOCALAPPDATA")) return u8path(*dir) / "VaultSearch";
+    if (auto dir = envVar("LOCALAPPDATA"); usable(dir)) return u8path(*dir) / "VaultSearch";
 #else
-    if (auto dir = envVar("XDG_STATE_HOME")) return u8path(*dir) / "vaultsearch";
-    if (auto dir = envVar("HOME")) return u8path(*dir) / ".local" / "state" / "vaultsearch";
+    if (auto dir = envVar("XDG_STATE_HOME"); usable(dir)) return u8path(*dir) / "vaultsearch";
+    if (auto dir = envVar("HOME"); usable(dir)) return u8path(*dir) / ".local" / "state" / "vaultsearch";
 #endif
     throw Error("cannot find a folder for program state; set VAULTSEARCH_STATE_DIR to one outside the vault");
 }

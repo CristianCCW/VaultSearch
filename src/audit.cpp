@@ -79,15 +79,16 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
             complete = std::any_of(rest.begin(), rest.end(), [](uint8_t b) { return b != 0; });
         }
         if (complete && (n < kSealOverhead || n > kMaxRecord)) tampered(p.records, "malformed record");
+        // Power was lost mid-write. The record was never acknowledged, so it is safe to drop,
+        // but only if everything the head vouches for is present.
+        const auto drop = [&] {
+            f.close();
+            fs::resize_file(log_, p.bytes);
+        };
         if (!complete || left - 4 < n) {
-            // Power was lost mid-write. The record was never acknowledged, so it is safe to drop,
-            // but only if everything the head vouches for is present.
-            if (headSeen) {
-                f.close();
-                fs::resize_file(log_, p.bytes);
-                break;
-            }
-            tampered(p.records, "incomplete record at the end");
+            if (!headSeen) tampered(p.records, "incomplete record at the end");
+            drop();
+            break;
         }
         Bytes sealed(n);
         f.read(reinterpret_cast<char*>(sealed.data()), n);
@@ -96,6 +97,10 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
         try {
             plain = unseal(key_, context(p), sealed);
         } catch (const Error&) {
+            if (headSeen && left - 4 == n) {  // it has its full length, but not all of it reached the disk
+                drop();
+                break;
+            }
             tampered(p.records, "record was modified, moved or removed");
         }
         const std::string text(plain.begin(), plain.end());

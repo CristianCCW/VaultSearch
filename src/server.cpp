@@ -18,13 +18,13 @@ using namespace std::chrono_literals;
 namespace vs {
 namespace {
 
-constexpr std::chrono::seconds kIdleLimit = 15min, kSessionLimit = 8h;
 constexpr size_t kMaxSessionsPerUser = 10;
 constexpr int kFreeFailures = 5;
 constexpr size_t kMaxResults = 50;
 
 class Sessions {
 public:
+    Sessions(std::chrono::seconds idle, std::chrono::seconds total) : idleLimit_(idle), sessionLimit_(total) {}
     std::string create(const AccessContext& who) {
         std::array<uint8_t, 32> raw;
         randomBytes(raw);
@@ -68,12 +68,13 @@ private:
         const auto wall = WallClock::now();
         std::erase_if(map_, [&](auto& kv) {
             const Session& s = kv.second;
-            return now - s.lastUsed > kIdleLimit || now - s.started > kSessionLimit || wall - s.lastUsedWall > kIdleLimit ||
-                   wall - s.startedWall > kSessionLimit;
+            return now - s.lastUsed > idleLimit_ || now - s.started > sessionLimit_ || wall - s.lastUsedWall > idleLimit_ ||
+                   wall - s.startedWall > sessionLimit_;
         });
     }
     std::mutex m_;
     std::map<Digest, Session> map_;
+    const std::chrono::seconds idleLimit_, sessionLimit_;
 };
 
 // Slows password guessing. Names fall into a fixed table by keyed hash: memory stays bounded,
@@ -290,7 +291,7 @@ private:
         }
         vault_.audit().append(who->user(), "login");
         sessions_.drop(token(q));
-        r.set_header("Set-Cookie", cookie(sessions_.create(*who), kSessionLimit.count()));
+        r.set_header("Set-Cookie", cookie(sessions_.create(*who), static_cast<long>(opt_.sessionLimit.count())));
         send(r, describe(*who));
     }
 
@@ -350,7 +351,7 @@ private:
         if (!who) return fail(r, 401, "Sign in first.");
         auto j = body(q);
         auto id = j ? text(*j, "id") : std::nullopt;
-        if (!id || id->size() > 256) return fail(r, 400, "Missing document id.");
+        if (!id || id->size() > kMaxIdBytes) return fail(r, 400, "Missing document id.");
         auto snap = snapshot();
         const Document* d = AuthorizedView(snap->engine->index(), *who).find(*id);
         bool exists = snap->engine->index().containsId(*id);  // always looked up, for equal work
@@ -393,7 +394,7 @@ private:
     ServerOptions opt_;
     std::string cookie_ = "vs_session";
     std::vector<std::string> hosts_;
-    Sessions sessions_;
+    Sessions sessions_{opt_.idleLimit, opt_.sessionLimit};
     LoginThrottle throttle_;
     std::mutex loginMutex_, snapMutex_;
     std::shared_ptr<const Snapshot> snap_;
@@ -408,6 +409,9 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
     s.set_read_timeout(5, 0);
     s.set_write_timeout(10, 0);
     s.set_keep_alive_max_count(100);
+    // Each connection holds a thread while it is open, so idle ones must not block the others.
+    s.set_keep_alive_timeout(1);
+    s.new_task_queue = [] { return new httplib::ThreadPool(8, 256); };
     app.routes(s);
     // The library would let a second program listen on the same port and take half of the requests.
     s.set_socket_options([](socket_t sock) {

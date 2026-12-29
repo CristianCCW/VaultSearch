@@ -89,6 +89,8 @@ Vault::Vault(const fs::path& dir, std::string_view passphrase, const fs::path& s
 void Vault::changePassphrase(std::string_view next) {
     FileLock lock(dir_ / "vault.lock");
     checkHeader();
+    // The first record of the header in a vault of version 1.1, so that a failure below leaves it valid.
+    if (audit_->fileVersion(kHeader).committed.empty()) audit_->finishSave(kHeader, versionOf(kHeader));
     const Bytes header = makeHeader(next, master_, KdfParams{});
     audit_->append("operator", "vault.passphrase");
     replace(kHeader, header);
@@ -128,7 +130,7 @@ void Vault::checkHeader() const {
     for (int attempt = 0; attempt < 5; ++attempt) {  // another process may be changing the passphrase
         const std::string now = versionOf(kHeader);
         const auto known = audit_->fileVersion(kHeader);
-        if (known.accepts(now) || (known.committed.empty() && known.pending.empty())) return;  // vaults of version 1.1 have no record
+        if (known.accepts(now) || known.committed.empty()) return;  // vaults of version 1.1 have no record
     }
     throw Error(std::string(kHeader) + ": this is not the latest version; it was replaced by an older copy");
 }

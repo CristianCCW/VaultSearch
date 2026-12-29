@@ -18,7 +18,9 @@ Everything runs on one machine in one program: no Python, no model server, no ne
 
 ## Try it
 
-You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
+Ready-made packages for Windows and Linux are on the [releases page](https://github.com/CristianCCW/VaultSearch/releases): unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
+
+To build it yourself, clone with `git clone --depth 1`, because the history holds every earlier version of the models. You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 
 **Windows** (in "Developer PowerShell for VS 2022")
 
@@ -188,7 +190,7 @@ vaultsearch ingest records.jsonl
 vaultsearch serve
 ```
 
-A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Files that were deleted from the folder stay in the vault until you `remove` them.
+A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
 
 Each line of a `.jsonl` file is one document. The access fields are required, and a misspelled field or role stops the import:
 
@@ -211,7 +213,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-78 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. The file readers were run on a million generated inputs with the address and undefined-behaviour checkers, and on the 1,136 deliberately difficult PDFs of the pdf.js project, without a crash or a hang.
+78 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. For this version the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

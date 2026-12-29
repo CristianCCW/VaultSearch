@@ -2,6 +2,7 @@
 #include "text.hpp"
 #include "extract.hpp"
 #include <fstream>
+#include <cstdio>
 #include <algorithm>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -115,10 +116,17 @@ void launchFile(const fs::path& file, bool reveal) {
     struct Cleanup { ~Cleanup() { CoUninitialize(); } } cleanup;
     if (reveal) {
         PIDLIST_ABSOLUTE item = nullptr;
-        if (FAILED(SHParseDisplayName(file.c_str(),nullptr,&item,0,nullptr))) throw Error("Cannot locate file.");
+        const auto parsed = SHParseDisplayName(file.c_str(),nullptr,&item,0,nullptr);
+        if (FAILED(parsed)) {
+            std::fprintf(stderr,"Windows could not locate the item (%ld).\n",parsed);
+            throw Error("Cannot locate file.");
+        }
         auto hr = SHOpenFolderAndSelectItems(item,0,nullptr,0);
         CoTaskMemFree(item);
-        if (FAILED(hr)) throw Error("Cannot show file.");
+        if (FAILED(hr)) {
+            std::fprintf(stderr,"Windows could not show the item (%ld).\n",hr);
+            throw Error("Cannot show file.");
+        }
     } else if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",file.c_str(),nullptr,nullptr,SW_SHOWNORMAL)) <= 32)
         throw Error("Cannot open file.");
 #else
@@ -190,7 +198,7 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
         if (action == "verify") return verify(*old);
         if (action == "open" || action == "reveal") {
             if (verify(*old).at("state") != "matched") throw Error("Recheck the original.");
-            launchFile(root / u8path(id),action == "reveal");
+            launchFile((root / u8path(id)).make_preferred(),action == "reveal");
             return {{"ok",true}};
         }
         if (action == "reindex") keys.insert(id);

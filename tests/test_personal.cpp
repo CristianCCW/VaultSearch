@@ -49,4 +49,26 @@ TEST_CASE("personal import keeps failed updates out of the stored index") {
     CHECK(manage("remove","a.txt")["items"].empty());
     CHECK(fs::exists(dir/"a.txt"));
 }
+TEST_CASE("personal nested files require a supported type and a single regular name") {
+    TempDir tmp;
+    auto root = fs::canonical(tmp.path);
+    PersonalLibrary library{root};
+    fs::create_directory(root/"North");
+    auto source = root/"North"/"Notes.MARKDOWN";
+    std::ofstream(source) << "Orchid schedule";
+    auto state = [&](const std::string& key) {
+        Document d;
+        d.id = key;
+        d.source = nlohmann::json{{"schema",1},{"relative",key},{"digest",toHex(blake2b("Orchid schedule"))}}.dump();
+        return library.verify(d).at("state").get<std::string>();
+    };
+    CHECK(state("North/Notes.MARKDOWN") == "matched");
+    CHECK(state("North/../North/Notes.MARKDOWN") == "invalid path");
+    CHECK(state("North/Notes.MARKDOWN:stream") == "invalid path");
+    std::ofstream(root/"North"/"Other.bin") << "Orchid schedule";
+    CHECK(state("North/Other.bin") == "unsupported");
+    std::error_code ec;
+    fs::create_hard_link(source,root/"Second.txt",ec);
+    if (!ec) CHECK(state("North/Notes.MARKDOWN") == "choose a regular file without links");
+}
 TEST_SUITE_END();

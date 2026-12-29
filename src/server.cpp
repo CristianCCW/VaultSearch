@@ -355,6 +355,14 @@ private:
         Glossary::Match match;
         auto hits = snapshot()->engine->search(*who, *query, opt, &match);
 
+        // Personal hybrid only. A lone incidental word can otherwise keep a
+        // document with virtually no semantic support. See tools/dev-personal.py.
+        const auto candidates = hits.size();
+        if (personal() && opt.mode == Mode::Hybrid) {
+            std::erase_if(hits, [](const Hit& h) {
+                return h.semantic < 0.12 && h.coverage < 0.15;
+            });
+        }
         json ids = json::array(), out = json::array();
         for (auto& h : hits) {
             ids.push_back(h.id);
@@ -383,7 +391,7 @@ private:
         if (!personal()) vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
         const bool weak = isWeakMatch(hits, match);
-        send(r, {{"results", out}, {"weak", weak}, {"related", weak ? "" : match.shown()}});
+        send(r, {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}});
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {

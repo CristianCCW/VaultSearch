@@ -1,7 +1,7 @@
 #include "personal.hpp"
 #include "text.hpp"
 #include "extract.hpp"
-#include <map>
+#include <fstream>
 #include <algorithm>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -32,7 +32,7 @@ fs::path PersonalLibrary::pickFolder() {
     struct Cleanup { ~Cleanup() { CoUninitialize(); } } cleanup;
     BROWSEINFOW info{};
     info.lpszTitle = L"Choose a trusted local folder for VaultSearch (includes subfolders)";
-    info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
+    info.ulFlags = BIF_EDITBOX | BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
     auto item = SHBrowseForFolderW(&info);
     if (!item) return {};
     wchar_t path[MAX_PATH]{};
@@ -49,7 +49,7 @@ namespace {
 std::string extension(const fs::path& p) {
     auto ext = PersonalLibrary::folderName(p.extension());
     for (char& c : ext) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
-    return ext;
+    return ext == ".markdown" ? ".md" : ext;
 }
 bool linked(const fs::path& file) {
 #ifdef _WIN32
@@ -84,8 +84,15 @@ Original readOriginal(const fs::path& root, const std::string& id) {
         if (!canExtract(ext)) return {"unsupported",{},{}};
         if (!fs::is_regular_file(file) || fs::canonical(file) != file || fs::hard_link_count(file) != 1)
             return {"choose a regular file without links",{},{}};
-        if (fs::file_size(file) > (16u << 20)) return {"file exceeds 16 MiB",{},{}};
-        auto bytes = readFile(file);
+        std::ifstream stream(file,std::ios::binary | std::ios::ate);
+        if (!stream || stream.tellg() < 0) return {"cannot open file, check access",{},{}};
+        auto length = static_cast<size_t>(stream.tellg());
+        if (length > (16u << 20)) return {"file exceeds 16 MiB",{},{}};
+        Bytes bytes(length);
+        stream.seekg(0);
+        if (!stream.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(length)) ||
+            stream.peek() != std::char_traits<char>::eof()) return {"file changed while reading, retry",{},{}};
+
         auto digest = toHex(blake2b(bytes));
         try {
             auto text = extract(bytes,ext).text;
@@ -170,7 +177,10 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
         for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
             const auto path = it->path();
             if (linked(path)) it.disable_recursion_pending();
-            else if (it->is_directory()) continue;
+            else if (it->is_directory()) {
+                if (!tick("Scanning",keys.size(),0)) return cancelled;
+                continue;
+            }
             keys.insert(folderName(path.lexically_relative(root)));
             if (!tick("Scanning",keys.size(),0)) return cancelled;
         }

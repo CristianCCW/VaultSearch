@@ -296,6 +296,9 @@ int run(const Args& a) {
         const auto bucket = toHex(blake2b(PersonalLibrary::folderName(root)));
         auto location = fs::current_path() / "personal-vault" / bucket;
         const bool fresh = !fs::exists(location / "vault.json");
+        if (a.words.size() == 1) std::cerr << "Selected folder: " << PersonalLibrary::folderName(root) << "\n";
+        if (!envVar("VAULTSEARCH_PASSPHRASE")) std::cerr << (fresh ? "New library. Choose a passphrase and repeat it. Input is hidden.\n"
+                            : "Existing library. Enter your passphrase to unlock it.\n");
         auto password = passphrase(fresh);
         if (fresh) Vault::create(location,password,model->digest(),model->dim());
         Vault vault(location,password);
@@ -312,6 +315,7 @@ int run(const Args& a) {
             auto url = "http://127.0.0.1:"+std::to_string(port)+"/#personal="+code;
             if (open) {
                 std::puts("Opening personal library. Close this console to stop the server.");
+                std::fflush(stdout);
                 openInBrowser(url);
             } else std::cout << url << std::endl;
         };

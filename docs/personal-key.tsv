@@ -1,0 +1,41 @@
+category	question	source	accepted answer
+identifier	AC-7	NIST/AC-7.txt	Unsuccessful logon attempts
+identifier	AU-8	NIST/AU-8.txt	Time stamps
+identifier	CP-9	NIST/CP-9.txt	System backup
+identifier	IR-4	NIST/IR-4.txt	Incident handling
+identifier	SC-28	NIST/SC-28.txt	Protection of information at rest
+identifier	BR-417	Ops/Continuity.docx	Cold site transfer
+identifier	VC-82	Ops/Partners.html	Supplier attestations
+identifier	KS-305	Ops/Custody.md	Dual custody for master keys
+paraphrase	Which NIST control calls for a lock when a device sits idle?	NIST/AC-11.txt	Device lock
+paraphrase	Where does NIST require keeping a record of facility guests?	NIST/PE-8.txt	Visitor access records
+paraphrase	Which NIST requirement says to test patches for side effects before deployment?	NIST/SI-2.txt	Flaw remediation
+paraphrase	What NIST rule covers limiting how people connect from outside the office?	NIST/AC-17.txt	Remote access
+paraphrase	Who signs off before staff can take a notebook computer overseas?	Ops/Travel.md	Security director
+paraphrase	What happens if the reception desk finds an unattended parcel?	Ops/Reception.pdf	Clear the lobby and contact building security
+paraphrase	How do we make sure a restored archive is usable?	Ops/Recovery.docx	Open three randomly selected records
+paraphrase	Which team checks whether permissions are still needed after a department transfer?	Ops/Mobility.html	Identity operations
+terminology	Which NIST control covers wiping storage before reuse?	NIST/MP-6.txt	Media sanitization
+terminology	Which NIST control protects data in transit?	NIST/SC-8.txt	Transmission confidentiality and integrity
+terminology	Where does NIST cover antivirus at network boundaries?	NIST/SI-3.txt	Malicious code protection
+terminology	What NIST control addresses tampering with logs?	NIST/AU-9.txt	Protection of audit information
+terminology	Where do employees forward suspected phishing emails?	Ops/Mail.pdf	Abuse queue
+terminology	Who can grant a BYOD exception?	Ops/Endpoints.txt	Workplace risk council
+terminology	How do we handle a lost MFA token?	Ops/Factors.md	Suspend the authenticator and call the service desk
+terminology	Which tool handles credential rotation for bots?	Ops/Automation.docx	Copperwheel
+fact	What powers the NIST fire suppression equipment if normal power fails?	NIST/PE-13.txt	Independent energy source
+fact	What state must the system return to under NIST recovery and reconstitution?	NIST/CP-10.txt	A known state
+fact	Who receives reports of suspected incidents under NIST?	NIST/IR-6.txt	Organizational incident response capability
+fact	How many days do we keep loading dock camera footage?	Ops/Video.pdf	21 days
+fact	What is the deadline for returning a borrowed projector?	Ops/Equipment.txt	Noon the next business day
+fact	How many failed PIN entries freeze a cafeteria card?	Ops/Dining.html	Five
+fact	Which room holds the emergency radio batteries?	Ops/Stores.md	Room B14
+fact	How often do we reconcile the software license register?	Ops/Licenses.pdf	Every six weeks
+absent	What is the exact numeric NIST time limit for disabling a terminated user's access?	-	No fixed number in this collection
+absent	Who pays for a stolen travel laptop?	-	No answer
+absent	What is the cafeteria card replacement fee?	-	No answer
+absent	Which vendor manufactures our loading dock cameras?	-	No answer
+absent	How many hours of paid parental leave are offered?	-	No answer
+absent	What is the warehouse flood insurance deductible?	-	No answer
+absent	What is the escalation phone number for the service desk?	-	No answer
+absent	What is the exact mandatory NIST backup frequency in days?	-	No fixed number in this collection

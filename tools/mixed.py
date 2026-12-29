@@ -6,8 +6,9 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import os, secrets, tempfile, sys, time
 
-def pdf(image=False):
+def pdf(image=False, content=None):
     stream = b'q 80 0 0 80 60 600 cm /Scan Do Q' if image else b'BT /F1 12 Tf 60 700 Td (Quasar review every six months) Tj ET'
+    if content is not None: stream=content
     objs = [b'<< /Type /Catalog /Pages 2 0 R >>',
             b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
             b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> /XObject << /Scan 6 0 R >> >> /Contents 4 0 R >>',
@@ -20,6 +21,13 @@ def pdf(image=False):
         offsets+=b'%010d 00000 n \n'%len(data)
         data+=b'%d 0 obj\n'%i+obj+b'\nendobj\n'
     return data+b'xref\n0 7\n'+offsets+b'trailer\n<< /Root 1 0 R /Size 7 >>\nstartxref\n%d\n%%%%EOF\n'%len(data)
+
+def word(path,text):
+    from html import escape
+    with ZipFile(path,'w',ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'+escape(text)+'</w:t></w:r></w:p></w:body></w:document>')
 
 def fixture(folder):
     folder.mkdir()
@@ -39,10 +47,7 @@ def fixture(folder):
     put('Empty.txt',' \n')
     put('Encoding.txt',b'\xff')
     put('Oversize.txt',b'x'*(16*1024*1024+1))
-    with ZipFile(folder/'Emergency.docx','w',ZIP_DEFLATED) as z:
-        z.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
-        z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-        z.writestr('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Marigold recovery drill every October.</w:t></w:r></w:p></w:body></w:document>')
+    word(folder/'Emergency.docx','Marigold recovery drill every October.')
     for i in range(12):
         put('Controls/'+['Audit','Backup','Café','Devices','Encryption','Finance','Guests','Hosting','Inventory','Keys','Logs','Media'][i]+'.txt',
             'Example Ridge. Fictional control record %d. Retain evidence for an annual review.'%(i//2))

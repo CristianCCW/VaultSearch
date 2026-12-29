@@ -7,6 +7,7 @@
 | is signed in with limited rights | read, find, count or infer the existence of documents they may not read, through results, scores, snippets, error messages or document links |
 | is not signed in | use anything but the sign-in page |
 | copies the vault directory | read documents, vectors, users, roles or the audit log without the passphrase |
+| can put a malicious PDF, Word or web page into a folder you import | run code or exhaust memory: the parsers check every bound, limit the unpacked size and are fuzzed with memory checkers |
 | can modify the vault directory | change a file without detection, bring back an older copy of it or of the whole directory, or edit, reorder, insert or remove audit records |
 | runs a malicious website you visit | make your browser query the local server |
 
@@ -14,7 +15,7 @@
 
 **One decision, enforced by types.** `AccessContext::canRead` is the only access check. An `AccessContext` can only be created by `Policy`, and search code can only reach documents through an `AuthorizedView` built from one. Reading requires clearance at or above the document's level, at least one allowed role, and no denied role. A document without roles is readable by nobody.
 
-**Hidden documents have no influence.** The index is split by access rule, and statistics are computed from the readable parts only. `tests/test_security.cpp` compares each user's results with an index that never contained the hidden documents and requires identical bits.
+**Hidden documents have no influence.** The index is split by access rule, and statistics are computed from the readable parts only. `tests/test_security.cpp` compares each user's results with an index that never contained the hidden documents and requires identical bits. `vaultsearch leaks` repeats that for all demo questions and counts how often a design that filters results afterwards would differ. Plain descriptions share the access rule of their document, and the second look only sees readable documents.
 
 **Rights are current.** Every request re-evaluates the live policy. Revocation, a password change or a removed document takes effect on the next request. If the policy cannot be read, requests fail.
 
@@ -28,6 +29,7 @@
 
 - The glossary (`models/glossary.txt`) and the model files are not encrypted, and the interface shows matching glossary terms to everyone. Keep confidential names out of it. Whether an entry is used depends only on the question and on documents the user may read.
 - **The operator is trusted.** Whoever has the passphrase can decrypt everything and act as any user from the command line. Those uses are audited.
+- **Auditors see questions and document identifiers.** The audit log holds what people asked and which documents they were shown, including documents the auditor may not open. Give that role accordingly.
 - **Memory is not protected.** While the program runs, the index and keys are in memory, readable by an administrator of the machine.
 - **Rollback on another computer.** The witness lies in the user's own state folder (`%LOCALAPPDATA%\VaultSearch`, or `~/.local/state/vaultsearch`). Someone who can change that folder as well as the vault can hide a rollback, and a computer that has never opened the vault cannot recognize one; it says so. Point `VAULTSEARCH_STATE_DIR` at a place that an attacker of the vault cannot write, such as a different disk, for more protection, or compare the record count and tag from `vaultsearch audit verify` with a note kept elsewhere.
 - **Timing.** Query time depends on how much the user may read, and shared CPU load is observable in principle. Hidden parts are never scanned for a search, but the program does not claim constant time.

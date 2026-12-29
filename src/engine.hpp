@@ -15,6 +15,7 @@ const char* modeName(Mode m);
 
 struct SearchOptions {
     bool exhaustive = false;  // computes every similarity exactly; same results, slower (for tests)
+    bool secondLook = true;   // lets a model that reads question and text together reorder close results
     Mode mode = Mode::Hybrid;
     size_t limit = 10;
     Fusion fusion = Fusion::Weighted;
@@ -34,6 +35,7 @@ struct Hit {
     double keyword = 0;   // BM25
     double coverage = 0;  // BM25 as a share of what a perfect keyword match would score, 0..1
     double semantic = 0;  // similarity of the best passage, 0 (unrelated) to 1
+    uint32_t begin = 0, end = 0;  // the matching passage, as a byte range of the document's text
     std::string snippet;
     std::vector<Highlight> highlights;
 };

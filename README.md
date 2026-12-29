@@ -1,10 +1,20 @@
 # VaultSearch
 
+[![CI](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml)
+[![Quality](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml)
+
 An offline search engine, written in C++20, that understands what a question means and only ever answers from documents the person asking is allowed to read.
+
+![The same question asked by an executive and by a contractor](docs/images/same-question.png)
 
 Ask "are we buying another company?" as an executive and the first answer is the confidential acquisition memo, although it shares almost no words with the question. Ask the same as a contractor and you get public material, with nothing to suggest that the memo exists.
 
 Everything runs on one machine in one program: no Python, no model server, no network calls.
+
+- **Finds by meaning.** On three public benchmarks it ranks 8%, 17% and 54% better than keyword search (nDCG@10), without having been tuned on them.
+- **Hidden documents leave no trace in the results.** They changed 0 of 5,278 answers. In the usual design, which filters the results afterwards, they changed 5,242.
+- **Reads real files.** PDF, Word, web pages and text, with parsers written for this project.
+- **Can be checked.** The main numbers come from commands in this repository, and GitHub repeats most of them on each change.
 
 ## Try it
 
@@ -40,10 +50,28 @@ Good questions to compare between people:
 
 Sign in as Alex (auditor) to read the audit log of all of it.
 
+To see your own files in the demo, leave it running and import some in a second window. They can be found at once:
+
+```sh
+vaultsearch import ./my-folder --vault demo-vault --level INTERNAL --roles employee    # passphrase: demo-vault-not-for-real-data
+```
+
 ## What is inside
+
+```mermaid
+flowchart LR
+  F["PDF, Word, web pages, text, JSONL"] --> X[Text extraction] --> P[Passages]
+  P --> E[Two language models] --> V
+  P --> K[Word analysis] --> V
+  V[("Encrypted vault: one index per access rule")] --> A
+  Q[Question] --> S["Sign-in and policy"] --> A["Only the parts this person may read"]
+  A --> B["BM25 + vector scan"] --> L[Second look] --> R[Answer]
+  L --> G[Audit log] --> R
+```
 
 | Part | How it works | Code |
 | --- | --- | --- |
+| File reading | PDF (objects, compressed streams, fonts, page layout), Word and HTML, including the decompression. Damaged, encrypted and scanned files are skipped with a reason | `pdf.cpp`, `extract.cpp` |
 | Keyword search | Inverted index with BM25, Porter stemming, and identifiers such as `AC-2(1)` kept whole | `text.cpp`, `index.cpp` |
 | Meaning search | Two compact language models, leaf-ir and leaf-mt, averaged. Tokenizer and transformer are implemented from scratch and calculate with whole numbers (AVX-512, AVX2 or portable code, with identical matrix products). An 8-bit scan rules out documents that provably cannot reach the results, and the rest are compared exactly | `embedder.cpp`, `simd.cpp` |
 | Everyday wording | A glossary links the way people talk to the terms documents use: "our files are locked and they want money" also looks for ransomware. It is a plain text file you can extend with your own jargon, without importing anything again | `glossary.cpp`, `models/glossary.txt` |
@@ -67,9 +95,39 @@ Read [docs/SECURITY.md](docs/SECURITY.md) for the threat model and its limits.
 
 ## Measured results
 
-### Search quality
+### Search quality on public benchmarks
 
-754 questions, searched with an identity that may read everything. The main test is a series of rounds. In each, another language model (Qwen3 4B) wrote 30 questions from randomly chosen documents, in the words of someone who does not know the official terms. The first result was then read against each question and graded right or wrong. After most rounds the causes of the misses were fixed, and the next round used new questions.
+[BEIR](https://github.com/beir-cellar/beir) collects search tests whose relevance judgements were made by people unconnected to this project. Three sets were chosen before measuring, small enough for a laptop and with questions or claims as queries; none was used to set anything in VaultSearch, and all three are reported. nDCG@10 rewards relevant documents near the top of the first ten results (1 is perfect).
+
+| Test set | Documents | Questions | Keywords only (BM25) | Meaning only | VaultSearch | Gain over keywords, 95% interval |
+| --- | --- | --- | --- | --- | --- | --- |
+| SciFact (scientific claims) | 5,183 | 300 | 0.688 | 0.738 | **0.742** | +0.026 to +0.083 |
+| NFCorpus (nutrition) | 3,633 | 323 | 0.327 | 0.377 | **0.383** | +0.040 to +0.071 |
+| FiQA (personal finance) | 57,638 | 648 | 0.257 | 0.385 | **0.395** | +0.117 to +0.159 |
+
+```sh
+python tools/fetch_beir.py                      # 60 MB; needs only Python
+vaultsearch beir beir/scifact beir/nfcorpus beir/fiqa      # minutes for the first two, 20 to 40 for FiQA
+```
+
+- The measurements were checked with trec_eval, the standard tool: all 15 agree to within 0.002. `--runs DIR` writes the result lists for your own check.
+- The language models are pre-trained by others, who may have trained on public collections such as these.
+- The second look changes little here (between -0.002 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. The glossary, made for security topics, makes almost no difference here.
+
+### Influence of hidden documents
+
+`vaultsearch leaks` asks all 754 demo questions as each of the seven demo people and compares every answer with that of an index which never contained the documents hidden from that person.
+
+| | One index, results filtered afterwards | VaultSearch |
+| --- | --- | --- |
+| Answers whose scores or documents differ | 5,242 of 5,278 | **0 of 5,278** |
+| Answers with other documents or another order | 812 of 5,278 | **0 of 5,278** |
+
+Only 17 to 39 of the 1,285 documents are hidden, depending on the person. They still shift nearly every score, because word statistics and document counts include them. The comparison uses the same ranking and filters the best 100 results.
+
+#### The demo's own questions
+
+754 questions about the demo documents, searched with an identity that may read everything. These are weaker evidence than the benchmarks, because the project made and graded them itself. The main test is a series of rounds. In each, another language model (Qwen3 4B) wrote 30 questions from randomly chosen documents, in the words of someone who does not know the official terms. The first result was then read against each question and graded right or wrong. After most rounds the causes of the misses were fixed, and the next round used new questions.
 
 | Round | First result right | Note |
 | --- | --- | --- |
@@ -88,7 +146,7 @@ What these numbers do not show:
 - After round 9 the second look was limited to five candidates for speed. The grades of rounds 8 and 9 stayed the same.
 - The descriptions were written for the documents in this demo. Your own documents only have them if you add them.
 
-Every labelled question is in `data/eval`. Reproduce the figures with `vaultsearch eval --vault demo-vault` (the demo passphrase is `demo-vault-not-for-real-data`), adding `--sweep` for the settings comparison. All of these questions have now influenced the program, so a new comparison needs new ones.
+Every labelled question is in `data/eval`. Reproduce the ranking figures with `vaultsearch eval --vault demo-vault` (the demo passphrase is `demo-vault-not-for-real-data`), adding `--sweep` for the settings comparison. All of these questions have now influenced the program, so a new comparison needs new ones.
 
 The glossary is deliberately careful. An earlier design that always followed the closest entry reached 85% on the author's questions and fell from 56% to 44% (exact source first) on independent ones. Now an entry counts only if it fits the question better than every document the user may read.
 
@@ -125,10 +183,12 @@ vaultsearch init                                          # asks for a passphras
 vaultsearch role add staff
 vaultsearch role add legal --includes staff
 vaultsearch user add jane --clearance CONFIDENTIAL --roles legal
-vaultsearch import ./contracts --level CONFIDENTIAL --roles legal   # .txt and .md files
+vaultsearch import ./contracts --level CONFIDENTIAL --roles legal   # PDF, .docx, .html, .txt and .md
 vaultsearch ingest records.jsonl
 vaultsearch serve
 ```
+
+A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Files that were deleted from the folder stay in the vault until you `remove` them.
 
 Each line of a `.jsonl` file is one document. The access fields are required, and a misspelled field or role stops the import:
 
@@ -151,12 +211,12 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-68 test cases in nine groups cover the ranking maths, agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`.
+78 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. The file readers were run on a million generated inputs with the address and undefined-behaviour checkers, and on the 1,136 deliberately difficult PDFs of the pdf.js project, without a crash or a hang.
 
 ## Limits
 
 - English only: the model and stemmer are built for English.
-- Input is plain text, Markdown or JSONL. Convert PDF and Word files first.
+- PDF files must contain text: scans need text recognition first. PDFs with a password, or with fonts that do not say what their symbols mean, are refused. Tables and columns are read in the order of the file, and Word headers, footnotes and comments are left out.
 - The whole index is held in memory and vector search is exact, which suits up to a few hundred thousand passages.
 - This is a demonstration project and has not had an independent security audit.
 

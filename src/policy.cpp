@@ -196,6 +196,13 @@ void Policy::validate(const Acl& acl) const {
             if (r != "*" && !roles_.contains(r)) throw Error("unknown role: " + r);
 }
 
+std::vector<std::string> Policy::userNames() const {
+    std::vector<std::string> out;
+    for (auto& [name, u] : users_)
+        if (!u.disabled) out.push_back(name);
+    return out;
+}
+
 std::string Policy::describe() const {
     auto join = [](const std::vector<std::string>& v) {
         std::string s;

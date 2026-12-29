@@ -27,7 +27,8 @@ Set up a vault (operator):
   vaultsearch user passwd|disable|enable|remove NAME
   vaultsearch policy
   vaultsearch ingest FILE.jsonl...
-  vaultsearch import DIR --level LEVEL --roles a,b [--deny c,d]     .txt and .md files
+  vaultsearch import PATH --level LEVEL --roles a,b [--deny c,d]    a file or folder: PDF, Word (.docx),
+                                           web pages, .txt and .md
   vaultsearch remove DOCUMENT-ID...
   vaultsearch stats
   vaultsearch passphrase                   change the vault passphrase
@@ -41,6 +42,8 @@ Check it:
   vaultsearch audit verify|show
   vaultsearch audit accept-restore         go on after restoring a backup of the vault on purpose
   vaultsearch eval [FILE] [--sweep]        search quality on the demo vault
+  vaultsearch leaks [FILE]                 do hidden documents influence answers? Compares with a usual design
+  vaultsearch beir DIR... [--runs DIR] [--min X]    search quality on public benchmarks
   vaultsearch bench [--max-docs N] [--json FILE]
 
 Options for every command:
@@ -57,10 +60,10 @@ struct Args {
     std::map<std::string, std::string> options;
 
     explicit Args(const std::vector<std::string>& argv) {
-        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--help"};
+        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--help", "--version"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
                                                       "--as",    "--mode",    "--limit",   "--roles", "--clearance",
-                                                      "--level", "--display", "--deny",    "--includes", "--max-docs"};
+                                                      "--level", "--display", "--deny",    "--includes", "--max-docs", "--runs", "--min"};
         bool raw = false;
         for (size_t i = 1; i < argv.size(); ++i) {
             const std::string& a = argv[i];
@@ -208,6 +211,10 @@ bool demoIsCurrent(const fs::path& dir, const Embedder& model, ThreadPool& pool)
 }
 
 int run(const Args& a) {
+    if (a.has("--version")) {
+        std::cout << "VaultSearch " VS_VERSION "\n";
+        return 0;
+    }
     if (a.words.empty() || a.has("--help") || a.words[0] == "help") {
         std::cout << kUsage;
         return a.words.empty() && !a.has("--help") ? 2 : 0;
@@ -218,6 +225,15 @@ int run(const Args& a) {
 
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
+
+    if (cmd == "beir") {
+        a.word(1, "folder made by tools/fetch_beir.py");
+        const auto model = loadModel(a);
+        int failed = 0;
+        for (size_t i = 1; i < a.words.size(); ++i)
+            failed |= runBeir(model, pool, u8path(a.words[i]), u8path(a.get("--runs")), std::stod(a.get("--min", "0")), progressLine());
+        return failed;
+    }
 
     if (cmd == "pack-glossary") {  // developer tool: refreshes models/glossary.vectors
         const fs::path file = resource("models") / kGlossaryFile;
@@ -284,7 +300,7 @@ int run(const Args& a) {
     }
 
     static const std::set<std::string> kCommands = {"role",  "user",   "policy", "ingest", "import", "remove", "stats",
-                                                    "serve", "search", "show",   "audit",  "eval",   "passphrase"};
+                                                    "serve", "search", "show",   "audit",  "eval",   "leaks",   "passphrase"};
     if (!kCommands.contains(cmd)) throw Error("unknown command \"" + cmd + "\" (see vaultsearch --help)");
     Vault vault(dir, passphrase());
     if (!vault.audit().hasWitness())
@@ -341,7 +357,12 @@ int run(const Args& a) {
         report(ingest(vault, *loadModel(a), pool, std::move(docs), progressLine()));
     } else if (cmd == "import") {
         Acl acl{parseLevel(a.need("--level")), list(a.need("--roles")), list(a.get("--deny"))};
-        report(ingest(vault, *loadModel(a), pool, loadTextDirectory(u8path(a.word(1, "folder")), acl), progressLine()));
+        FolderImport files = loadFiles(u8path(a.word(1, "file or folder")), acl);
+        for (auto& [name, reason] : files.skipped)
+            std::cerr << "skipped " << forTerminal(name) << ": " << forTerminal(reason) << "\n";
+        if (files.otherKinds) std::cerr << files.otherKinds << " files of other kinds were left out.\n";
+        if (files.docs.empty()) throw Error("nothing to import");
+        report(ingest(vault, *loadModel(a), pool, std::move(files.docs), progressLine()));
     } else if (cmd == "remove") {
         a.word(1, "document id");
         std::set<std::string> ids(a.words.begin() + 1, a.words.end());
@@ -400,6 +421,8 @@ int run(const Args& a) {
     } else if (cmd == "eval") {
         fs::path file = a.words.size() > 1 ? u8path(a.words[1]) : resource("data/eval/queries.json");
         return runEval(vault, loadModel(a), pool, file, a.has("--sweep"));
+    } else if (cmd == "leaks") {
+        return runLeakCheck(vault, loadModel(a), pool, a.words.size() > 1 ? u8path(a.words[1]) : resource("data/eval/queries.json"));
     } else if (cmd == "passphrase") {
         std::string next = promptHidden("New vault passphrase: ");
         if (promptHidden("Repeat it: ") != next) throw Error("the passphrases differ");

@@ -1,0 +1,54 @@
+# A tag such as v1.1.0 builds, tests and publishes ready-to-run packages.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows-x64, program: build/Release/vaultsearch.exe }
+          - { os: ubuntu-24.04, name: Linux-x64, program: build/vaultsearch }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build
+      - run: cmake --build build --config Release --parallel 4
+      - run: ctest --test-dir build -C Release --output-on-failure --parallel 2
+      - name: Collect the package
+        run: |
+          out="VaultSearch-${{ matrix.name }}"
+          mkdir "$out"
+          cp -r ${{ matrix.program }} README.md licenses models data docs "$out/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "packaging/Start demo.bat" "$out/"
+            7z a "$out.zip" "$out" > /dev/null
+          else
+            tar czf "$out.tar.gz" "$out"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: VaultSearch-*.*
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: sha256sum VaultSearch-* > SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "VaultSearch ${GITHUB_REF_NAME#v}" --notes "Unpack, then open \"Start demo.bat\" (Windows) or run ./vaultsearch demo --open (Linux)." VaultSearch-* SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -139,6 +139,21 @@ TEST_CASE("answers contain only what the user may read") {
     CHECK(forbidden->headers.size() == missing->headers.size());
 }
 
+TEST_CASE("the number of results can be chosen, and each names its passage") {
+    Running s;
+    Browser b(s);
+    b.login("maya.chen");
+    const auto ask = [&](const json& limit) { return b.post("/api/search", {{"query", "protect passwords"}, {"limit", limit}}); };
+    const json few = json::parse(ask(3)->body)["results"], many = json::parse(ask(30)->body)["results"];
+    CHECK(few.size() == 3);
+    REQUIRE(many.size() == 30);
+    for (size_t i = 0; i < 3; ++i) CHECK(few[i] == many[i]);
+    const std::string text = json::parse(b.post("/api/document", {{"id", few[0]["id"]}})->body)["text"];
+    CHECK(few[0]["passage"][0].get<size_t>() < few[0]["passage"][1].get<size_t>());
+    CHECK(few[0]["passage"][1].get<size_t>() <= text.size());
+    for (const json& bad : {json(0), json(51), json(-1), json("5"), json(1.5), json(nullptr)}) CHECK(ask(bad)->status == 400);
+}
+
 TEST_CASE("revoked rights and passwords take effect at once") {
     Running s;
     Browser b(s);

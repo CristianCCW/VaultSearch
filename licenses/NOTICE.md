@@ -12,6 +12,9 @@
 | NIST SP 800-53, SP 800-171, SP 800-218 and CSF 2.0 (OSCAL editions, reformatted) | see each document's source field | Public domain | `data/nist` |
 
 The plain descriptions (`summary` fields, `data/nist/summaries.txt`) were written for this project and are not NIST text.
+The benchmarks fetched by `tools/fetch_beir.py` are not included; they have their own licences.
+`src/pdf_tables.inc` lists glyph names and encodings from the PDF standard and the Adobe Glyph List
+(terms in `Adobe-Glyph-List.txt`), taken from pdfminer.six (MIT).
 NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`.
 The records in `data/internal` are invented for this demonstration. Any resemblance to real
 people or companies is coincidental.

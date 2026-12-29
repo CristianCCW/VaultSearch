@@ -119,6 +119,14 @@ TEST_CASE("results are ordered, limited, highlighted and well formed") {
             CHECK(h.size() == 7);
             for (size_t i = 0; i < h.size(); ++i) {
                 if (i) CHECK(h[i - 1].score >= h[i].score);
+                const Document* d = AuthorizedView(r.engine.index(), r.policy.actAs("maya.chen")).find(h[i].id);
+                REQUIRE((d && h[i].begin < h[i].end && h[i].end <= d->text.size()));
+                // The snippet comes from the passage that the result points to.
+                std::string passage = d->text.substr(h[i].begin, h[i].end - h[i].begin), part = h[i].snippet;
+                std::replace(passage.begin(), passage.end(), '\n', ' ');
+                if (part.starts_with("… ")) part.erase(0, std::string("… ").size());
+                if (part.ends_with(" …")) part.erase(part.size() - std::string(" …").size());
+                CHECK(passage.find(part) != std::string::npos);
                 uint32_t at = 0;
                 for (auto& x : h[i].highlights) {
                     CHECK((x.begin >= at && x.begin < x.end && x.end <= h[i].snippet.size()));

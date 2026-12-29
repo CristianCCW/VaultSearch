@@ -5,6 +5,7 @@
 #include <mutex>
 #include <set>
 
+#include "extract.hpp"
 #include "json.hpp"
 #include "text.hpp"
 
@@ -13,6 +14,8 @@ using nlohmann::json;
 
 namespace vs {
 namespace {
+
+constexpr uintmax_t kMaxFileSize = 256 << 20;
 
 void checkDocument(const Document& d) {
     auto printable = [](const std::string& s) {
@@ -61,24 +64,49 @@ std::vector<Document> loadJsonl(const fs::path& file) {
     return out;
 }
 
-std::vector<Document> loadTextDirectory(const fs::path& dir, const Acl& acl) {
-    std::vector<Document> out;
-    for (auto& e : fs::recursive_directory_iterator(dir)) {
-        if (e.is_symlink() || !e.is_regular_file()) continue;  // a link could point outside the folder
-        auto ext = e.path().extension();
-        if (ext != ".txt" && ext != ".md") continue;
-        Document d;
-        auto rel = fs::relative(e.path(), dir).generic_u8string();
-        auto stem = e.path().stem().u8string();
-        d.id = std::string(rel.begin(), rel.end());
-        d.title = std::string(stem.begin(), stem.end());
-        d.source = "file import";
-        d.text = readTextFile(e.path());
-        d.acl = acl;
-        checkDocument(d);
-        out.push_back(std::move(d));
+FolderImport loadFiles(const fs::path& path, const Acl& acl) {
+    const auto utf8 = [](const fs::path& p) {
+        const auto s = p.generic_u8string();
+        return std::string(s.begin(), s.end());
+    };
+    fs::path root = fs::weakly_canonical(path);
+    if (!root.has_filename() && root.has_relative_path()) root = root.parent_path();  // "folder/"
+    if (!fs::exists(root)) throw Error("no such file or folder: " + path.string());
+    std::vector<fs::path> files;
+    const fs::path folder = fs::is_directory(root) ? root : root.parent_path();
+    if (folder == root) {
+        for (auto& e : fs::recursive_directory_iterator(root))
+            if (!e.is_symlink() && e.is_regular_file()) files.push_back(e.path());  // a link could point outside the folder
+    } else {
+        files.push_back(root);
     }
-    std::sort(out.begin(), out.end(), [](auto& a, auto& b) { return a.id < b.id; });
+    FolderImport out;
+    for (const fs::path& file : files) {
+        std::string ext = utf8(file.extension());
+        std::transform(ext.begin(), ext.end(), ext.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c | 0x20) : c; });
+        // The folder's own name is part of the id, so that hr/plan.pdf and legal/plan.pdf stay two documents.
+        const std::string name = utf8(fs::relative(file, folder.parent_path()));
+        if (!canExtract(ext)) {
+            ++out.otherKinds;
+            continue;
+        }
+        try {
+            if (fs::file_size(file) > kMaxFileSize) throw Error("the file is larger than 256 MB");
+            Extracted content = extract(readFile(file), ext);
+            Document d;
+            d.id = name;
+            d.title = content.title.empty() || content.title.size() > 1000 ? utf8(file.stem()) : std::move(content.title);
+            d.source = "file import";
+            d.text = std::move(content.text);
+            d.acl = acl;
+            checkDocument(d);
+            out.docs.push_back(std::move(d));
+        } catch (const Error& e) {
+            out.skipped.emplace_back(name, e.what());
+        }
+    }
+    std::sort(out.docs.begin(), out.docs.end(), [](auto& a, auto& b) { return a.id < b.id; });
+    std::sort(out.skipped.begin(), out.skipped.end());
     return out;
 }
 

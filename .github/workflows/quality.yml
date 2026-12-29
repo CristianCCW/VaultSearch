@@ -1,0 +1,32 @@
+# Repeats the search-quality and leak measurements of the README on a clean machine.
+name: Quality
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: Public benchmarks and leak check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VAULTSEARCH_PASSPHRASE: demo-vault-not-for-real-data  # the published passphrase of the demo
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: cmake -S . -B build && cmake --build build --parallel 4 --target vaultsearch
+      - run: python3 tools/fetch_beir.py scifact nfcorpus
+      - name: SciFact
+        run: build/vaultsearch beir beir/scifact --min 0.735 2>/dev/null
+      - name: NFCorpus
+        run: build/vaultsearch beir beir/nfcorpus --min 0.375 2>/dev/null
+      - name: Influence of hidden documents (fails if there is any)
+        run: |
+          (timeout 60 build/vaultsearch demo || true)
+          build/vaultsearch leaks --vault demo-vault

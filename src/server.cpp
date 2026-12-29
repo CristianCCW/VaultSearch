@@ -20,6 +20,7 @@ namespace {
 constexpr std::chrono::seconds kIdleLimit = 15min, kSessionLimit = 8h;
 constexpr size_t kMaxSessionsPerUser = 10;
 constexpr int kFreeFailures = 5;
+constexpr size_t kMaxResults = 50;
 
 class Sessions {
 public:
@@ -299,6 +300,10 @@ private:
         } catch (const Error&) {
             return fail(r, 400, "Unknown search mode.");
         }
+        if (const auto n = j->find("limit"); n != j->end()) {
+            if (!n->is_number_unsigned() || *n < 1 || *n > kMaxResults) return fail(r, 400, "Unsupported number of results.");
+            opt.limit = n->get<size_t>();
+        }
         Glossary::Match match;
         auto hits = snapshot()->engine->search(*who, *query, opt, &match);
 
@@ -324,6 +329,7 @@ private:
                            {"score", h.score},
                            {"coverage", h.coverage},
                            {"semantic", h.semantic},
+                           {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
         }
         vault_.audit().append(who->user(), "search",

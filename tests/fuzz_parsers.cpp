@@ -1,4 +1,5 @@
 // libFuzzer entry: cmake -DVS_FUZZ=ON -DVS_SANITIZE=address,undefined with Clang.
+#include "extract.hpp"
 #include "index.hpp"
 #include "text.hpp"
 
@@ -8,13 +9,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     std::span<const uint8_t> in(data + 1, size - 1);
     std::string_view s(reinterpret_cast<const char*>(in.data()), in.size());
     try {
-        switch (data[0] % 3) {
+        switch (data[0] % 7) {
             case 0: (void)Policy::deserialize(in); break;
             case 1: {
                 static ThreadPool pool(1);
                 (void)Index::deserialize(in, pool);
                 break;
             }
+            case 2: (void)extract(in, ".pdf"); break;
+            case 3: (void)extract(in, ".docx"); break;
+            case 4: (void)extract(in, ".html"); break;
+            case 5: (void)inflate(in, 1 << 20); break;
             default:
                 for (auto& t : analyze(s))
                     if (t.begin >= t.end || t.end > s.size()) __builtin_trap();

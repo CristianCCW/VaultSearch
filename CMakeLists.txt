@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(VaultSearch VERSION 1.0.0 LANGUAGES C CXX)
+project(VaultSearch VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,8 +45,8 @@ add_custom_command(OUTPUT ${ASSETS}
   DEPENDS cmake/embed.cmake web/index.html web/app.js web/style.css VERBATIM)
 
 add_library(vault_core STATIC
-  src/app.cpp src/audit.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/glossary.cpp
-  src/index.cpp src/platform.cpp src/policy.cpp src/server.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
+  src/app.cpp src/audit.cpp src/beir.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/extract.cpp src/glossary.cpp
+  src/index.cpp src/pdf.cpp src/platform.cpp src/policy.cpp src/server.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
 target_include_directories(vault_core PUBLIC src)
 target_include_directories(vault_core SYSTEM PUBLIC third_party/json third_party/httplib)
 target_link_libraries(vault_core PUBLIC monocypher Threads::Threads)
@@ -67,16 +67,17 @@ endif()
 
 add_executable(vaultsearch src/main.cpp)
 target_link_libraries(vaultsearch PRIVATE vault_core)
+target_compile_definitions(vaultsearch PRIVATE VS_VERSION="${PROJECT_VERSION}")
 
 include(CTest)
 if(BUILD_TESTING)
   add_executable(vault_tests tests/test_main.cpp tests/test_text.cpp tests/test_embedder.cpp tests/test_crypto.cpp
     tests/test_policy.cpp tests/test_search.cpp tests/test_security.cpp tests/test_audit.cpp tests/test_server.cpp
-    tests/test_concurrency.cpp)
+    tests/test_concurrency.cpp tests/test_extract.cpp)
   target_include_directories(vault_tests SYSTEM PRIVATE third_party/doctest)
   target_link_libraries(vault_tests PRIVATE vault_core)
   target_compile_definitions(vault_tests PRIVATE VS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-  foreach(suite text embedder crypto policy search security audit server concurrency)
+  foreach(suite text extract embedder crypto policy search security audit server concurrency)
     add_test(NAME ${suite} COMMAND vault_tests --test-suite=${suite})
   endforeach()
 endif()

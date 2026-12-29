@@ -13,7 +13,15 @@ namespace vs {
 // One JSON object per line: id, title, text, classification, roles, and optionally source,
 // summary and deny_roles. Unknown keys and missing access fields are errors, never guesses.
 std::vector<Document> loadJsonl(const std::filesystem::path& file);
-std::vector<Document> loadTextDirectory(const std::filesystem::path& dir, const Acl& acl);
+
+// Reads a file or every readable file in a folder (see extract.hpp for the kinds). A file that
+// cannot be read does not stop the others; it is listed with the reason.
+struct FolderImport {
+    std::vector<Document> docs;
+    std::vector<std::pair<std::string, std::string>> skipped;  // name, reason
+    size_t otherKinds = 0;                                      // files of kinds that are not read
+};
+FolderImport loadFiles(const std::filesystem::path& path, const Acl& acl);
 
 using Progress = std::function<void(size_t done, size_t total)>;
 
@@ -50,6 +58,13 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
 
 int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const std::filesystem::path& queries,
             bool sweep);
+// Counts the answers that hidden documents influence, here and in a design that filters results.
+int runLeakCheck(Vault& vault, const std::shared_ptr<const Embedder>& model, ThreadPool& pool,
+                 const std::filesystem::path& queries);
+// Quality on a downloaded public benchmark. Writes result lists in TREC format to `runs` if given,
+// and returns 1 if nDCG@10 is below `atLeast`.
+int runBeir(const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const std::filesystem::path& dir,
+            const std::filesystem::path& runs, double atLeast, const Progress& progress);
 int runBench(const std::shared_ptr<const Embedder>& model, size_t maxDocs, const std::filesystem::path& jsonOut);
 
 }  // namespace vs

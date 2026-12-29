@@ -71,6 +71,7 @@ public:
     void validate(const Acl& acl) const;  // throws on unknown or missing roles
 
     std::string describe() const;  // for `policy show`; contains no credentials
+    std::vector<std::string> userNames() const;  // those who may sign in
     Bytes serialize() const;
     static Policy deserialize(std::span<const uint8_t> data);
 

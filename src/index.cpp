@@ -47,7 +47,8 @@ std::string passageInput(const Document& d, const Passage& p, const WordPiece& t
         }
         title.resize(cut);
     }
-    return title + ". " + (p.end == 0 ? d.summary : d.text.substr(p.begin, p.end - p.begin));
+    const std::string body = p.end == 0 ? d.summary : d.text.substr(p.begin, p.end - p.begin);
+    return title.empty() ? body : title + ". " + body;
 }
 
 }  // namespace

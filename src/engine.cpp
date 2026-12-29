@@ -299,7 +299,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
     };
     const auto better = [&](const Scored& a, const Scored& b) { return a.score != b.score ? a.score > b.score : byId(a, b); };
     const bool byRank = opt.mode == Mode::Hybrid && opt.fusion == Fusion::ReciprocalRank;
-    const PairModel* judge = useVectors && opt.mode == Mode::Hybrid && !byRank && opt.limit > 0 && model_ ? model_->secondLook() : nullptr;
+    const PairModel* judge = opt.secondLook && useVectors && opt.mode == Mode::Hybrid && !byRank && opt.limit > 0 && model_ ? model_->secondLook() : nullptr;
     const size_t wanted = std::min(opt.limit, SearchOptions::kMaxLimit);
     const size_t limit = judge ? std::max(wanted, kCandidates) : wanted;
     const auto keepBest = [&](std::vector<Scored>& v) {
@@ -441,6 +441,8 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
                 }
             }
         }
+        h.begin = sh.passage(r.passage).begin;
+        h.end = sh.passage(r.passage).end;
         makeSnippet(d, sh.passage(r.passage), termSet, h);
         hits.push_back(std::move(h));
     }

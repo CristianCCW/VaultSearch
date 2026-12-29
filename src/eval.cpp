@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <mutex>
 #include <set>
 
 #include "app.hpp"
@@ -150,6 +151,82 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
             print(std::string(type) + ", " + modeName(mode), m);
         }
     return 0;
+}
+
+int runLeakCheck(Vault& vault, const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const std::filesystem::path& file) {
+    std::vector<std::string> questions;
+    for (auto& j : nlohmann::json::parse(readTextFile(file))) questions.push_back(j.at("query"));
+    const auto stored = vault.loadIndex(pool);
+    const Policy policy = vault.loadPolicy();
+    const auto build = [&](std::vector<EmbeddedDocument> docs) {
+        return SearchEngine(model, Index::build(std::move(docs), model->dim(), model->digest(), pool), pool);
+    };
+    // The usual design: one index of everything, whose results are filtered afterwards.
+    std::vector<EmbeddedDocument> everything = stored->exportAll();
+    std::map<std::string, Acl> rules;
+    for (auto& e : everything) {
+        rules[e.doc.id] = e.doc.acl;
+        e.doc.acl = {Level::Public, {"*"}, {}};
+    }
+    const SearchEngine shared = build(std::move(everything)), split(model, stored, pool);
+    Policy open(KdfParams{8, 1});
+    open.addRole("reader");
+    open.addUser("reader", "", "evaluation only", Level::Public, {"reader"});
+    const AccessContext anyone = open.actAs("reader");
+
+    struct Count {
+        size_t changed = 0, reordered = 0, missing = 0;
+        void add(const std::vector<Hit>& got, const std::vector<Hit>& wanted) {
+            const auto same = [&](auto field) {
+                return std::equal(got.begin(), got.end(), wanted.begin(), wanted.end(),
+                                  [&](const Hit& a, const Hit& b) { return a.*field == b.*field; });
+            };
+            missing += got.size() < wanted.size();
+            reordered += !same(&Hit::id);
+            changed += !same(&Hit::id) || !same(&Hit::score);
+        }
+    };
+    std::printf("Every answer is compared with that of an index which never held the documents hidden from the person.\n\n");
+    std::printf("  %-16s %8s   %-34s   %s\n", "", "", "one index, filtered afterwards", "VaultSearch");
+    std::printf("  %-16s %8s   %10s %11s %11s   %10s %11s %11s\n", "person", "hidden", "different", "other hits", "too few", "different",
+                "other hits", "too few");
+    Count filtered, ours;
+    size_t total = 0;
+    for (const std::string& name : policy.userNames()) {
+        const AccessContext who = policy.actAs(name);
+        std::vector<EmbeddedDocument> readable;
+        for (auto& e : stored->exportAll())
+            if (who.canRead(e.doc.acl)) readable.push_back(std::move(e));
+        const size_t hidden = stored->docCount() - readable.size();
+        const SearchEngine reference = build(std::move(readable));
+        std::mutex m;
+        Count f, o;
+        pool.parallelFor(questions.size(), [&](size_t i) {
+            SearchOptions wide;
+            wide.limit = SearchOptions::kMaxLimit;
+            std::vector<Hit> late;
+            for (Hit& h : shared.search(anyone, questions[i], wide))
+                if (late.size() < SearchOptions{}.limit && who.canRead(rules.at(h.id))) late.push_back(std::move(h));
+            const auto wanted = reference.search(who, questions[i]), got = split.search(who, questions[i]);
+            std::lock_guard lk(m);
+            f.add(late, wanted);
+            o.add(got, wanted);
+        });
+        const auto n = static_cast<double>(questions.size());
+        const auto percent = [&](size_t c) { return 100 * static_cast<double>(c) / n; };
+        std::printf("  %-16s %8zu   %9.1f%% %10.1f%% %10.1f%%   %9.1f%% %10.1f%% %10.1f%%\n", name.c_str(), hidden, percent(f.changed),
+                    percent(f.reordered), percent(f.missing), percent(o.changed), percent(o.reordered), percent(o.missing));
+        std::fflush(stdout);
+        total += questions.size();
+        filtered.changed += f.changed;
+        ours.changed += o.changed;
+        filtered.reordered += f.reordered;
+        ours.reordered += o.reordered;
+    }
+    std::printf("\nOf %zu answers, hidden documents changed\n", total);
+    std::printf("  the documents, scores or order:  %5zu when filtered afterwards, %zu in VaultSearch\n", filtered.changed, ours.changed);
+    std::printf("  the documents or their order:    %5zu when filtered afterwards, %zu in VaultSearch\n", filtered.reordered, ours.reordered);
+    return ours.changed ? 1 : 0;
 }
 
 }  // namespace vs

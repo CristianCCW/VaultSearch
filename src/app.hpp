@@ -48,6 +48,8 @@ inline constexpr const char* kDemoPassphrase = "demo-vault-not-for-real-data";
 void addDemoPolicy(Policy& policy);
 
 struct ServerOptions {
+    std::filesystem::path personalRoot;
+    std::string launchDigest; // single-use code, local personal mode only
     int port = 8080;  // 0 picks a free port
     bool anyPortIfBusy = false;
     bool demo = false;

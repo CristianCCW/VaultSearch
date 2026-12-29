@@ -7,6 +7,7 @@
 #include <map>
 
 #include "app.hpp"
+#include "personal.hpp"
 #include "json.hpp"
 
 namespace fs = std::filesystem;
@@ -17,6 +18,7 @@ namespace {
 constexpr const char* kUsage = R"(VaultSearch - offline, permission-aware semantic search
 
 Try it:
+  vaultsearch personal [FOLDER] [--open]   personal UTF-8 .txt library (Windows picker if omitted)
   vaultsearch demo [--port N] [--open]     sample documents and people; --open starts your browser
 
 Set up a vault (operator):
@@ -279,6 +281,41 @@ int run(const Args& a) {
         VectorCache vectors;
         for (auto& e : embedAll(std::move(docs), *model, pool, progressLine())) vectors.add(e, *model);
         vectors.save(u8path(a.word(1, "output file")), *model);
+        return 0;
+    }
+
+    if (cmd == "personal") {
+        a.atMost(2);
+        auto folder = a.words.size() == 2 ? u8path(a.words[1]) : PersonalLibrary::pickFolder();
+        if (folder.empty()) return 0;
+        if (!folder.root_name().empty() && folder.root_name().native().size() > 2)
+            throw Error("Choose a local folder.");
+        auto root = fs::canonical(folder);
+        if (!fs::is_directory(root) || root == root.root_path()) throw Error("Choose a subfolder.");
+        auto model = loadModel(a);
+        const auto bucket = toHex(blake2b(PersonalLibrary::folderName(root)));
+        auto location = fs::current_path() / "personal-vault" / bucket;
+        const bool fresh = !fs::exists(location / "vault.json");
+        auto password = passphrase(fresh);
+        if (fresh) Vault::create(location,password,model->digest(),model->dim());
+        Vault vault(location,password);
+        wipe(password);
+        if (!vault.loadPolicy().userNames().empty()) throw Error("Personal libraries cannot contain user accounts.");
+        ServerOptions opt;
+        opt.personalRoot = root;
+        opt.port = 0;
+        std::array<uint8_t,32> nonce{};
+        randomBytes(nonce);
+        auto code = toHex(nonce);
+        opt.launchDigest = toHex(blake2b(code));
+        opt.onReady = [code, open = a.has("--open")](int port) {
+            auto url = "http://127.0.0.1:"+std::to_string(port)+"/#personal="+code;
+            if (open) {
+                std::puts("Opening personal library. Close this console to stop the server.");
+                openInBrowser(url);
+            } else std::cout << url << std::endl;
+        };
+        serve(vault,model,pool,opt);
         return 0;
     }
 

@@ -85,3 +85,13 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 }
 .match { background: color-mix(in srgb, var(--mark) 45%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #more { display: block; margin: 16px auto 0; }
+#library {padding:20px;margin-bottom:24px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
+#library summary {cursor:pointer;font-weight:600}
+#library small {display:block;margin-top:14px;color:var(--soft)}
+#files button {display:block;margin:8px 0;white-space:normal;text-align:left}
+#original {white-space:pre-wrap;overflow-wrap:anywhere;max-height:26vh;overflow:auto;padding:14px;background:var(--bg);font:inherit}
+#verification button {margin:3px}
+#verification h3 {font-size:1rem}
+#source-state {font-weight:600}
+.verified {color:var(--accent)}
+#issues {color:var(--error)}

@@ -14,6 +14,7 @@ const EXAMPLES = [
   "AC-2(1)",
 ];
 const PAGE = 10, MOST = 50;
+let personal = false, selected = null;
 let shown = PAGE, asked = "";  // what the results on the page answer
 let latest = 0;  // drops answers that arrive after a newer question or a sign-out
 
@@ -42,6 +43,9 @@ function only(id) {
 
 function clearResults() {
   latest++;
+  selected = null;
+  $("library").hidden = true;
+  for (const id of ["original","source-state","folder","files","issues","library-status","file-count"]) $(id).replaceChildren();
   $("results").replaceChildren();
   $("more").hidden = true;
   $("status").textContent = "";
@@ -57,7 +61,10 @@ function showLogin(message = "") {
   only("login");
   $("password").value = "";
   $("login-error").textContent = message;
-  $("user").focus();
+  if (personal) {
+    $("login-form").hidden = true;
+    document.querySelector("#login .lede").textContent = message || "Session closed. Restart the personal launcher to unlock.";
+  } else $("user").focus();
 }
 
 function showSearch(me) {
@@ -68,6 +75,13 @@ function showSearch(me) {
   $("audit-open").hidden = !me.auditor;
   $("suggestions").hidden = false;
   only("search");
+  if (personal) {
+    $("library").hidden = false;
+    $("who-name").textContent = "Personal library";
+    $("who-level").hidden = true;
+    $("query").placeholder = "Search the indexed text";
+    libraryAction("list");
+  }
   $("query").focus();
 }
 
@@ -115,10 +129,14 @@ function row(hit) {
   open.addEventListener("click", () => view(hit));
   h.append(open);
   meta.append(el("span", hit.classification, "level " + hit.classification), el("span", hit.source));
+  if (personal) {
+    open.textContent = hit.title + " · Verify original";
+    meta.replaceChildren(el("span","Indexed copy · check the original before relying on it"));
+  }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
   if (hit.coverage > 0) why.push(`keywords ${percent(hit.coverage)}`);
-  meta.append(el("span", why.join(", ")));
+  if (!personal) meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) p.append(part.mark ? el("mark", part.text) : part.text);
   li.append(h, meta);
@@ -139,6 +157,12 @@ async function view({ id, passage }) {
     const bytes = new TextEncoder().encode(d.text), part = (a, b) => new TextDecoder().decode(bytes.subarray(a, b));
     const match = el("span", part(...passage), "match"), whole = passage[1] - passage[0] >= bytes.length;
     $("doc-text").replaceChildren(...(whole ? [d.text] : [part(0, passage[0]), match, part(passage[1])]));
+    if (personal) {
+      selected = id;
+      $("doc-meta").textContent = d.id;
+      $("verification").hidden = false;
+      checkSource();
+    }
     $("doc").showModal();
     $("doc-text").scrollTop = whole ? 0 : Math.max(0, match.offsetTop - $("doc-text").offsetTop - 40);
   } catch (e) {
@@ -184,6 +208,72 @@ document.addEventListener("keydown", (e) => {  // "/" jumps to the search box
   $("query").select();
 });
 
+async function checkSource() {
+  const id = selected;
+  $("original").textContent = "";
+  $("source-state").textContent = "Reading original…";
+  $("check-source").disabled = true;
+  try {
+    const result = await call("/api/library", {action:"verify",id});
+    if (id !== selected) return;
+    const same = result.state === "matched";
+    const notice = same ? "Matched when checked" : "Source " + result.state + ". Do not rely on this indexed copy.";
+    $("source-state").className = same ? "verified" : "error";
+    $("source-state").textContent = notice + " · " + result.checked + " · Indexed " + result.indexed;
+    $("original").textContent = result.original ?? "No readable original available.";
+  } catch (e) {
+    if (selected === id) $("source-state").textContent = "Could not verify this file. " + e.message;
+  } finally { $("check-source").disabled = false; }
+}
+
+async function libraryAction(action, id = "") {
+  if (action === "remove" && !confirm("Remove this indexed copy? The original and backups remain. Importing the folder can add it again.")) return;
+  if ($("doc").open) $("doc").close();
+  const mine = ++latest;
+  $("results").replaceChildren();
+  $("more").hidden = true;
+  $("status").textContent = $("related").textContent = "";
+  $("library-status").textContent = "Reading library…";
+  $("issues").replaceChildren();
+  $("import-files").disabled = true;
+  $("files").replaceChildren();
+  $("search-form").querySelector("button").disabled = true;
+  try {
+    const data = await call("/api/library",{action,id});
+    if (!selected && $("search").hidden) return;
+    $("folder").textContent = data.folder;
+    const counts = {};
+    for (const f of data.report) {
+      counts[f.status] = (counts[f.status] || 0) + 1;
+      if (f.reason) $("issues").append(el("li",f.id + " — " + f.status + ": " + f.reason));
+    }
+    $("library-status").textContent = action === "remove" ? "Removed from index. Original unchanged." :
+      Object.entries(counts).map(([key,n]) => n+" "+key).join(" · ") || (action === "list" ? "Ready for manual import." : "No files found.");
+    $("file-count").textContent = data.items.length + " indexed · check or remove files";
+    for (const item of data.items) {
+      const button = el("button",item.relative + " · Verify original");
+      button.className = "quiet";
+      button.onclick = () => view({id:item.relative,passage:[0,0]});
+      $("files").append(button);
+    }
+    if (latest === mine && $("query").value.trim()) await search();
+  } catch (e) {
+    $("library-status").textContent = e.message;
+    $("file-count").textContent = "Library unavailable";
+  } finally {
+    $("import-files").disabled = false;
+    $("search-form").querySelector("button").disabled = false;
+  }
+}
+$("import-files").onclick = () => libraryAction("import");
+$("check-source").onclick = checkSource;
+$("reindex").onclick = () => libraryAction("reindex", selected);
+$("remove").onclick = () => libraryAction("remove", selected);
+$("doc").addEventListener("close", () => {
+  selected = null;
+  $("original").textContent = $("doc-text").textContent = "";
+});
+
 const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
   const b = el("button", q);
   b.type = "button";
@@ -193,7 +283,11 @@ const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...
 
 (async () => {
   try {
+    const code = new URLSearchParams(location.hash.slice(1)).get("personal");
+    if (code) history.replaceState(null, "", location.pathname);
     const demo = await call("/api/demo");
+    personal = !!demo.personal;
+    if (personal && code) await call("/api/personal/start", {code});
     $("demo").hidden = !demo.enabled;
     if (demo.enabled) {  // they fit the demo documents only
       offerExamples();

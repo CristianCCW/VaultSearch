@@ -45,13 +45,13 @@ add_custom_command(OUTPUT ${ASSETS}
   DEPENDS cmake/embed.cmake web/index.html web/app.js web/style.css VERBATIM)
 
 add_library(vault_core STATIC
-  src/app.cpp src/audit.cpp src/beir.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/extract.cpp src/glossary.cpp
+  src/app.cpp src/personal.cpp src/audit.cpp src/beir.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/extract.cpp src/glossary.cpp
   src/index.cpp src/pdf.cpp src/platform.cpp src/policy.cpp src/server.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
 target_include_directories(vault_core PUBLIC src)
 target_include_directories(vault_core SYSTEM PUBLIC third_party/json third_party/httplib)
 target_link_libraries(vault_core PUBLIC monocypher Threads::Threads)
 if(WIN32)
-  target_link_libraries(vault_core PUBLIC bcrypt ws2_32 shell32)
+  target_link_libraries(vault_core PUBLIC bcrypt ws2_32 shell32 ole32)
 endif()
 if(MSVC)
   target_compile_options(vault_core PRIVATE /W4)
@@ -73,11 +73,11 @@ include(CTest)
 if(BUILD_TESTING)
   add_executable(vault_tests tests/test_main.cpp tests/test_text.cpp tests/test_embedder.cpp tests/test_crypto.cpp
     tests/test_policy.cpp tests/test_search.cpp tests/test_security.cpp tests/test_audit.cpp tests/test_server.cpp
-    tests/test_concurrency.cpp tests/test_extract.cpp)
+    tests/test_concurrency.cpp tests/test_extract.cpp tests/test_personal.cpp)
   target_include_directories(vault_tests SYSTEM PRIVATE third_party/doctest)
   target_link_libraries(vault_tests PRIVATE vault_core)
   target_compile_definitions(vault_tests PRIVATE VS_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-  foreach(suite text extract embedder crypto policy search security audit server concurrency)
+  foreach(suite text extract embedder crypto policy search security audit server concurrency personal)
     add_test(NAME ${suite} COMMAND vault_tests --test-suite=${suite})
   endforeach()
 endif()

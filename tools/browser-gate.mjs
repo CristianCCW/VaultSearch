@@ -1,0 +1,112 @@
+// Isolated local smoke test. Node 20 --experimental-websocket and installed Windows Edge.
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {randomBytes} from 'node:crypto';
+import {createInterface} from 'node:readline';
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {setTimeout as delay} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+const build=resolve('build-direct');
+const base=mkdtempSync(join(build,'ui-')), profile=join(base,'browser');
+const edge=join(process.env['ProgramFiles(x86)'],'Microsoft','Edge','Application','msedge.exe');
+const env={...process.env,TMP:base,TEMP:base};
+const browser=spawn(edge,['--headless=new','--user-data-dir='+profile,'--disable-background-networking',
+ '--disable-extensions','--no-first-run','--no-default-browser-check','--disable-sync','--disable-component-update',
+ '--disable-gpu','--remote-debugging-port=0','--window-size=1280,920','about:blank'],
+ {cwd:base,env,windowsHide:true,stdio:'ignore'});
+let app,ws;
+try {
+ let port;
+ for(let i=0;i<120&&!port;i++){
+   await delay(150);
+   try{port=Number(readFileSync(join(profile,'DevToolsActivePort'),'utf8').split('\n')[0])}catch{}
+ }
+ assert(port,'No local Edge test profile');
+ const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ ws=new WebSocket(tabs.find(t=>t.type==='page' && t.url==='about:blank').webSocketDebuggerUrl);
+ await once(ws,'open');
+ const pending=new Map();
+ let seq=0;
+ function send(method,params={}){
+  const id=++seq;
+  return new Promise((ok,no)=>{
+   const timer=setTimeout(()=>no(Error('timeout '+method)),15000);
+   pending.set(id,x=>{clearTimeout(timer);x.error?no(Error(x.error.message)):ok(x.result)});
+   ws.send(JSON.stringify({id,method,params}));
+  });
+ }
+ ws.onmessage=e=>{
+  const m=JSON.parse(e.data);
+  if(m.method==='Page.javascriptDialogOpening' && m.params.type==='confirm' && m.params.message.startsWith('Remove this indexed copy?'))
+      send('Page.handleJavaScriptDialog',{accept:true});
+  if(m.id){pending.get(m.id)?.(m);pending.delete(m.id)}
+ };
+ await send('Page.enable');
+ const js=async expression=>{
+  let r=await send('Runtime.evaluate',{expression,returnByValue:true});
+  if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);
+  return r.result.value;
+ };
+ async function wait(condition){
+   for(let i=0;i<150;i++){
+    await delay(100);
+    if(await js('Boolean('+condition+')'))return;
+   }
+   throw Error(condition+' failed: '+await js('document.body.innerText.slice(0,700)'));
+ }
+ const click=sel=>js('document.querySelector('+JSON.stringify(sel)+').click()');
+ for(let round=1;round<=2;round++){
+   const run=join(base,'run'+round),folder=join(run,'Example Ridge'),doc=join(folder,'Identity.txt');
+   mkdirSync(folder,{recursive:true});
+   const original="Example Ridge • Section 4.2\nUpon separation, user credentials shall be disabled within four hours.";
+   writeFileSync(doc,original);
+   writeFileSync(join(folder,'Backup.txt'),'Pinecone workshop. Backup restoration every 90 days.');
+   writeFileSync(join(folder,'Travel.txt'),'Paper receipts go to the fictional accounts office.');
+   const pass=randomBytes(24).toString('hex');
+   async function launch(){
+     app=spawn(join(build,'vaultsearch.exe'),['personal',folder],{cwd:run,windowsHide:true,
+        env:{...env,VAULTSEARCH_STATE_DIR:join(run,'state'),VAULTSEARCH_PASSPHRASE:pass},stdio:['ignore','pipe','inherit']});
+     const [url]=await once(createInterface({input:app.stdout}),'line');
+     assert(url.startsWith('http://127.0.0.1:'));
+     await send('Page.navigate',{url});
+     await wait('document.getElementById("library-status")?.textContent.includes("Ready for manual")');
+   }
+   const stop=async()=>{const closed=once(app,'exit');app.kill();await closed;app=null};
+   await launch();
+   await click('#import-files');
+   await wait('document.querySelector("#file-count").innerText.startsWith("3 indexed")');
+   await js('document.querySelector("#query").value="How long can former employees retain access?"');
+   await click('#search-form button');
+   await wait('document.querySelector("#results li")');
+   await wait('document.querySelector("#results li").innerText.includes("four hours")');
+   await click('#results li button');
+   await wait('document.querySelector("#source-state").innerText.includes("Matched when checked")');
+   assert.equal(await js('document.querySelector("#original").textContent'),original);
+   writeFileSync(doc,original.replace('four','eight'));
+   await click('#check-source');
+   await wait('document.querySelector("#source-state").innerText.includes("Source changed")');
+   await click('#reindex');
+   await wait('document.querySelector("#results li")?.innerText.includes("eight hours")');
+   await click('#results li button');
+   await wait('document.querySelector("#original").innerText.includes("eight hours")');
+   await click('#remove');
+   await wait('document.querySelector("#file-count").innerText.startsWith("2 indexed")');
+   await send('Page.navigate',{url:'about:blank'});
+   await delay(200);
+   await stop();
+   await launch();
+   assert.equal(await js('document.querySelectorAll("#files button").length'),2);
+   assert.equal(await js('document.querySelector("#files").textContent.includes("Identity.txt")'),false);
+   assert.equal(readFileSync(doc,'utf8'),original.replace('four','eight'));
+   await send('Page.navigate',{url:'about:blank'});
+   await delay(200);
+   await stop();
+   console.log('Edge UI run '+round+' PASS: import, search, rank 1, disk verification, edit, changed warning, reindex, remove and reopen');
+ }
+ await send('Browser.close').catch(()=>{});
+}finally{
+ if(app)app.kill();
+ ws?.close();
+ if(browser.exitCode===null)browser.kill();
+}

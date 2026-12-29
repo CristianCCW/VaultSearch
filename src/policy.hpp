@@ -40,6 +40,7 @@ public:
 
 private:
     friend class Policy;
+    friend struct PersonalLibrary; // session-only PUBLIC reader, no persistent account
     AccessContext() = default;
     std::string user_;
     Level clearance_ = Level::Public;

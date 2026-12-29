@@ -34,6 +34,16 @@
 </main>
 
 <main id="search" hidden>
+  <section id="library" hidden>
+    <h1 id="folder"></h1>
+    <p>Import UTF-8 .txt files in this folder only (1 MiB each). The index keeps a copy of the text.
+       Manual imports can add removed files again. Missing files stay indexed until removed.</p>
+    <button id="import-files">Import folder</button>
+    <p id="library-status" role="status"></p>
+    <ul id="issues"></ul>
+    <details><summary id="file-count">Indexed documents</summary><div id="files"></div></details>
+    <small>Personal mode logs operation counts, not your searches. Removing a result leaves the source file and any backups intact.</small>
+  </section>
   <form id="search-form" role="search">
     <label for="query" class="visually-hidden">Question</label>
     <input id="query" type="search" placeholder="Ask a question or type an identifier" maxlength="500" aria-keyshortcuts="/" autocomplete="off">
@@ -67,6 +77,15 @@
     <div><h2 id="doc-title"></h2><p id="doc-meta"></p><p id="doc-summary"></p></div>
     <button id="doc-close" class="quiet">Close</button>
   </div>
+  <section id="verification" hidden>
+    <p id="source-state" role="status"></p>
+    <button id="check-source">Check original again</button>
+    <button id="reindex" class="quiet">Reindex</button>
+    <button id="remove" class="quiet">Remove from index</button>
+    <h3>Original text read from disk</h3>
+    <pre id="original" tabindex="0"></pre>
+    <h3>Indexed text · may be outdated</h3>
+  </section>
   <div id="doc-text" tabindex="0"></div>
 </dialog>
 <script src="/app.js"></script>

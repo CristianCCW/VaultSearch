@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "app.hpp"
+#include "personal.hpp"
 #include "httplib.h"
 #include "json.hpp"
 #include "web_assets.hpp"
@@ -138,8 +139,33 @@ public:
             json users = json::array();
             if (opt_.demo)
                 for (auto& u : demoUsers()) users.push_back({{"name", u.name}, {"display", u.display}, {"title", u.title}});
-            send(r, {{"enabled", opt_.demo}, {"users", users}, {"password", opt_.demo ? kDemoPassword : ""}});
+            send(r, {{"personal",personal()}, {"enabled", opt_.demo}, {"users", users}, {"password", opt_.demo ? kDemoPassword : ""}});
         });
+        if (personal()) {
+            s.Post("/api/personal/start", [this](const httplib::Request& q, httplib::Response& r) {
+                auto j = body(q);
+                auto code = j ? text(*j, "code") : std::nullopt;
+                std::lock_guard lk(loginMutex_);
+                if (!code || opt_.launchDigest.empty() || toHex(blake2b(*code)) != opt_.launchDigest)
+                    return fail(r, 401, "Reopen the personal launcher.");
+                opt_.launchDigest.clear();
+                auto who = PersonalLibrary::reader();
+                r.set_header("Set-Cookie", cookie(sessions_.create(who), static_cast<long>(opt_.sessionLimit.count())));
+                send(r, describe(who));
+            });
+            s.Post("/api/library", [this](const httplib::Request& q, httplib::Response& r) {
+                if (!user(q)) return fail(r, 401, "Reopen the personal launcher.");
+                auto j = body(q);
+                if (!j) return fail(r, 400, "Missing action.");
+                std::lock_guard lk(libraryMutex_);
+                try {
+                    send(r, PersonalLibrary{opt_.personalRoot}.manage(vault_, *model_, pool_,
+                        text(*j,"action").value_or(""),text(*j,"id").value_or("")));
+                } catch (const std::exception&) {
+                    fail(r, 409, "Cannot complete that action. Check the folder and reload the library.");
+                }
+            });
+        }
         s.Post("/api/login", [this](const httplib::Request& q, httplib::Response& r) { login(q, r); });
         s.Post("/api/logout", [this](const httplib::Request& q, httplib::Response& r) {
             if (auto who = user(q)) vault_.audit().append(who->user(), "logout");
@@ -241,6 +267,7 @@ private:
         if (t.size() != 64) return std::nullopt;
         auto s = sessions_.touch(t);
         if (!s) return std::nullopt;
+        if (personal()) return PersonalLibrary::reader();
         auto who = snapshot()->policy->resume(s->first, s->second);
         if (!who) sessions_.drop(t);
         return who;
@@ -266,6 +293,7 @@ private:
 
     void login(const httplib::Request& q, httplib::Response& r) {
         auto j = body(q);
+        if (personal()) return fail(r, 403, "Use the personal launcher.");
         auto name = j ? text(*j, "user") : std::nullopt, pw = j ? text(*j, "password") : std::nullopt;
         if (!name || !pw || name->size() > 64) return fail(r, 400, "Enter a user name and password.");
         std::optional<AccessContext> who;
@@ -331,7 +359,7 @@ private:
             add(at, h.snippet.size(), false);
             out.push_back({{"id", h.id},
                            {"title", h.title},
-                           {"source", h.source},
+                           {"source", personal() ? h.id : h.source},
                            {"summary", h.summary},
                            {"classification", levelName(h.level)},
                            {"score", h.score},
@@ -340,7 +368,7 @@ private:
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
         }
-        vault_.audit().append(who->user(), "search",
+        if (!personal()) vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
         const bool weak = isWeakMatch(hits, match);
         send(r, {{"results", out}, {"weak", weak}, {"related", weak ? "" : match.shown()}});
@@ -355,13 +383,13 @@ private:
         auto snap = snapshot();
         const Document* d = AuthorizedView(snap->engine->index(), *who).find(*id);
         bool exists = snap->engine->index().containsId(*id);  // always looked up, for equal work
-        vault_.audit().append(who->user(), d ? "document.view" : "document.refused",
+        if (!personal()) vault_.audit().append(who->user(), d ? "document.view" : "document.refused",
                               json{{"id", *id}, {"exists", exists}}.dump());
         // Same answer whether the document is missing or off limits.
         if (!d) return fail(r, 404, "No such document.");
         send(r, {{"id", d->id},
                  {"title", d->title},
-                 {"source", d->source},
+                 {"source", personal() ? d->id : d->source},
                  {"summary", d->summary},
                  {"classification", levelName(d->acl.level)},
                  {"text", d->text}});
@@ -388,6 +416,8 @@ private:
         send(r, {{"status", status}, {"records", rows}});
     }
 
+    bool personal() const { return !opt_.personalRoot.empty(); }
+    std::mutex libraryMutex_;
     Vault& vault_;
     std::shared_ptr<const Embedder> model_;
     ThreadPool& pool_;

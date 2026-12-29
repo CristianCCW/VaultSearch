@@ -103,6 +103,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #issues li {display:grid;grid-template-columns:minmax(120px,32%) 1fr;gap:2px 10px;padding:7px;background:var(--bg)}
 #issues li:nth-child(even){background:var(--panel)}
 #issues strong {color:var(--accent)}
+#issues .attention strong {color:var(--error)}
 #issues span {grid-column:2;color:var(--soft)}
 #progress {width:100%;accent-color:var(--accent);margin-top:14px}
 #doc-title,#results h2 {overflow-wrap:anywhere}

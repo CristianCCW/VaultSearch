@@ -77,6 +77,7 @@ function showSearch(me) {
   only("search");
   if (personal) {
     $("suggestions").hidden = true;
+    $("search-form").hidden = true;
     $("library").hidden = false;
     $("who-name").textContent = "Personal library";
     $("who-level").hidden = true;
@@ -162,7 +163,8 @@ async function view({ id, passage }) {
     $("doc-text").replaceChildren(...(whole ? [d.text] : [part(0, passage[0]), match, part(passage[1])]));
     if (personal) {
       selected = id;
-      $("doc-meta").textContent = d.id;
+      $("doc-title").textContent = d.id.split("/").pop();
+      $("doc-meta").textContent = d.id.includes("/") ? d.id.slice(0,d.id.lastIndexOf("/")) : "Library root";
       $("verification").hidden = false;
       checkSource();
     }
@@ -279,20 +281,27 @@ async function libraryAction(action, id = "") {
     $("apply").hidden = $("dismiss").hidden = !data.preview;
     $("apply").onclick = () => libraryAction("apply",data.preview);
     const counts = {};
+    const label = f => data.preview ? (f.change === "new" && f.reason ? "skipped" : f.change) : f.state;
+    const order = data.preview ? ["changed","new","missing","skipped","unchanged"] :
+      ["failed","no extractable text","too large","unsupported","indexed"];
+    data.report.sort((a,b) => order.indexOf(label(a)) - order.indexOf(label(b)));
     for (const f of data.report) {
-      const key = data.preview ? f.change : f.state;
+      const key = label(f);
       counts[key] = (counts[key] || 0) + 1;
       const li = el("li",f.id);
-      li.prepend(el("strong",(data.preview ? f.change + " · " : "") + f.state));
+      li.prepend(el("strong",(data.preview && key !== "skipped" ? key + " · " : "") + f.state));
+      if (f.reason) li.className = "attention";
       if (f.reason) li.append(el("span",f.reason));
       $("issues").append(li);
     }
+    $("issues").scrollTop = 0;
     $("report").hidden = !data.report.length;
     $("report").open = !!data.preview || data.report.some(f=>f.reason);
     $("report-title").textContent = data.preview ? "Preview · missing copies stay indexed" : "File report";
     status.textContent = action === "remove" ? "Removed from index. Original unchanged." :
       (data.preview ? "Review before applying · " : "") + (Object.entries(counts).map(([key,n]) => n+" "+key).join(" · ") ||
       (action === "list" ? "Ready for manual " + (data.items.length ? "refresh." : "import.") : "No files found. Add a document and try again."));
+    $("inventory").hidden = !data.items.length;
     $("file-count").textContent = data.items.length + " indexed · check or remove files";
     $("files").replaceChildren();
     for (const item of data.items) {
@@ -302,6 +311,7 @@ async function libraryAction(action, id = "") {
       $("files").append(button);
     }
     $("search-form").hidden = !data.items.length;
+    if (action === "list" && !data.items.length) status.textContent = "Ready for manual import. Your original files stay in place.";
     if (data.items.length && $("query").value.trim()) await search();
   } catch (e) {
     if (mine !== latest) return;

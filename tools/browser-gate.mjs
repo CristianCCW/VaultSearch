@@ -1,5 +1,6 @@
 // Isolated local smoke test. Node 20 --experimental-websocket and installed Windows Edge.
-import {spawn} from 'node:child_process';
+import {renameSync} from 'node:fs';
+import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
 import {createInterface} from 'node:readline';
@@ -56,6 +57,15 @@ try {
    throw Error(condition+' failed: '+await js('document.body.innerText.slice(0,700)'));
  }
  const click=sel=>js('document.querySelector('+JSON.stringify(sel)+').click()');
+ const screens=process.argv.includes('--screens');
+ const out=join(build,'screens');
+ async function capture(name) {
+   mkdirSync(out,{recursive:true});
+   const {data}=await send('Page.captureScreenshot',{format:'png'});
+   writeFileSync(join(out,name+'.png'),Buffer.from(data,'base64'));
+   console.log('Captured '+name);
+ }
+ if(screens) await send('Emulation.setDeviceMetricsOverride',{width:1180,height:1050,deviceScaleFactor:1,mobile:false});
  for(let round=1;round<=2;round++){
    const run=join(base,'run'+round),folder=join(run,'Example Ridge'),doc=join(folder,'Identity.txt');
    mkdirSync(folder,{recursive:true});
@@ -73,6 +83,75 @@ try {
      await wait('document.getElementById("library-status")?.textContent.includes("Ready for manual")');
    }
    const stop=async()=>{const closed=once(app,'exit');app.kill();await closed;app=null};
+   if(screens) {
+     await launch();
+     await capture('01-welcome');
+     for(const f of ['Identity.txt','Backup.txt','Travel.txt'])renameSync(join(folder,f),join(run,f));
+     await click('#import-files');
+     await wait('document.querySelector("#library-status").textContent.includes("No files found")');
+     await capture('02-empty');
+     renameSync(folder,join(run,'Empty'));
+     execFileSync('python',['tools/mixed.py',folder],{env,windowsHide:true});
+     for(let i=0;i<10;i++) writeFileSync(join(folder,'Controls','Review '+i+'.txt'),'Example Ridge annual training checklist. '.repeat(1600));
+     await click('#import-files');
+     await wait('document.querySelector("#library-status").textContent.includes("Reading ·")');
+     await capture('03-loading');
+     await click('#cancel');
+     await wait('document.querySelector("#library-status").textContent.includes("Cancelled")');
+     await capture('04-cancelled');
+     for(let i=0;i<10;i++) renameSync(join(folder,'Controls','Review '+i+'.txt'),join(run,'Review '+i+'.txt'));
+     await click('#import-files');
+     await wait('document.querySelector("#file-count").textContent.startsWith("18 indexed")');
+     assert.equal(await js('document.querySelectorAll("#issues li").length'),25);
+     await js('document.querySelector("#issues").scrollTop=0');
+     await capture('05-report');
+     await click('#report-title');
+     await click('#file-count');
+     await capture('06-library');
+     await click('#file-count');
+     await click('#library details:last-child summary');
+     await capture('07-storage');
+     await click('#library details:last-child summary');
+     await js('document.querySelector("#query").value="How long can former employees retain access?"');
+     await click('#search-form button');
+     await wait('document.querySelector("#results li")');
+     await capture('08-results');
+     await click('#results li button');
+     await wait('document.querySelector("#original").textContent.includes("four hours")');
+     await capture('09-verified');
+     const policy=join(folder,'Access','Offboarding.md');
+     writeFileSync(policy,original.replace('four','eight'));
+     await click('#check-source');
+     await wait('document.querySelector("#source-state").textContent.includes("Source changed")');
+     await capture('10-changed');
+     await click('#doc-close');
+     await click('#file-count');
+     const openFile=name=>js('Array.from(document.querySelectorAll("#files button")).find(b=>b.textContent.startsWith('+JSON.stringify(name)+')).click()');
+     await openFile('Evidence.pdf');
+     await wait('document.querySelector("#source-state").textContent.includes("Page unavailable")');
+     await capture('11-pdf');
+     await click('#doc-close');
+     renameSync(join(folder,'East','Policy.txt'),join(run,'Moved.txt'));
+     await openFile('East/Policy.txt');
+     await wait('document.querySelector("#source-state").textContent.includes("Source missing")');
+     await capture('12-missing');
+     await click('#doc-close');
+     writeFileSync(join(folder,'Access','Checklist.txt'),'Fictional induction checklist.');
+     await click('#refresh');
+     await wait('!document.querySelector("#apply").hidden');
+     assert.match(await js('document.querySelector("#library-status").textContent'),/1 changed · 1 new · 1 missing · 7 skipped · 16 unchanged/);
+     await capture('13-preview');
+     await click('#apply');
+     await wait('document.querySelector("#file-count").textContent.startsWith("19 indexed")');
+     await capture('14-applied');
+     renameSync(folder,join(run,'Disconnected'));
+     await click('#refresh');
+     await wait('document.querySelector("#library-status").textContent.includes("disconnected")');
+     await capture('15-disconnected');
+     await stop();
+     console.log('PASS mixed UI and screenshots');
+     break;
+   }
    await launch();
    await click('#import-files');
    await wait('document.querySelector("#file-count").innerText.startsWith("3 indexed")');

@@ -29,7 +29,7 @@ jobs:
         run: |
           out="VaultSearch-${{ matrix.name }}"
           mkdir "$out"
-          cp -r ${{ matrix.program }} README.md licenses models data docs "$out/"
+          cp -r ${{ matrix.program }} README.md LICENSE licenses models data docs "$out/"
           if [ "$RUNNER_OS" = Windows ]; then
             cp "packaging/Start demo.bat" "$out/"
             7z a "$out.zip" "$out" > /dev/null

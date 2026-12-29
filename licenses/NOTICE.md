@@ -1,5 +1,7 @@
 # Third-party material
 
+The MIT License in the main folder covers VaultSearch's own work only. The material below keeps its own terms.
+
 | Component | Version | Licence | Where |
 | --- | --- | --- | --- |
 | mdbr-leaf-ir weights and vocabulary (MongoDB), rounded to 8 bits, output cut to 512 numbers | 2025 | Apache-2.0 | `models/leaf-ir.vsm` |

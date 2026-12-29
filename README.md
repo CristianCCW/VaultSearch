@@ -222,4 +222,6 @@ ctest --test-dir build --output-on-failure        # add -C Release on Windows
 - The whole index is held in memory and vector search is exact, which suits up to a few hundred thousand passages.
 - This is a demonstration project and has not had an independent security audit.
 
-Licences of the bundled models, libraries and data are in [licenses/NOTICE.md](licenses/NOTICE.md).
+## License
+
+VaultSearch's own code, documentation and invented demo records are under the [MIT License](LICENSE). It does not cover the bundled language models, third-party libraries and NIST text, which keep their own terms, listed in [licenses/NOTICE.md](licenses/NOTICE.md).

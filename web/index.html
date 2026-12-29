@@ -35,14 +35,25 @@
 
 <main id="search" hidden>
   <section id="library" hidden>
-    <h1 id="folder"></h1>
-    <p>Import UTF-8 .txt files in this folder only (1 MiB each). The index keeps a copy of the text.
-       Manual imports can add removed files again. Missing files stay indexed until removed.</p>
-    <button id="import-files">Import folder</button>
+    <div class="eyebrow">Personal library · Local folder</div>
+    <h1 id="folder">Opening your library…</h1>
+    <p id="welcome">Import this folder and its subfolders to find a passage and check it against the original. TXT, Markdown, HTML, DOCX and text PDFs are supported. No OCR.</p>
+    <div class="actions">
+      <button id="import-files">Import folder</button>
+      <button id="refresh">Refresh library</button>
+      <button id="apply" hidden>Confirm and apply</button>
+      <button id="dismiss" class="quiet" hidden>Discard preview</button>
+      <button id="cancel" class="quiet" hidden>Cancel</button>
+    </div>
+    <progress id="progress" hidden aria-label="Folder progress"></progress>
     <p id="library-status" role="status"></p>
-    <ul id="issues"></ul>
-    <details><summary id="file-count">Indexed documents</summary><div id="files"></div></details>
-    <small>Personal mode logs operation counts, not your searches. Removing a result leaves the source file and any backups intact.</small>
+    <details id="report" hidden><summary id="report-title"></summary><ul id="issues"></ul></details>
+    <details id="inventory"><summary id="file-count">Indexed documents</summary><div id="files"></div></details>
+    <details><summary>Limits and storage</summary>
+      <small>Includes subfolders, skips links. Up to 16 MiB per file, 2 MiB extracted text per document and 64 MiB new text per batch. Extraction can miss text or formatting.</small>
+      <small>Under the launcher folder, personal-vault/&lt;folder hash&gt; stores indexed text, vectors, relative paths, file digests, dates and audit.log. Library changes log counts. Personal searches omit query text from this log. Launcher state is in build-direct/personal-state. Windows and other apps may keep their own history.</small>
+      <small>Missing files stay indexed. Removing an entry leaves originals and backups intact. A later refresh can add it again.</small>
+    </details>
   </section>
   <form id="search-form" role="search">
     <label for="query" class="visually-hidden">Question</label>
@@ -80,9 +91,11 @@
   <section id="verification" hidden>
     <p id="source-state" role="status"></p>
     <button id="check-source">Check original again</button>
+    <button id="open-original" class="quiet">Open original</button>
+    <button id="reveal" class="quiet">Show in folder</button>
     <button id="reindex" class="quiet">Reindex</button>
     <button id="remove" class="quiet">Remove from index</button>
-    <h3>Original text read from disk</h3>
+    <h3>Text extracted from disk</h3>
     <pre id="original" tabindex="0"></pre>
     <h3>Indexed text · may be outdated</h3>
   </section>

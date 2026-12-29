@@ -76,6 +76,7 @@ function showSearch(me) {
   $("suggestions").hidden = false;
   only("search");
   if (personal) {
+    $("suggestions").hidden = true;
     $("library").hidden = false;
     $("who-name").textContent = "Personal library";
     $("who-level").hidden = true;
@@ -115,6 +116,8 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
     $("status").textContent = results.length
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
+    if (personal) $("status").textContent = !results.length ? "No matches. Try a phrase from your files." :
+      weak ? "Weak matches · check the source before relying on these results." : "Best matches · select a title to check the source.";
     $("related").textContent = related ? "Also looked for: " + related.replaceAll("; ", ", ") : "";
   } catch (e) {
     if (mine === latest) { $("results").replaceChildren(); $("status").textContent = e.message; }
@@ -131,7 +134,7 @@ function row(hit) {
   meta.append(el("span", hit.classification, "level " + hit.classification), el("span", hit.source));
   if (personal) {
     open.textContent = hit.title + " · Verify original";
-    meta.replaceChildren(el("span","Indexed copy · check the original before relying on it"));
+    meta.replaceChildren(el("span",/\.pdf$/i.test(hit.id) ? "Indexed PDF · Page unavailable" : "Indexed copy"));
   }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
@@ -212,6 +215,7 @@ async function checkSource() {
   const id = selected;
   $("original").textContent = "";
   $("source-state").textContent = "Reading original…";
+  $("open-original").disabled = $("reveal").disabled = true;
   $("check-source").disabled = true;
   try {
     const result = await call("/api/library", {action:"verify",id});
@@ -220,6 +224,8 @@ async function checkSource() {
     const notice = same ? "Matched when checked" : "Source " + result.state + ". Do not rely on this indexed copy.";
     $("source-state").className = same ? "verified" : "error";
     $("source-state").textContent = notice + " · " + result.checked + " · Indexed " + result.indexed;
+    if (result.page === null) $("source-state").textContent += " · Page unavailable";
+    $("open-original").disabled = $("reveal").disabled = !same;
     $("original").textContent = result.original ?? "No readable original available.";
   } catch (e) {
     if (selected === id) $("source-state").textContent = "Could not verify this file. " + e.message;
@@ -233,39 +239,99 @@ async function libraryAction(action, id = "") {
   $("results").replaceChildren();
   $("more").hidden = true;
   $("status").textContent = $("related").textContent = "";
-  $("library-status").textContent = "Reading library…";
+  const batch = ["import","preview","apply"].includes(action);
+  const status = $("library-status");
+  status.className = "";
+  status.textContent = batch ? "Scanning subfolders…" : "Reading library…";
   $("issues").replaceChildren();
-  $("import-files").disabled = true;
-  $("files").replaceChildren();
-  $("search-form").querySelector("button").disabled = true;
+  $("apply").hidden = $("dismiss").hidden = $("report").hidden = true;
+  $("cancel").hidden = $("progress").hidden = !batch;
+  $("progress").removeAttribute("value");
+  $("cancel").disabled = false;
+  $("inventory").open = false;
+  $("files").inert = $("refresh").disabled = $("import-files").disabled = $("search-form").inert = true;
+  let finished = false;
+  async function poll() {
+    try {
+      const p = await call("/api/library",{action:"progress"});
+      if (finished || mine !== latest) return;
+      if (p.phase !== "Idle") {
+        status.textContent = p.cancel ? "Cancelling after this file…" :
+          p.phase + " · " + p.done + (p.total ? " of " + p.total : "") + " files";
+        $("cancel").disabled = p.cancel || p.phase === "Saving";
+        if (p.total) {
+          $("progress").max = p.total;
+          $("progress").value = p.done;
+        }
+      }
+    } catch { /* The main response reports connection errors. */ }
+    if (!finished) timer = setTimeout(poll,180);
+  }
+  let timer = batch && setTimeout(poll,100);
   try {
     const data = await call("/api/library",{action,id});
-    if (!selected && $("search").hidden) return;
+    finished = true;
+    if (mine !== latest) return;
+    if (data.stopped) throw Error(data.stopped);
     $("folder").textContent = data.folder;
+    $("welcome").hidden = $("import-files").hidden = !!data.items.length || !!data.preview;
+    $("refresh").hidden = !!data.preview || !data.items.length;
+    $("apply").hidden = $("dismiss").hidden = !data.preview;
+    $("apply").onclick = () => libraryAction("apply",data.preview);
     const counts = {};
     for (const f of data.report) {
-      counts[f.status] = (counts[f.status] || 0) + 1;
-      if (f.reason) $("issues").append(el("li",f.id + " — " + f.status + ": " + f.reason));
+      const key = data.preview ? f.change : f.state;
+      counts[key] = (counts[key] || 0) + 1;
+      const li = el("li",f.id);
+      li.prepend(el("strong",(data.preview ? f.change + " · " : "") + f.state));
+      if (f.reason) li.append(el("span",f.reason));
+      $("issues").append(li);
     }
-    $("library-status").textContent = action === "remove" ? "Removed from index. Original unchanged." :
-      Object.entries(counts).map(([key,n]) => n+" "+key).join(" · ") || (action === "list" ? "Ready for manual import." : "No files found.");
+    $("report").hidden = !data.report.length;
+    $("report").open = !!data.preview || data.report.some(f=>f.reason);
+    $("report-title").textContent = data.preview ? "Preview · missing copies stay indexed" : "File report";
+    status.textContent = action === "remove" ? "Removed from index. Original unchanged." :
+      (data.preview ? "Review before applying · " : "") + (Object.entries(counts).map(([key,n]) => n+" "+key).join(" · ") ||
+      (action === "list" ? "Ready for manual " + (data.items.length ? "refresh." : "import.") : "No files found. Add a document and try again."));
     $("file-count").textContent = data.items.length + " indexed · check or remove files";
+    $("files").replaceChildren();
     for (const item of data.items) {
       const button = el("button",item.relative + " · Verify original");
       button.className = "quiet";
       button.onclick = () => view({id:item.relative,passage:[0,0]});
       $("files").append(button);
     }
-    if (latest === mine && $("query").value.trim()) await search();
+    $("search-form").hidden = !data.items.length;
+    if (data.items.length && $("query").value.trim()) await search();
   } catch (e) {
-    $("library-status").textContent = e.message;
-    $("file-count").textContent = "Library unavailable";
+    if (mine !== latest) return;
+    status.className = "error";
+    status.textContent = e.message;
+    $("refresh").hidden = false;
   } finally {
-    $("import-files").disabled = false;
-    $("search-form").querySelector("button").disabled = false;
+    finished = true;
+    clearTimeout(timer);
+    $("cancel").hidden = $("progress").hidden = true;
+    $("files").inert = $("refresh").disabled = $("import-files").disabled = $("search-form").inert = false;
   }
 }
+$("cancel").onclick = async () => {
+  try { await call("/api/library",{action:"cancel"}); }
+  catch (e) { $("library-status").textContent = "Cancellation unconfirmed. " + e.message; }
+};
+$("refresh").onclick = () => libraryAction("preview");
+$("dismiss").onclick = () => libraryAction("list");
 $("import-files").onclick = () => libraryAction("import");
+async function external(action) {
+  if (action === "open" && !confirm("Open this trusted file in its default Windows app? That app may run active content, connect online or save history.")) return;
+  try { await call("/api/library",{action,id:selected}); }
+  catch {
+    $("source-state").className = "error";
+    $("source-state").textContent = "Windows could not open this item. Check the original again and check the default app.";
+  }
+}
+$("open-original").onclick = () => external("open");
+$("reveal").onclick = () => external("reveal");
 $("check-source").onclick = checkSource;
 $("reindex").onclick = () => libraryAction("reindex", selected);
 $("remove").onclick = () => libraryAction("remove", selected);

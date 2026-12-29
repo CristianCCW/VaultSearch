@@ -94,4 +94,17 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #verification h3 {font-size:1rem}
 #source-state {font-weight:600}
 .verified {color:var(--accent)}
-#issues {color:var(--error)}
+#library {border-top:4px solid var(--accent);box-shadow:0 8px 22px #18332908}
+.eyebrow {color:var(--accent);font-weight:700;text-transform:uppercase;font-size:.73rem;letter-spacing:.12em;margin-bottom:8px}
+.actions {display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#library details {border-top:1px solid var(--line);padding:9px 0;font-size:.91rem}
+#library-status {font-weight:550;font-size:.94rem}
+#issues,#files {overflow:auto;max-height:215px;padding:0;margin:8px 0}
+#issues li {display:grid;grid-template-columns:minmax(120px,32%) 1fr;gap:2px 10px;padding:7px;background:var(--bg)}
+#issues li:nth-child(even){background:var(--panel)}
+#issues strong {color:var(--accent)}
+#issues span {grid-column:2;color:var(--soft)}
+#progress {width:100%;accent-color:var(--accent);margin-top:14px}
+#doc-title,#results h2 {overflow-wrap:anywhere}
+#source-state {border-left:3px solid currentColor;padding-left:10px}
+#library .error {color:var(--error)}

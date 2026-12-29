@@ -18,7 +18,7 @@ Everything runs on one machine in one program: no Python, no model server, no ne
 
 ## Try it
 
-Ready-made packages for Windows and Linux are on the [releases page](https://github.com/CristianCCW/VaultSearch/releases): unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
+GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml). Unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
 
 To build it yourself, clone with `git clone --depth 1`, because the history holds every earlier version of the models. You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 

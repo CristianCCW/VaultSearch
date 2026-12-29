@@ -1,7 +1,8 @@
-# A tag such as v1.1.0 builds, tests and publishes ready-to-run packages.
+# Builds and tests ready-to-run packages. A version tag such as v1.1.0 also publishes them as a release.
 name: Release
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 permissions:
   contents: read
@@ -41,6 +42,7 @@ jobs:
           path: VaultSearch-*.*
   publish:
     needs: package
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -49,6 +51,11 @@ jobs:
         with:
           merge-multiple: true
       - run: sha256sum VaultSearch-* > SHA256SUMS.txt
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "VaultSearch ${GITHUB_REF_NAME#v}" --notes "Unpack, then open \"Start demo.bat\" (Windows) or run ./vaultsearch demo --open (Linux)." VaultSearch-* SHA256SUMS.txt
+      - run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "VaultSearch ${GITHUB_REF_NAME#v}" \
+              --notes 'Unpack, then open "Start demo.bat" (Windows) or run ./vaultsearch demo --open (Linux).'
+          gh release upload "$GITHUB_REF_NAME" --clobber VaultSearch-* SHA256SUMS.txt
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

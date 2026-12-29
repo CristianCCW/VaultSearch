@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "app.hpp"
+#include "evidence.hpp"
 #include "personal.hpp"
 #include "httplib.h"
 #include "json.hpp"
@@ -353,7 +354,8 @@ private:
             opt.limit = n->get<size_t>();
         }
         Glossary::Match match;
-        auto hits = snapshot()->engine->search(*who, *query, opt, &match);
+        const auto snap = snapshot();
+        auto hits = snap->engine->search(*who, *query, opt, &match);
 
         // Personal hybrid only. A lone incidental word can otherwise keep a
         // document with virtually no semantic support. See tools/dev-personal.py.
@@ -364,6 +366,12 @@ private:
             });
         }
         json ids = json::array(), out = json::array();
+        const AuthorizedView readable(snap->engine->index(), *who);
+        const auto missing = [&](const Hit& h) -> std::string {  // what the best passage visibly lacks
+            const Document* d = personal() ? readable.find(h.id) : nullptr;
+            return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id) : "";
+        };
+        std::string reason;
         for (auto& h : hits) {
             ids.push_back(h.id);
             json parts = json::array();
@@ -387,11 +395,20 @@ private:
                            {"semantic", h.semantic},
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
+            if (const std::string lacks = missing(h); !lacks.empty()) {
+                out.back()["missing"] = lacks;
+                if (out.size() == 1) reason = lacks;
+            }
         }
         if (!personal()) vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
         const bool weak = isWeakMatch(hits, match);
-        send(r, {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}});
+        json answer = {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}};
+        if (personal()) {
+            answer["state"] = hits.empty() || weak ? "none" : reason.empty() ? "strong" : "related";
+            answer["reason"] = reason;
+        }
+        send(r, answer);
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {

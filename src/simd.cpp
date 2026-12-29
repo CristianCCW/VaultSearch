@@ -285,11 +285,15 @@ template <int R>
 VS_AVX512 void addAvx512(const uint8_t* x, size_t xs, const int8_t* panel, size_t groups, int32_t* sums) {
     __m512i s[R];
     for (int r = 0; r < R; ++r) s[r] = _mm512_loadu_si512(sums + r * 16);
-    for (size_t p = 0; p < groups; ++p) {
+    const auto step = [&](size_t p) VS_AVX512 {
         const __m512i w = _mm512_loadu_si512(panel + p * 64);
         for (int r = 0; r < R; ++r)
             s[r] = _mm512_dpbusd_epi32(s[r], _mm512_set1_epi32(fourCodes(x + static_cast<size_t>(r) * xs + p * 4)), w);
-    }
+    };
+    // Four steps per round, because GCC copies all the sums twice in every round.
+    size_t p = 0;
+    for (; p + 4 <= groups; p += 4) step(p), step(p + 1), step(p + 2), step(p + 3);
+    for (; p < groups; ++p) step(p);
     for (int r = 0; r < R; ++r) _mm512_storeu_si512(sums + r * 16, s[r]);
 }
 

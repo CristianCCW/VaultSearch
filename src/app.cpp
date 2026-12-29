@@ -8,6 +8,7 @@
 
 #include "extract.hpp"
 #include "json.hpp"
+#include "serialize.hpp"
 #include "text.hpp"
 
 namespace fs = std::filesystem;
@@ -74,20 +75,31 @@ FolderImport loadFiles(const fs::path& path, const Acl& acl) {
     fs::path root = fs::weakly_canonical(path);
     if (!root.has_filename() && root.has_relative_path()) root = root.parent_path();  // "folder/"
     if (!fs::exists(root)) throw Error("no such file or folder: " + path.string());
+    FolderImport out;
     std::vector<fs::path> files;
     const fs::path folder = fs::is_directory(root) ? root : root.parent_path();
     if (folder == root) {
-        for (auto& e : fs::recursive_directory_iterator(root))
-            if (!e.is_symlink() && e.is_regular_file()) files.push_back(e.path());  // a link could point outside the folder
+        std::vector<fs::path> open = {root};
+        while (!open.empty()) {
+            const fs::path here = std::move(open.back());
+            open.pop_back();
+            std::error_code ec;
+            for (fs::directory_iterator it(here, ec), end; !ec && it != end; it.increment(ec)) {
+                std::error_code unknown;
+                if (it->is_symlink(unknown)) continue;  // a link could point outside the folder
+                if (it->is_directory(unknown)) open.push_back(it->path());
+                else if (it->is_regular_file(unknown)) files.push_back(it->path());
+            }
+            if (ec) out.skipped.emplace_back(utf8(here.lexically_relative(folder.parent_path())) + "/", "the folder cannot be read");
+        }
     } else {
         files.push_back(root);
     }
-    FolderImport out;
     for (const fs::path& file : files) {
         std::string ext = utf8(file.extension());
         std::transform(ext.begin(), ext.end(), ext.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c | 0x20) : c; });
         // The folder's own name is part of the id, so that hr/plan.pdf and legal/plan.pdf stay two documents.
-        const std::string name = utf8(fs::relative(file, folder.parent_path()));
+        const std::string name = utf8(file.lexically_relative(folder.parent_path()));
         if (!canExtract(ext)) {
             ++out.otherKinds;
             continue;
@@ -103,7 +115,9 @@ FolderImport loadFiles(const fs::path& path, const Acl& acl) {
             d.acl = acl;
             checkDocument(d);
             out.docs.push_back(std::move(d));
-        } catch (const Error& e) {
+        } catch (const std::bad_alloc&) {
+            out.skipped.emplace_back(name, "there is not enough memory to read it");
+        } catch (const std::exception& e) {
             out.skipped.emplace_back(name, e.what());
         }
     }
@@ -142,6 +156,19 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
     const auto sameText = [](const Document& x, const Document& y) {
         return x.title == y.title && x.text == y.text && x.summary == y.summary;
     };
+    const auto fingerprint = [](const std::optional<EmbeddedDocument>& e) -> Digest {
+        if (!e) return {};
+        const Document& d = e->doc;
+        ByteWriter w;
+        for (auto* s : {&d.title, &d.text, &d.summary, &d.source}) w.str(*s);
+        w.put(static_cast<uint8_t>(d.acl.level));
+        for (auto* roles : {&d.acl.roles, &d.acl.denyRoles}) {
+            w.put(static_cast<uint32_t>(roles->size()));
+            for (auto& r : *roles) w.str(r);
+        }
+        return blake2b(w.take());
+    };
+    std::map<std::string, Digest> before;  // the documents to replace, as they were when the import began
     // Computing vectors takes most of the time and happens before the vault is locked: a long
     // import must not hold up someone who is taking rights away from a user.
     std::map<std::string, EmbeddedDocument> ready;
@@ -173,6 +200,11 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
                     ++r.unchanged;
                     continue;
                 }
+                // Someone removed the document or changed its rights since. An older import must not undo that.
+                if (fingerprint(now) != before.at(d.id)) {
+                    r.conflicts.push_back(d.id);
+                    continue;
+                }
                 ++(now ? r.updated : r.added);
                 changed.push_back(d.id);
                 if (known) {
@@ -184,9 +216,10 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
                     todo.push_back(d);
                 }
             }
+            const std::set<std::string> replaced(changed.begin(), changed.end());
             if (!sameModel)  // a new model invalidates every stored vector
                 for (auto& e : old.exportAll())
-                    if (!ids.contains(e.doc.id)) todo.push_back(std::move(e.doc));
+                    if (!replaced.contains(e.doc.id)) todo.push_back(std::move(e.doc));
             res.embedded += todo.size();
             for (auto& e : embedAll(std::move(todo), model, pool, show, cache)) put.push_back(std::move(e));
             json detail = {{"added", r.added}, {"updated", r.updated}, {"unchanged", r.unchanged}};
@@ -198,10 +231,12 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
         res.added += r.added;
         res.updated += r.updated;
         res.unchanged += r.unchanged;
+        res.conflicts.insert(res.conflicts.end(), r.conflicts.begin(), r.conflicts.end());
     };
 
     for (auto& d : docs) d.acl.normalize();
     auto index = vault.loadIndex(pool);
+    for (auto& d : docs) before[d.id] = fingerprint(index->extract(d.id));
     if (index->modelDigest() != model.digest()) {
         store(docs, 0, progress);
         return res;

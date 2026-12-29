@@ -12,6 +12,7 @@
 
 using nlohmann::json;
 using Clock = std::chrono::steady_clock;
+using WallClock = std::chrono::system_clock;
 using namespace std::chrono_literals;
 
 namespace vs {
@@ -38,7 +39,7 @@ public:
             if (oldest == map_.end() || it->second.started < oldest->second.started) oldest = it;
         }
         if (mine >= kMaxSessionsPerUser) map_.erase(oldest);
-        map_[blake2b(token)] = {who.user(), who.credentialEpoch(), Clock::now(), Clock::now()};
+        map_[blake2b(token)] = {who.user(), who.credentialEpoch(), Clock::now(), Clock::now(), WallClock::now(), WallClock::now()};
         return token;
     }
     std::optional<std::pair<std::string, uint64_t>> touch(const std::string& token) {
@@ -47,6 +48,7 @@ public:
         auto it = map_.find(blake2b(token));  // only digests are stored, so lookup time says nothing useful
         if (it == map_.end()) return std::nullopt;
         it->second.lastUsed = Clock::now();
+        it->second.lastUsedWall = WallClock::now();
         return std::pair{it->second.user, it->second.epoch};
     }
     void drop(const std::string& token) {
@@ -59,11 +61,15 @@ private:
         std::string user;
         uint64_t epoch = 0;
         Clock::time_point started, lastUsed;
+        WallClock::time_point startedWall, lastUsedWall;  // the other clock may stand still while a laptop sleeps
     };
     void prune() {
-        auto now = Clock::now();
+        const auto now = Clock::now();
+        const auto wall = WallClock::now();
         std::erase_if(map_, [&](auto& kv) {
-            return now - kv.second.lastUsed > kIdleLimit || now - kv.second.started > kSessionLimit;
+            const Session& s = kv.second;
+            return now - s.lastUsed > kIdleLimit || now - s.started > kSessionLimit || wall - s.lastUsedWall > kIdleLimit ||
+                   wall - s.startedWall > kSessionLimit;
         });
     }
     std::mutex m_;
@@ -150,6 +156,7 @@ public:
     }
 
     void setPort(int port) {
+        cookie_ += "_" + std::to_string(port);  // browsers share cookies between the ports of a computer
         for (const char* h : {"127.0.0.1", "localhost", "[::1]"}) hosts_.push_back(std::string(h) + ":" + std::to_string(port));
         hosts_.insert(hosts_.end(), opt_.allowedHosts.begin(), opt_.allowedHosts.end());
     }
@@ -334,7 +341,8 @@ private:
         }
         vault_.audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
-        send(r, {{"results", out}, {"weak", isWeakMatch(hits)}, {"related", match.shown()}});
+        const bool weak = isWeakMatch(hits, match);
+        send(r, {{"results", out}, {"weak", weak}, {"related", weak ? "" : match.shown()}});
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {
@@ -383,7 +391,7 @@ private:
     std::shared_ptr<const Embedder> model_;
     ThreadPool& pool_;
     ServerOptions opt_;
-    const std::string cookie_ = "vs_session";
+    std::string cookie_ = "vs_session";
     std::vector<std::string> hosts_;
     Sessions sessions_;
     LoginThrottle throttle_;
@@ -401,6 +409,15 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
     s.set_write_timeout(10, 0);
     s.set_keep_alive_max_count(100);
     app.routes(s);
+    // The library would let a second program listen on the same port and take half of the requests.
+    s.set_socket_options([](socket_t sock) {
+        const int on = 1;
+#ifdef _WIN32
+        setsockopt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&on), sizeof on);
+#else
+        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);  // only skips the wait after a restart
+#endif
+    });
     int port = opt.port;
     if (port == 0) port = s.bind_to_any_port("127.0.0.1");
     else if (!s.bind_to_port("127.0.0.1", port)) port = opt.anyPortIfBusy ? s.bind_to_any_port("127.0.0.1") : -1;

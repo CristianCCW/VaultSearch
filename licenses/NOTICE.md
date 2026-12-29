@@ -17,6 +17,6 @@ The plain descriptions (`summary` fields, `data/nist/summaries.txt`) were writte
 The benchmarks fetched by `tools/fetch_beir.py` are not included; they have their own licences.
 `src/pdf_tables.inc` lists glyph names and encodings from the PDF standard and the Adobe Glyph List
 (terms in `Adobe-Glyph-List.txt`), taken from pdfminer.six (MIT).
-NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`.
+NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`; the libraries' own licences lie in the `third_party` folders, also in the packages.
 The records in `data/internal` are invented for this demonstration. Any resemblance to real
 people or companies is coincidental.

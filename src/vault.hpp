@@ -2,6 +2,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <mutex>
 
 #include "audit.hpp"
 #include "index.hpp"
@@ -23,6 +24,7 @@ public:
     std::shared_ptr<const Index> loadIndex(ThreadPool& pool) const;
     // Runs load-modify-save under a lock shared by all processes.
     void updatePolicy(const std::function<void(Policy&)>& change);
+    // An index that loadIndex() returned and that is still in use and up to date is not loaded again.
     void updateIndex(ThreadPool& pool, const std::function<std::shared_ptr<const Index>(const Index&)>& change);
 
     // Changes on every save (it is the file's random nonce), so a server notices updates.
@@ -33,13 +35,21 @@ public:
 
 private:
     std::string versionOf(const char* name) const;
-    static std::string versionIn(std::span<const uint8_t> sealed);
+    static std::string versionIn(const char* name, std::span<const uint8_t> content);
     void save(const char* name, std::span<const uint8_t> plain) const;
-    Bytes load(const char* name) const;
+    void replace(const char* name, std::span<const uint8_t> content) const;
+    void checkHeader() const;
+    Bytes load(const char* name, std::string* version = nullptr) const;
 
     std::filesystem::path dir_;
     SecretKey master_;
     std::unique_ptr<AuditLog> audit_;
+    struct Loaded {
+        std::weak_ptr<const Index> index;
+        std::string version;
+    };
+    mutable std::mutex m_;
+    mutable Loaded last_;  // by loadIndex()
 };
 
 }  // namespace vs

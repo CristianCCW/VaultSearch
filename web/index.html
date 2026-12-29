@@ -36,7 +36,7 @@
 <main id="search" hidden>
   <form id="search-form" role="search">
     <label for="query" class="visually-hidden">Question</label>
-    <input id="query" type="search" placeholder="Ask a question or type an identifier such as AC-2(1)" maxlength="500" aria-keyshortcuts="/" autocomplete="off">
+    <input id="query" type="search" placeholder="Ask a question or type an identifier" maxlength="500" aria-keyshortcuts="/" autocomplete="off">
     <button type="submit">Search</button>
     <fieldset>
       <legend class="visually-hidden">Search by</legend>
@@ -54,7 +54,7 @@
 
 <main id="audit" hidden>
   <button id="audit-close" class="quiet">Back to search</button>
-  <h1>Audit log</h1>
+  <h1 id="audit-title" tabindex="-1">Audit log</h1>
   <p id="audit-status" role="status"></p>
   <div class="scroll"><table>
     <thead><tr><th>Time (UTC)</th><th>Person</th><th>Action</th><th>Detail</th></tr></thead>

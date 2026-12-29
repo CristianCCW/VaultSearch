@@ -11,6 +11,7 @@
 #include <optional>
 #include <set>
 #include <unordered_map>
+#include <utility>
 
 #include "extract.hpp"
 #include "text.hpp"
@@ -23,6 +24,14 @@ namespace {
 constexpr int kMaxDepth = 60;
 constexpr size_t kMaxText = 64 << 20;
 constexpr size_t kMaxOperations = 20'000'000;
+// A tiny file can describe a huge one, by compression or by naming the same part many times. So
+// everything that is unpacked or kept is counted, however often it was seen before.
+constexpr size_t kMaxKept = 6'000'000;     // values and table entries of the whole file
+constexpr size_t kMaxAtOnce = 1'000'000;  // values between two operators of a page
+
+struct TooComplex : Error {
+    TooComplex() : Error("the PDF is too complex") {}
+};
 
 struct Value;
 using Array = std::vector<Value>;
@@ -52,7 +61,10 @@ int hexDigit(char c) {
 
 class Lexer {
 public:
-    Lexer(std::string_view s, size_t at = 0) : s_(s), at_(at) {}
+    // Values are counted against `kept` if given, else against a limit that `restart` renews.
+    Lexer(std::string_view s, size_t at = 0, size_t* kept = nullptr) : s_(s), at_(at), kept_(kept) {}
+    // Returns the number of values since the last call.
+    size_t restart() { return std::exchange(count_, 0); }
     size_t at() const { return at_; }
     void seek(size_t at) { at_ = std::min(at, s_.size()); }
     bool done() {
@@ -65,6 +77,7 @@ public:
         skipBlanks();
         Value v;
         if (at_ >= s_.size()) return v;
+        if (++(kept_ ? *kept_ : count_) > (kept_ ? kMaxKept : kMaxAtOnce)) throw TooComplex();
         if (depth > kMaxDepth) throw Error("the file is nested too deeply");
         const char c = s_[at_];
         if (c == '/') {
@@ -199,6 +212,8 @@ private:
 
     std::string_view s_;
     size_t at_;
+    size_t* kept_;
+    size_t count_ = 0;
 };
 
 struct Object {
@@ -237,8 +252,19 @@ public:
     }
     const Value& root() const { return resolve(root_); }
 
+    // Counts table entries made from the file.
+    void keep(size_t entries) const {
+        if ((kept_ += entries) > kMaxKept) throw TooComplex();
+    }
+
     std::string decode(const Object& o) const {
-        std::string data(o.stream);
+        std::string data;
+        const auto count = [&](size_t bytes) {
+            if (bytes > kMaxUnpacked - unpacked_) throw Error("the file unpacks to more data than allowed");
+            unpacked_ += bytes;
+        };
+        count(o.stream.size());
+        data = o.stream;
         const Value& filters = get(o.value, "Filter");
         std::vector<std::string> names;
         if (filters.is(Kind::Name)) names.push_back(filters.text);
@@ -248,9 +274,8 @@ public:
             if (n == "FlateDecode" || n == "Fl") {
                 const std::span in(reinterpret_cast<const uint8_t*>(data.data()), data.size());
                 if (in.size() < 2) return {};
-                if (unpacked_ >= kMaxUnpacked) throw Error("the file unpacks to more data than allowed");
                 const Bytes out = inflate(in.subspan(2), kMaxUnpacked - unpacked_, true);
-                unpacked_ += out.size();
+                count(out.size());
                 data.assign(out.begin(), out.end());
             } else if (n == "ASCIIHexDecode" || n == "AHx") {
                 data = Lexer("<" + data).next(false).text;
@@ -299,7 +324,7 @@ private:
             at = word + 1;
             const auto rest = data_.substr(word);
             if (rest.starts_with("trailer")) {
-                Lexer lex(data_, word + 7);
+                Lexer lex(data_, word + 7, &kept_);
                 noteTrailer(tryNext(lex));
                 at = std::max(at, lex.at());
                 continue;
@@ -307,7 +332,7 @@ private:
             if (!rest.starts_with("obj")) continue;
             const auto id = numberBefore(word);
             if (!id) continue;
-            Lexer lex(data_, word + 3);
+            Lexer lex(data_, word + 3, &kept_);
             Object o;
             o.value = tryNext(lex);
             o.position = word;
@@ -340,6 +365,8 @@ private:
     static Value tryNext(Lexer& lex) {
         try {
             return lex.next(true);
+        } catch (const TooComplex&) {
+            throw;
         } catch (const Error&) {
             return {};
         }
@@ -376,11 +403,12 @@ private:
             if (!n.is(Kind::Number) || !first.is(Kind::Number)) continue;
             Lexer heads(text);
             for (double i = 0; i < n.number && !heads.done(); ++i) {
+                heads.restart();
                 const Value id = heads.next(false), offset = heads.next(false);
                 if (!id.is(Kind::Number) || !offset.is(Kind::Number) || offset.number < 0) break;
                 const double at = first.number + offset.number;
                 if (at < 0 || at >= static_cast<double>(text.size())) continue;
-                Lexer lex(text, static_cast<size_t>(at));
+                Lexer lex(text, static_cast<size_t>(at), &kept_);
                 Object o;
                 o.value = tryNext(lex);
                 o.position = s->position;
@@ -401,7 +429,7 @@ private:
     std::string_view data_;
     std::unordered_map<int64_t, Object> objects_;
     Value root_;
-    mutable size_t unpacked_ = 0;
+    mutable size_t unpacked_ = 0, kept_ = 0;
 };
 
 // --- Fonts -------------------------------------------------------------------------------
@@ -452,7 +480,7 @@ public:
     Font(const File& f, const Value& dict) {
         composite_ = f.get(dict, "Subtype").isName("Type0");
         if (composite_) step_ = 2;
-        if (const Object* map = f.object(File::raw(dict, "ToUnicode"))) readMap(f.decode(*map));
+        if (const Object* map = f.object(File::raw(dict, "ToUnicode"))) readMap(f, f.decode(*map));
         if (composite_) {
             // Nearly always "Identity-H": two bytes per character. A map in the file may say one.
             if (const Object* map = f.object(File::raw(dict, "Encoding"))) {
@@ -484,7 +512,7 @@ public:
     }
 
 private:
-    void readMap(const std::string& cmap) {
+    void readMap(const File& f, const std::string& cmap) {
         const auto code = [](const std::string& s) {
             uint32_t v = 0;
             for (char c : s) v = v << 8 | static_cast<uint8_t>(c);
@@ -499,12 +527,15 @@ private:
                 args.push_back(std::move(v));
                 continue;
             }
+            lex.restart();
             if (v.text == "endbfchar") {
+                f.keep(args.size() / 2);
                 for (size_t i = 0; i + 1 < args.size(); i += 2) unicode_[code(args[i].text)] = fromUtf16(args[i + 1].text);
             } else if (v.text == "endbfrange") {
                 for (size_t i = 0; i + 2 < args.size(); i += 3) {
                     const uint32_t from = code(args[i].text), to = code(args[i + 1].text);
                     if (to < from || to - from > 0xFFFF || (total += to - from + 1) > 1'000'000) continue;
+                    f.keep(to - from + 1);
                     const Value& target = args[i + 2];
                     std::u32string text = fromUtf16(target.text);
                     for (uint32_t c = from; c <= to; ++c) {
@@ -563,6 +594,7 @@ private:
         if (begin == std::string::npos || program.compare(begin + 9, 17, " StandardEncoding") == 0) return;
         Lexer lex(std::string_view(program).substr(0, end), begin + 9);
         while (!lex.done()) {
+            lex.restart();
             const Value v = lex.next(false);
             if (v.isWord("def") || v.isWord("readonly")) break;
             if (!v.isWord("dup")) continue;
@@ -584,12 +616,14 @@ private:
             const Value& second = f.resolve(a[i + 1]);
             if (first < 0 || first > 0xFFFF) return;
             if (second.is(Kind::List)) {
+                f.keep(std::min<size_t>(second.array->size(), 0x10000));
                 for (size_t k = 0; k < second.array->size() && k <= 0xFFFF; ++k)
                     widths_[static_cast<uint32_t>(first) + static_cast<uint32_t>(k)] = f.resolve((*second.array)[k]).number / 1000;
                 i += 2;
             } else {
                 if (i + 2 >= a.size() || second.number > 0xFFFF) return;
                 const double width = f.resolve(a[i + 2]).number / 1000;
+                if (second.number >= first) f.keep(static_cast<size_t>(second.number - first) + 1);
                 for (auto c = static_cast<uint32_t>(first); c <= static_cast<uint32_t>(std::max(0.0, second.number)); ++c) {
                     if (++total > 1'000'000) return;
                     widths_[c] = width;
@@ -681,8 +715,8 @@ private:
         const auto num = [&](size_t i) { return i < args.size() ? args[i].number : 0.0; };
         const auto nextLine = [&](double x, double y) { text = line = Matrix{1, 0, 0, 1, x, y} * line; };
         while (!lex.done()) {
-            if (++operations_ > kMaxOperations) throw Error("the PDF is too complex");
             Value v = lex.next(false);
+            if ((operations_ += lex.restart()) > kMaxOperations) throw TooComplex();
             if (!v.is(Kind::Word)) {
                 if (args.size() < 64) args.push_back(std::move(v));
                 continue;
@@ -802,6 +836,8 @@ private:
         const double ux = m.a / along, uy = m.b / along;
         const bool blank = g.text.empty() || (g.text.size() == 1 && uni::isSpace(g.text[0]));
         if (!blank) {
+            // Some programs make bold letters by drawing each one twice, a hair apart.
+            if (hasLast_ && g.text == last_ && std::hypot(m.e - lastX_, m.f - lastY_) < 0.08 * size) return;
             if (hasLast_) {
                 const double dx = m.e - endX_, dy = m.f - endY_;
                 const double gap = dx * ux + dy * uy, drop = std::abs(dy * ux - dx * uy), em = std::max(size, lastSize_);
@@ -812,8 +848,10 @@ private:
                     // A new line of the same paragraph; a word divided at its end is put together again.
                     const bool divided = out_.size() > 1 && out_.back() == '-' && std::isalpha(static_cast<unsigned char>(out_[out_.size() - 2])) &&
                                          g.text[0] >= 'a' && g.text[0] <= 'z';
+                    const bool number = out_.size() > 1 && out_.back() == '-' && std::isalnum(static_cast<unsigned char>(out_[out_.size() - 2])) &&
+                                        g.text[0] >= '0' && g.text[0] <= '9';  // "SC-" and "13" keep their hyphen
                     if (divided) out_.pop_back();
-                    else out_ += ' ';
+                    else if (!number) out_ += ' ';
                 } else if (gap > 0.17 * em || gap < -1.0 * em) {
                     out_ += ' ';
                 }
@@ -826,6 +864,9 @@ private:
         endX_ = m.e + width * m.a;
         endY_ = m.f + width * m.b;
         lastSize_ = size;
+        lastX_ = m.e;
+        lastY_ = m.f;
+        last_ = g.text;
         lastUx_ = ux;
         lastUy_ = uy;
         hasLast_ = true;
@@ -836,7 +877,8 @@ private:
     std::string out_;
     size_t operations_ = 0, known_ = 0, unknown_ = 0;
     bool hasLast_ = false;
-    double endX_ = 0, endY_ = 0, lastSize_ = 1, lastUx_ = 1, lastUy_ = 0;
+    double endX_ = 0, endY_ = 0, lastSize_ = 1, lastUx_ = 1, lastUy_ = 0, lastX_ = 0, lastY_ = 0;
+    std::u32string last_;
 };
 
 }  // namespace

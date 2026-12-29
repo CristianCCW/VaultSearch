@@ -12,6 +12,7 @@ namespace vs {
 
 class ByteWriter {
 public:
+    void reserve(size_t bytes) { out_.reserve(bytes); }
     template <class T>
         requires std::is_arithmetic_v<T>
     void put(T v) {

@@ -14,13 +14,13 @@ Everything runs on one machine in one program: no Python, no model server, no ne
 - **Finds by meaning.** On three public benchmarks it ranks 8%, 17% and 54% better than keyword search (nDCG@10), without having been tuned on them.
 - **Hidden documents leave no trace in the results.** They changed 0 of 5,278 answers. In the usual design, which filters the results afterwards, they changed 5,242.
 - **Reads real files.** PDF, Word, web pages and text, with parsers written for this project.
-- **Can be checked.** The main numbers come from commands in this repository, and GitHub repeats most of them on each change.
+- **Can be checked.** The main numbers come from commands in this repository. GitHub repeats the SciFact, NFCorpus and hidden-document measurements on every push.
 
 ## Try it
 
-GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml). Unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
+GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml) (GitHub asks you to sign in, and deletes them after 90 days). The Linux one needs a system from 2022 or newer. Unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`.
 
-To build it yourself, clone with `git clone --depth 1`, because the history holds every earlier version of the models. You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
+To build it yourself, clone the repository (about 71 MB, most of it the language models). You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 
 **Windows** (in "Developer PowerShell for VS 2022")
 
@@ -51,6 +51,8 @@ Good questions to compare between people:
 | Can I put customer information into ChatGPT? | Everyone |
 
 Sign in as Alex (auditor) to read the audit log of all of it.
+
+In the commands below, `vaultsearch` stands for the program you just built or unpacked: `./build/vaultsearch`, `.\build\Release\vaultsearch.exe`, or `./vaultsearch` in a package.
 
 To see your own files in the demo, leave it running and import some in a second window. They can be found at once:
 
@@ -114,11 +116,11 @@ vaultsearch beir beir/scifact beir/nfcorpus beir/fiqa      # minutes for the fir
 
 - The measurements were checked with trec_eval, the standard tool: all 15 agree to within 0.002. `--runs DIR` writes the result lists for your own check.
 - The language models are pre-trained by others, who may have trained on public collections such as these.
-- The second look changes little here (between -0.002 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. The glossary, made for security topics, makes almost no difference here.
+- The second look changes little here (between -0.002 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. `vaultsearch eval` prints both. The glossary, made for security topics, makes almost no difference here.
 
 ### Influence of hidden documents
 
-`vaultsearch leaks` asks all 754 demo questions as each of the seven demo people and compares every answer with that of an index which never contained the documents hidden from that person.
+`vaultsearch leaks` (3 to 7 minutes) asks all 754 demo questions as each of the seven demo people and compares every answer with that of an index which never contained the documents hidden from that person.
 
 | | One index, results filtered afterwards | VaultSearch |
 | --- | --- | --- |
@@ -143,6 +145,8 @@ Only 17 to 39 of the 1,285 documents are hidden, depending on the person. They s
 
 What these numbers do not show:
 
+- They are the record of how the program developed. The program changed between rounds, so the table cannot be produced again; `eval` measures today's program on all nine rounds together: 93%.
+- On two other sets that a language model wrote, `eval` reports 59% (119 questions) and 67% (150). There, only the one document a question was written from counts as right, so other good answers count as wrong, but these questions are also harder.
 - The program's author graded them, and about one question in ten was a judgement call.
 - In rounds 8 and 9, 35 of the 60 questions resemble one from an earlier round, because the generator likes the same topics. Of the 25 others, 22 were right (88%). Round 7 shows that unusual or vague questions do worse.
 - After round 9 the second look was limited to five candidates for speed. The grades of rounds 8 and 9 stayed the same.
@@ -161,10 +165,10 @@ The glossary is deliberately careful. An earlier design that always followed the
 | Import the demo corpus (1,285 documents) without the included vectors | 313 s | 16 s |
 | One passage of 160 tokens, one core | 645 ms | 38 ms |
 | One question through the language models, one core | 62 ms | 2.5 ms |
-| Complete web request, median | 28 ms | about 14 ms, of which the second look takes most |
+| Complete web request, median | 28 ms | 12 to 17 ms depending on the load of the machine; most of it is the second look |
 | Memory of the running demo | 285 MB | 158 MB |
 
-CPUs with AVX2 but without VNNI take about twice as long per passage. Adding one document to a vault of 11,000 takes 1.2 seconds, most of it for unlocking, loading and saving the vault. Only new and changed documents are processed.
+CPUs with AVX2 but without VNNI take about twice as long per passage. Adding one document to a vault of 16,000 takes 1.6 seconds, most of it for unlocking, loading and saving the vault. Only new and changed documents are processed.
 
 Search alone, without the second look, on synthetic documents of which the user may read half:
 
@@ -181,16 +185,18 @@ Run `vaultsearch bench` on your own machine; the figures above are in `docs/benc
 ## Your own documents
 
 ```sh
-vaultsearch init                                          # asks for a passphrase
+vaultsearch init                                          # asks for a passphrase of at least 15 characters
 vaultsearch role add staff
+vaultsearch role add contractor
 vaultsearch role add legal --includes staff
-vaultsearch user add jane --clearance CONFIDENTIAL --roles legal
+vaultsearch user add jane --clearance CONFIDENTIAL --roles legal          # asks for a password, also 15 or more
+vaultsearch user add sam --clearance INTERNAL --roles auditor               # may read the audit log
 vaultsearch import ./contracts --level CONFIDENTIAL --roles legal   # PDF, .docx, .html, .txt and .md
 vaultsearch ingest records.jsonl
 vaultsearch serve
 ```
 
-A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
+A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. If someone removes or changes a document while an import is replacing it, their change stands and the import lists the document. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
 
 Each line of a `.jsonl` file is one document. The access fields are required, and a misspelled field or role stops the import:
 
@@ -213,7 +219,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-79 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. For this version the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+89 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

@@ -67,6 +67,7 @@ TEST_CASE("reads files made by Word, LibreOffice, Chromium and ReportLab") {
         CHECK(contains(text, "140 euros"));
         CHECK_FALSE(contains(text, "never index this"));  // a script in the web page
     }
+    CHECK(fromFile("boxes.docx").text == "Rule SC-13 applies.\nOnly once.");  // a box stored twice, and an unusual main part
     CHECK_FALSE(contains(fromFile("word.docx").text, "40 euros."));  // text deleted with "track changes"
     CHECK(fromFile("page.html").title == "Travel policy");
     // Lines are joined, and so is a word divided at the end of one.
@@ -162,6 +163,44 @@ TEST_CASE("hostile PDFs end in an answer or an error, not in a crash or an endle
             CHECK(uni::isValidUtf8(text));
         }
     }
+}
+
+TEST_CASE("a small PDF that describes a huge one is refused") {
+    std::string numbers, entries, uses, blanks(1 << 20, ' ');
+    for (int i = 0; i < 100'000; ++i) numbers += "1 ";
+    // Many objects that all lie at the same place.
+    int offset = 0;
+    for (int i = 0; i < 200; ++i) entries += std::to_string(100 + i) + " 0 ";
+    offset = static_cast<int>(entries.size());
+    const std::string packed = entries + "[" + numbers + "]";
+    const std::string objects = "9 0 obj <</Type/ObjStm /N 200 /First " + std::to_string(offset) + " /Length " + std::to_string(packed.size()) +
+                                ">> stream\n" + packed + "\nendstream endobj\n";
+    CHECK_THROWS_AS(pdf(onePage("", objects)), Error);
+    // One long list between two operators.
+    std::string list = "[";
+    for (int i = 0; i < 11; ++i) list += numbers;
+    CHECK_THROWS_AS(pdf(onePage(list + "] TJ")), Error);
+    // One part of a page, drawn again and again.
+    for (int i = 0; i < 2000; ++i) uses += "/X Do ";
+    std::string page = onePage(uses, "9 0 obj <</Subtype/Form /Length " + std::to_string(blanks.size()) + ">> stream\n" + blanks + "\nendstream endobj\n");
+    page.replace(page.find("/Font"), 5, "/XObject <</X 9 0 R>> /Font");
+    CHECK_THROWS_AS(pdf(page), Error);
+}
+
+TEST_CASE("keeps identifiers whole that a line or a hyphen divides") {
+    const auto lines = [](const std::string& a, const std::string& b) {
+        return pdf(onePage("BT /F1 10 Tf 50 700 Td (" + a + ") Tj 0 -12 Td (" + b + ") Tj ET"));
+    };
+    CHECK(lines("See SC-", "13 for more") == "See SC-13 for more");
+    CHECK(lines("a con-", "trol") == "a control");
+    CHECK(lines("page 3 -", "4 of 5") == "page 3 - 4 of 5");
+    // Bold letters that are drawn twice.
+    CHECK(pdf(onePage("BT /F1 10 Tf 50 700 Td (B) Tj ET BT /F1 10 Tf 50.3 700 Td (B) Tj ET BT /F1 10 Tf 55.2 700 Td (ell) Tj ET")) == "Bell");
+}
+
+TEST_CASE("reads letters that web pages write as names") {
+    const auto html = [](const char* s) { return extract(bytes(s), ".html").text; };
+    CHECK(html("&iacute;ndice &Aring;rhus &frac34; &alpha;&Omega; &Eta; &nbsp;x &; &unknown;") == "\u00EDndice \u00C5rhus \u00BE \u03B1\u03A9 \u0397 x &; &unknown;");
 }
 
 TEST_CASE("imports a folder, and lists what could not be read") {

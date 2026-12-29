@@ -30,6 +30,11 @@ TEST_CASE("identifiers stay whole and ignore zero padding") {
     CHECK(terms("AC-2 (1)")[0] == "ac-2");
 }
 
+TEST_CASE("Word's own hyphens join identifiers too") {
+    for (const char* text : {"AC-2", "AC\u20112", "AC\u20102"}) CHECK(analyze(text)[0].text == analyze("AC-2")[0].text);
+    CHECK(analyze("AC\u20112")[0].identifier);
+}
+
 TEST_CASE("ordinary words are folded, stemmed and filtered") {
     CHECK(terms("The accounts are Disabled") == V{"account", "disabl"});
     CHECK(terms("Café ZÜRICH") == V{"cafe", "zurich"});
@@ -60,6 +65,15 @@ TEST_CASE("hostile bytes never crash or hang the analyzers") {
     CHECK_FALSE(uni::isValidUtf8("\xC0\xAF"));      // overlong
     CHECK_FALSE(uni::isValidUtf8("\xED\xA0\x80"));  // surrogate
     CHECK(uni::isValidUtf8("\xEF\xBF\xBD ok é"));
+}
+
+TEST_CASE("endless words are cut into passages quickly") {
+    std::string text;
+    for (int i = 0; i < 200; ++i) text += "a ";
+    text += std::string(300'000, 'a');  // took quadratic time once: over ten seconds
+    const auto start = std::chrono::steady_clock::now();
+    for (auto& p : splitPassages(text, model()->tokenizer(), 160)) CHECK(p.end - p.begin < 5000);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(8));
 }
 
 TEST_CASE("passages cover the text and respect the token budget") {

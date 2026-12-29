@@ -186,12 +186,48 @@ TEST_CASE("a running import does not hold up a change of rights, and copes with 
         ingest(other, *model(), one, {{"b", "Beta", "", "written meanwhile", open}, {"c", "Gamma", "", "third text", open}});
     });
     CHECK(calls == 2);
-    CHECK((r.added == 1 && r.updated == 1));
+    CHECK((r.added == 1 && r.updated == 0));
+    CHECK(r.conflicts == std::vector<std::string>{"b"});
     CHECK_THROWS_AS(v.loadPolicy().actAs("maya.chen"), Error);
     const auto index = v.loadIndex(pool);
     CHECK(index->docCount() == 3);
-    CHECK(index->extract("b")->doc.text == "second text");  // the import finished last
-    CHECK(index->extract("b")->vectors == embedDocument(b, *model(), nullptr).vectors);
+    CHECK(index->extract("b")->doc.text == "written meanwhile");
+}
+
+TEST_CASE("a running import does not undo a removal or tighter rights") {
+    TempDir t;
+    Vault::create(t.path / "v", kPass, model()->digest(), model()->dim(), kFastKdf);
+    Vault v(t.path / "v", kPass), other(t.path / "v", kPass);
+    v.updatePolicy(addDemoPolicy);
+    ThreadPool pool(2);
+    const Acl open{Level::Public, {"*"}, {}}, closed{Level::Secret, {"executive"}, {}};
+    const auto doc = [&](const char* id, const char* text, const Acl& acl) { return Document{id, "Title", "", text, acl}; };
+    ingest(v, *model(), pool, {doc("gone", "one", open), doc("tight", "two", open), doc("same", "three", open)});
+    bool first = true;
+    const auto meanwhile = [&](const std::function<void()>& what) {
+        first = true;
+        return [&, what](size_t, size_t) {
+            if (std::exchange(first, false)) what();
+        };
+    };
+    const auto r = ingest(v, *model(), pool, {doc("gone", "one!", open), doc("tight", "two!", open), doc("new", "four", open)}, meanwhile([&] {
+        ThreadPool one(1);
+        other.updateIndex(one, [&](const Index& old) { return old.with({}, {"gone"}, one); });
+        ingest(other, *model(), one, {doc("tight", "two", closed)});
+    }));
+    CHECK((r.added == 1 && r.updated == 0));
+    CHECK(r.conflicts == std::vector<std::string>{"gone", "tight"});
+    CHECK_FALSE(v.loadIndex(pool)->containsId("gone"));
+    CHECK(v.loadIndex(pool)->extract("tight")->doc.acl == closed);
+
+    // Another program changes the model: every other document must survive that.
+    ingest(v, *model(), pool, {doc("same", "three", open), doc("last", "five", open)}, meanwhile([&] {
+        ThreadPool one(1);
+        other.updateIndex(one, [&](const Index& old) { return Index::build(old.exportAll(), old.dim(), Digest{}, one); });
+    }));
+    const auto index = v.loadIndex(pool);
+    CHECK(index->modelDigest() == model()->digest());
+    for (const char* id : {"tight", "same", "new", "last"}) CHECK(index->containsId(id));
 }
 
 TEST_CASE("changing an index gives the same index as building it afresh") {
@@ -322,6 +358,10 @@ TEST_CASE("weak results are recognised") {
     CHECK(isWeakMatch({unrelated}));
     CHECK_FALSE(isWeakMatch({unrelated, close}));
     CHECK_FALSE(isWeakMatch({unrelated, literal}));
+    Glossary::Match match;
+    match.own = 0.05;  // only a glossary entry brought the question close to a document
+    CHECK(isWeakMatch({close}, match));
+    CHECK_FALSE(isWeakMatch({literal}, match));
 }
 
 TEST_SUITE_END();

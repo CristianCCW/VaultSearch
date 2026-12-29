@@ -1,5 +1,6 @@
 #include "audit.hpp"
 
+#include <algorithm>
 #include <fstream>
 
 #include "json.hpp"
@@ -56,8 +57,7 @@ void AuditLog::writeCounter(const fs::path& file, const Position& p) const {
     writeFileAtomic(file, seal(headKey_, file == head_ ? "head" : "witness", w.take()));
 }
 
-AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std::string&)>& visit, bool repairTail,
-                                  bool checkWitness) {
+AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std::string&)>& visit, bool checkWitness) {
     const auto head = readCounter(head_);
     const auto witness = checkWitness ? readCounter(witness_) : std::nullopt;
     const uint64_t size = fs::exists(log_) ? fs::file_size(log_) : 0;
@@ -73,11 +73,16 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
         uint32_t n = 0;
         uint64_t left = size - p.bytes;
         bool complete = left >= 4 && f.read(reinterpret_cast<char*>(&n), 4);
+        if (complete && n == 0 && left <= kMaxRecord) {  // some file systems leave zeros after a power loss
+            Bytes rest(static_cast<size_t>(left - 4));
+            f.read(reinterpret_cast<char*>(rest.data()), static_cast<std::streamsize>(rest.size()));
+            complete = std::any_of(rest.begin(), rest.end(), [](uint8_t b) { return b != 0; });
+        }
         if (complete && (n < kSealOverhead || n > kMaxRecord)) tampered(p.records, "malformed record");
         if (!complete || left - 4 < n) {
             // Power was lost mid-write. The record was never acknowledged, so it is safe to drop,
             // but only if everything the head vouches for is present.
-            if (repairTail && headSeen) {
+            if (headSeen) {
                 f.close();
                 fs::resize_file(log_, p.bytes);
                 break;
@@ -109,6 +114,9 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
     if (!witnessSeen)
         throw Error("this vault is an older copy than the one last used on this computer. If you restored a backup on "
                     "purpose, run: vaultsearch audit accept-restore");
+    // A crash can come between writing a record and counting it. The record is genuine, so count it
+    // now: the next scan starts behind it and could not find what the old head describes.
+    if (head->records < p.records) writeCounter(head_, p);
     if (!witness || witness->records < p.records) writeCounter(witness_, p);
     return p;
 }
@@ -116,7 +124,7 @@ AuditLog::Position AuditLog::scan(Position p, const std::function<void(const std
 void AuditLog::append(const std::string& actor, const std::string& action, const std::string& detailJson) {
     std::lock_guard lk(m_);
     FileLock fl(lock_);
-    at_ = scan(at_, {}, true);  // picks up records that other processes added
+    at_ = scan(at_, {});  // picks up records that other processes added
     nlohmann::ordered_json rec;
     rec["time"] = utcNow();
     rec["actor"] = actor;
@@ -159,7 +167,7 @@ void AuditLog::finishSave(const std::string& file, const std::string& version) {
 AuditLog::FileVersion AuditLog::fileVersion(const std::string& file) {
     std::lock_guard lk(m_);
     FileLock fl(lock_);
-    at_ = scan(at_, {}, false);
+    at_ = scan(at_, {});
     auto it = at_.files.find(file);
     return it == at_.files.end() ? FileVersion{} : it->second;
 }
@@ -172,7 +180,7 @@ void AuditLog::acceptRestore() {
         std::lock_guard lk(m_);
         FileLock fl(lock_);
         const auto expected = readCounter(witness_);
-        at_ = scan({}, {}, false, false);  // also makes this position the witness
+        at_ = scan({}, {}, false);  // also makes this position the witness
         detail = {{"records", at_.records}, {"expected_records", expected ? expected->records : 0}};
     }
     append("operator", "vault.restore.accepted", detail.dump());
@@ -181,7 +189,7 @@ void AuditLog::acceptRestore() {
 AuditLog::Status AuditLog::verify(const std::function<void(const std::string&)>& visit) {
     std::lock_guard lk(m_);
     FileLock fl(lock_);
-    Position p = scan({}, visit, false);
+    Position p = scan({}, visit);
     return {p.records, toHex(p.tag)};
 }
 

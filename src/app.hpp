@@ -14,8 +14,8 @@ namespace vs {
 // summary and deny_roles. Unknown keys and missing access fields are errors, never guesses.
 std::vector<Document> loadJsonl(const std::filesystem::path& file);
 
-// Reads a file or every readable file in a folder (see extract.hpp for the kinds). A file that
-// cannot be read does not stop the others; it is listed with the reason.
+// Reads a file or every readable file in a folder (see extract.hpp for the kinds). A file or folder
+// that cannot be read does not stop the others; it is listed with the reason.
 struct FolderImport {
     std::vector<Document> docs;
     std::vector<std::pair<std::string, std::string>> skipped;  // name, reason
@@ -27,6 +27,7 @@ using Progress = std::function<void(size_t done, size_t total)>;
 
 struct IngestResult {
     size_t added = 0, updated = 0, unchanged = 0, embedded = 0;
+    std::vector<std::string> conflicts;  // left alone, because someone else changed or removed them meanwhile
 };
 // Adds or replaces documents by id. Vectors are reused when title and text did not change.
 IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::vector<Document> docs,

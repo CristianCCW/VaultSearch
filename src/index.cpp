@@ -12,6 +12,7 @@ namespace vs {
 namespace {
 
 constexpr size_t kPassageTokens = 160;
+constexpr size_t kPassageBytes = 4096;  // a word of any length can be a single token
 constexpr size_t kTitleTokens = 48;
 constexpr uint32_t kIndexVersion = 2;  // 1 had no summaries
 
@@ -57,7 +58,7 @@ std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok
     std::vector<std::pair<Passage, size_t>> units;  // pieces with their token counts, each within the limit
     for (const Passage& s : splitSentences(text)) {
         size_t n = tok.tokenize(std::string_view(text).substr(s.begin, s.end - s.begin)).size();
-        if (n <= maxTokens) {
+        if (n <= maxTokens && s.end - s.begin <= kPassageBytes) {
             units.push_back({s, n});
             continue;
         }
@@ -72,7 +73,7 @@ std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok
                 while (e < s.end && text[e] != ' ' && e < limit + 64) ++e;
                 while (e < s.end && (text[e] & 0xC0) == 0x80) ++e;
                 size_t t = tok.tokenize(std::string_view(text).substr(b, e - b)).size();
-                if (t > maxTokens && good > b) break;
+                if ((t > maxTokens || e - b > kPassageBytes) && good > b) break;
                 good = e;
                 goodTokens = t;
                 if (t > maxTokens) break;
@@ -81,15 +82,16 @@ std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok
             b = good;
         }
     }
+    const auto near = [&](size_t a, size_t b) { return units[b].first.end - units[a].first.begin <= kPassageBytes; };
     std::vector<Passage> out;
     for (size_t i = 0; i < units.size();) {
         size_t j = i, total = 0;
-        while (j < units.size() && (j == i || total + units[j].second <= maxTokens)) total += units[j++].second;
+        while (j < units.size() && (j == i || (total + units[j].second <= maxTokens && near(i, j)))) total += units[j++].second;
         out.push_back({units[i].first.begin, units[j - 1].first.end});
         if (j == units.size()) break;
         // Repeat the last sentence at the start of the next passage when it is short.
         bool overlap = j - i > 1 && units[j - 1].second * 4 <= maxTokens &&
-                       units[j - 1].second + units[j].second <= maxTokens;
+                       units[j - 1].second + units[j].second <= maxTokens && near(j - 1, j);
         i = overlap ? j - 1 : j;
     }
     if (out.empty()) out.push_back({0, 0});  // title-only document
@@ -177,6 +179,9 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim, ThreadPool& 
         count(in[i].doc.text, 1);
     });
     std::unordered_map<std::string, std::vector<Posting>> inverted;
+    size_t numbers = 0;
+    for (auto& e : in) numbers += e.vectors.size();
+    vectors_.reserve(numbers);
     for (auto& e : in) {
         auto d = static_cast<uint32_t>(docs_.size());
         if (e.vectors.size() != e.passages.size() * dim) throw Error("vector count mismatch in " + e.doc.id);
@@ -184,6 +189,7 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim, ThreadPool& 
         passages_.insert(passages_.end(), e.passages.begin(), e.passages.end());
         passageDoc_.insert(passageDoc_.end(), e.passages.size(), d);
         vectors_.insert(vectors_.end(), e.vectors.begin(), e.vectors.end());
+        e.vectors = {};  // so that they are not all in memory twice
 
         for (auto& [term, w] : words[d].weights) inverted[term].push_back({d, w});
         length_.push_back(words[d].length);
@@ -332,6 +338,7 @@ std::optional<EmbeddedDocument> Index::extract(std::string_view id) const {
 
 Bytes Index::serialize() const {
     ByteWriter w;
+    w.reserve(passageCount() * (dim_ + 512) * sizeof(float));  // the vectors and, as a guess, 2 KB of text each
     w.put(kIndexVersion);
     w.put(static_cast<uint32_t>(dim_));
     for (uint8_t b : model_) w.put(b);

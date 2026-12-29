@@ -40,8 +40,9 @@ struct Hit {
     std::vector<Highlight> highlights;
 };
 
-// True when even the best result is probably not an answer. Depends only on visible results.
-bool isWeakMatch(const std::vector<Hit>& hits);
+// True when even the best result is probably not an answer. A question that no document fits in its
+// own words counts as such too: the glossary always finds some entry. Depends only on visible results.
+bool isWeakMatch(const std::vector<Hit>& hits, const Glossary::Match& match = {});
 
 class SearchEngine {
 public:

@@ -57,7 +57,7 @@ private:
     };
     static void track(Position& p, const std::string& record);
     std::string context(const Position& p) const;
-    Position scan(Position from, const std::function<void(const std::string&)>& visit, bool repairTail, bool checkWitness = true);
+    Position scan(Position from, const std::function<void(const std::string&)>& visit, bool checkWitness = true);
     std::optional<Position> readCounter(const std::filesystem::path& file) const;
     void writeCounter(const std::filesystem::path& file, const Position& p) const;
 

@@ -51,8 +51,13 @@ protected:
     // `types` is the number of token types: 2 for models that read a pair of texts.
     template <class Rest>
     void load(ByteReader& r, size_t types, const Rest& rest);
-    // One row of hidden_ numbers per token. Tokens from `second` on have type 1.
-    std::vector<float> run(const std::vector<int32_t>& ids, size_t second, ThreadPool* pool) const;
+    struct Input {
+        std::vector<int32_t> ids;
+        size_t second;  // tokens from here on have type 1
+    };
+    // One row of hidden_ numbers per token, text after text, or only for the first token of each
+    // text. Texts do not influence each other; together they share the threads better.
+    std::vector<float> run(const std::vector<Input>& texts, bool firstOnly, ThreadPool* pool) const;
 
     size_t hidden_ = 0, maxSeq_ = 0;
     WordPiece tok_;
@@ -74,7 +79,7 @@ private:
         Dense q, k, v, attnOut, up, down;
         Norm attnNorm, outNorm;
     };
-    void apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const;
+    void apply(const Dense& d, const simd::QuantizedRows& x, float* out) const;
     void normalize(const Norm& n, float* x, size_t rows) const;
 
     size_t vocab_ = 0, heads_ = 0, ffn_ = 0, maxPos_ = 0;
@@ -115,8 +120,9 @@ private:
 class PairModel : public Bert {
 public:
     explicit PairModel(const std::filesystem::path& modelFile);
-    // 0 (no) to 1 (yes). A long text is cut at the end, a long question to half the input. Thread-safe.
-    double answers(std::string_view question, std::string_view text, ThreadPool* pool = nullptr) const;
+    // For each text, 0 (no) to 1 (yes). A long text is cut at the end, a long question to half the
+    // input. A result does not depend on the other texts. Thread-safe.
+    std::vector<double> answers(std::string_view question, const std::vector<std::string>& texts, ThreadPool* pool = nullptr) const;
 
 private:
     simd::PackedMatrix pooler_;

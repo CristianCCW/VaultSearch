@@ -132,6 +132,9 @@ int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& poo
             o.mode = mode;
             print(modeName(mode), run(o, split, ""));
         }
+        SearchOptions o;
+        o.secondLook = false;
+        print("hybrid, no second look", run(o, split, ""));
     }
     std::printf("All questions outside the development set, by kind\n");
     std::printf(header, "");

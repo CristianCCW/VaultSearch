@@ -35,12 +35,19 @@ TEST_CASE("tokenizer and embeddings match the reference implementation") {
 
 TEST_CASE("the second-look model matches the reference implementation") {
     REQUIRE(model()->secondLook());
+    ThreadPool pool(3);
     for (auto& c : golden("models/second-look.pair")) {
         CAPTURE(c.dump().substr(0, 80));
-        const double got = model()->secondLook()->answers(c["question"].get<std::string>(), c["text"].get<std::string>());
+        const std::string question = c["question"], text = c["text"];
+        const double got = model()->secondLook()->answers(question, {text})[0];
         CHECK(std::abs(got - c["answers"].get<double>()) < 0.03);
-        ThreadPool pool(3);  // sharing the work between threads gives the same bits
-        CHECK(got == model()->secondLook()->answers(c["question"].get<std::string>(), c["text"].get<std::string>(), &pool));
+        // Neither the texts judged at the same time nor the number of threads changes a bit.
+        for (ThreadPool* p : {static_cast<ThreadPool*>(nullptr), &pool}) {
+            const auto many = model()->secondLook()->answers(question, {"", "Another text.", text, question + text, text}, p);
+            REQUIRE(many.size() == 5);
+            CHECK(many[2] == got);
+            CHECK(many[4] == got);
+        }
     }
     TempDir t;
     Bytes b = readFile(kRoot / "models/second-look.pair");

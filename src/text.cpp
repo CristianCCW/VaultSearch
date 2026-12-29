@@ -311,7 +311,10 @@ std::vector<Term> analyze(std::string_view text) {
         out.push_back({isAsciiAlpha(r.text) ? porterStem(r.text) : r.text, r.begin, r.end, false});
     };
     auto joiner = [&](size_t a) -> char {  // the single character linking run a to run a+1, or 0
-        if (a + 1 >= runs.size() || runs[a + 1].begin != runs[a].end + 1) return 0;
+        if (a + 1 >= runs.size()) return 0;
+        const std::string_view between = text.substr(runs[a].end, runs[a + 1].begin - runs[a].end);
+        if (between == "\u2010" || between == "\u2011") return '-';  // Word's hyphens, also the one that does not break
+        if (between.size() != 1) return 0;
         char c = text[runs[a].end];
         return c == '-' || c == '.' || c == '_' || c == '/' || c == '(' ? c : 0;
     };

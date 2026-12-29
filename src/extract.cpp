@@ -196,13 +196,25 @@ struct Entity {
     char32_t code;
 };
 constexpr Entity kEntities[] = {{"amp", '&'},       {"lt", '<'},        {"gt", '>'},       {"quot", '"'},     {"apos", '\''},
-                                {"nbsp", ' '},      {"ndash", 0x2013},  {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019},
+                                {"ndash", 0x2013},  {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019},
                                 {"ldquo", 0x201C},  {"rdquo", 0x201D},  {"hellip", 0x2026}, {"bull", 0x2022}, {"middot", 0xB7},
-                                {"copy", 0xA9},     {"reg", 0xAE},      {"trade", 0x2122}, {"euro", 0x20AC},  {"pound", 0xA3},
-                                {"sect", 0xA7},     {"deg", 0xB0},      {"times", 0xD7},   {"eacute", 0xE9},  {"egrave", 0xE8},
-                                {"agrave", 0xE0},   {"ccedil", 0xE7},   {"uuml", 0xFC},    {"ouml", 0xF6},    {"auml", 0xE4},
-                                {"ntilde", 0xF1},   {"laquo", 0xAB},    {"raquo", 0xBB},   {"shy", 0xAD},     {"larr", 0x2190},
-                                {"rarr", 0x2192},   {"le", 0x2264},     {"ge", 0x2265},    {"ne", 0x2260},    {"frac12", 0xBD}};
+                                {"trade", 0x2122},  {"euro", 0x20AC},   {"larr", 0x2190},  {"rarr", 0x2192},  {"le", 0x2264},    {"ge", 0x2265},
+                                {"ne", 0x2260},     {"minus", 0x2212},  {"oelig", 0x153},  {"OElig", 0x152},  {"scaron", 0x161}, {"Scaron", 0x160},
+                                {"infin", 0x221E},  {"asymp", 0x2248},  {"prime", 0x2032}, {"permil", 0x2030}, {"sbquo", 0x201A}, {"bdquo", 0x201E},
+                                {"ensp", ' '},      {"emsp", ' '},      {"thinsp", ' '},   {"zwnj", 0x200C},  {"zwj", 0x200D}};
+// The names of U+00A0 to U+00FF, in order.
+constexpr std::string_view kLatin1[] = {
+    "nbsp",   "iexcl",  "cent",   "pound",  "curren", "yen",    "brvbar", "sect",   "uml",    "copy",   "ordf",   "laquo",  "not",    "shy",
+    "reg",    "macr",   "deg",    "plusmn", "sup2",   "sup3",   "acute",  "micro",  "para",   "middot", "cedil",  "sup1",   "ordm",   "raquo",
+    "frac14", "frac12", "frac34", "iquest", "Agrave", "Aacute", "Acirc",  "Atilde", "Auml",   "Aring",  "AElig",  "Ccedil", "Egrave", "Eacute",
+    "Ecirc",  "Euml",   "Igrave", "Iacute", "Icirc",  "Iuml",   "ETH",    "Ntilde", "Ograve", "Oacute", "Ocirc",  "Otilde", "Ouml",   "times",
+    "Oslash", "Ugrave", "Uacute", "Ucirc",  "Uuml",   "Yacute", "THORN",  "szlig",  "agrave", "aacute", "acirc",  "atilde", "auml",   "aring",
+    "aelig",  "ccedil", "egrave", "eacute", "ecirc",  "euml",   "igrave", "iacute", "icirc",  "iuml",   "eth",    "ntilde", "ograve", "oacute",
+    "ocirc",  "otilde", "ouml",   "divide", "oslash", "ugrave", "uacute", "ucirc",  "uuml",   "yacute", "thorn",  "yuml"};
+static_assert(std::size(kLatin1) == 96);
+// Capital and small letters, from U+0391 and U+03B1.
+constexpr std::string_view kGreek[] = {"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu",
+                                       "xi", "omicron", "pi", "rho", "sigmaf", "sigma", "tau", "upsilon", "phi", "chi", "psi", "omega"};
 
 std::string decodeEntities(std::string_view s) {
     std::string out;
@@ -226,9 +238,15 @@ std::string decodeEntities(std::string_view s) {
                 code = code * (hex ? 16 : 10) + static_cast<char32_t>(digit);
             }
             if (code > 0x10FFFF || (code >= 0xD800 && code < 0xE000)) code = 0;
-        } else {
+        } else if (!name.empty()) {
             for (auto& e : kEntities)
                 if (e.name == name) code = e.code;
+            for (size_t k = 0; k < std::size(kLatin1); ++k)
+                if (kLatin1[k] == name) code = static_cast<char32_t>(0xA0 + k);
+            for (size_t k = 0; k < std::size(kGreek); ++k) {
+                if (kGreek[k] == name) code = static_cast<char32_t>(0x3B1 + k);
+                else if (kGreek[k].substr(1) == name.substr(1) && (name[0] | 0x20) == kGreek[k][0]) code = static_cast<char32_t>(0x391 + k);
+            }
         }
         if (code == 0) {
             out += s[i++];
@@ -272,16 +290,36 @@ void walkMarkup(std::string_view s, const Text& text, const Tag& tag) {
 }
 
 Extracted fromWord(std::span<const uint8_t> file) {
-    const auto xml = fromZip(file, "word/document.xml");
+    // The main part nearly always has this name; if not, the list of relations tells it.
+    auto xml = fromZip(file, "word/document.xml");
+    if (!xml) {
+        const std::string relations = fromZip(file, "_rels/.rels").value_or("");
+        walkMarkup(relations, [](std::string_view) {}, [&](const std::string&, bool, size_t next) {
+            const size_t begin = relations.rfind('<', next - 1);
+            const std::string_view tag = std::string_view(relations).substr(begin, next - begin);
+            const size_t name = tag.find("Target=\"");
+            if (!xml && tag.find("/officeDocument\"") != std::string_view::npos && name != std::string_view::npos) {
+                std::string_view part = tag.substr(name + 8);
+                part = part.substr(0, part.find('"'));
+                xml = fromZip(file, part.starts_with('/') ? part.substr(1) : part);
+            }
+            return next;
+        });
+    }
     if (!xml) throw Error("this is not a Word document");
     Extracted out;
     bool inText = false;
+    int repeated = 0;  // text boxes are stored twice, the second time for old programs
     walkMarkup(
-        *xml, [&](std::string_view s) { if (inText) out.text += decodeEntities(s); },
+        *xml, [&](std::string_view s) { if (inText && !repeated) out.text += decodeEntities(s); },
         [&](const std::string& name, bool empty, size_t next) {
-            if (name == "w:t") inText = !empty;  // deleted text and field codes have other names
+            if (name == "mc:fallback") repeated += empty ? 0 : 1;
+            else if (name == "/mc:fallback") repeated = std::max(0, repeated - 1);
+            else if (repeated) return next;
+            else if (name == "w:t") inText = !empty;  // deleted text and field codes have other names
             else if (name == "/w:t") inText = false;
             else if (name == "/w:p" || name == "w:br" || name == "w:cr") out.text += '\n';
+            else if (name == "w:nobreakhyphen") out.text += '-';
             else if (name == "w:tab" || name == "/w:tc") out.text += ' ';
             return next;
         });
@@ -343,7 +381,7 @@ std::string tidy(std::string_view s) {
         blanks = breaks = 0;
         static constexpr const char* kLigatures[] = {"ff", "fi", "fl", "ffi", "ffl"};
         if (c >= 0xFB00 && c <= 0xFB04) out += kLigatures[c - 0xFB00];
-        else uni::append(out, c);
+        else uni::append(out, c == 0x2010 || c == 0x2011 ? U'-' : c);
     }
     return out;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Downloads public search benchmarks from the BEIR collection, for `vaultsearch eval --beir`.
+"""Downloads public search benchmarks from the BEIR collection, for `vaultsearch beir`.
 
     python tools/fetch_beir.py [--to beir] [scifact nfcorpus fiqa]
 

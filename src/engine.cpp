@@ -249,8 +249,10 @@ Mode parseMode(std::string_view s) {
 }
 const char* modeName(Mode m) { return m == Mode::Hybrid ? "hybrid" : m == Mode::Keyword ? "keyword" : "semantic"; }
 
-bool isWeakMatch(const std::vector<Hit>& hits) {
-    return std::none_of(hits.begin(), hits.end(), [](const Hit& h) { return h.semantic >= 0.19 || h.coverage >= 0.5; });
+bool isWeakMatch(const std::vector<Hit>& hits, const Glossary::Match& match) {
+    constexpr double kEnough = 0.19;
+    return std::none_of(hits.begin(), hits.end(),
+                        [&](const Hit& h) { return (h.semantic >= kEnough && match.own >= kEnough) || h.coverage >= 0.5; });
 }
 
 SearchEngine::SearchEngine(std::shared_ptr<const Embedder> model, std::shared_ptr<const Index> index, ThreadPool& pool)
@@ -263,7 +265,9 @@ std::vector<Hit> SearchEngine::search(const AccessContext& who, std::string_view
                                       Glossary::Match* match) const {
     if (query.size() > SearchOptions::kMaxQueryBytes) throw Error("query is too long");
     if (!uni::isValidUtf8(query)) throw Error("query is not valid UTF-8");
-    if (query.find_first_not_of(" \t\r\n") == std::string_view::npos) return {};
+    bool words = false;
+    for (size_t i = 0; i < query.size();) words |= uni::isAlnum(uni::next(query, i));
+    if (!words) return {};
     const AuthorizedView view(*index_, who);
     std::vector<float> vec;
     if (opt.mode != Mode::Keyword) vec = questionVector(view, query, match);
@@ -280,7 +284,8 @@ std::vector<float> SearchEngine::questionVector(const AuthorizedView& view, std:
     nearest.mode = Mode::Semantic;
     nearest.limit = 1;
     const auto hits = search(view, {}, vec, nearest);
-    Glossary::link(vec, m, hits.empty() ? 0 : hits[0].semantic);
+    m.own = hits.empty() ? 0 : hits[0].semantic;
+    Glossary::link(vec, m, m.own);
     if (match) *match = m;
     return vec;
 }
@@ -398,14 +403,18 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
     if (judge) {
         size_t n = 0;
         while (n < std::min(docs.size(), kCandidates) && docs[n].score > docs[0].score - kSecondLook) ++n;
-        if (n > 1)
-            pool_.parallelFor(n, [&](size_t i) {
+        if (n > 1) {
+            std::vector<std::string> texts;
+            for (size_t i = 0; i < n; ++i) {
                 const Shard& sh = *shards[docs[i].shard];
                 const Document& d = sh.doc(docs[i].doc);
                 Passage p = sh.passage(docs[i].passage);
                 if (p.end == 0) p = sh.passage(sh.firstPassage(docs[i].doc));
-                docs[i].score += kSecondLook * judge->answers(query, d.title + ". " + d.summary + " " + d.text.substr(p.begin, p.end - p.begin), &pool_);
-            });
+                texts.push_back(d.title + ". " + d.summary + " " + d.text.substr(p.begin, p.end - p.begin));
+            }
+            const std::vector<double> answers = judge->answers(query, texts, &pool_);
+            for (size_t i = 0; i < n; ++i) docs[i].score += kSecondLook * answers[i];
+        }
         keepBest(docs);
     }
     if (docs.size() > wanted) docs.resize(wanted);

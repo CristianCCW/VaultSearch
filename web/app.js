@@ -82,11 +82,12 @@ async function login(user, password) {
 }
 
 async function search(limit = PAGE, query = $("query").value.trim()) {
+  const before = limit > PAGE ? $("results").children.length : 0;  // "Show more" keeps what is there
   if (!query) return;
   const mode = document.querySelector("input[name=mode]:checked").value;
   const mine = ++latest;
   $("suggestions").hidden = true;
-  $("more").hidden = true;
+  if (!before) $("more").hidden = true;
   $("status").textContent = "Searching…";
   $("related").textContent = "";
   try {
@@ -96,6 +97,7 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
     asked = query;
     $("more").hidden = results.length < limit || limit >= MOST;
     $("results").replaceChildren(...results.map(row));
+    if (before) $("results").children[before]?.querySelector("button").focus();
     $("status").textContent = results.length
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
@@ -150,6 +152,7 @@ async function audit() {
     const { status, records } = await call("/api/audit");
     if (mine !== latest) return;
     only("audit");
+    $("audit-title").focus();
     $("audit-status").textContent = status.intact
       ? `Verified: all ${status.records} records are intact. The newest ${records.length} are shown.`
       : status.problem;
@@ -171,7 +174,7 @@ $("more").addEventListener("click", () => search(Math.min(MOST, shown + 2 * PAGE
 document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", () => search()));
 $("logout").addEventListener("click", async () => { try { await call("/api/logout", {}); } catch { /* signed out here anyway */ } showLogin(); });
 $("audit-open").addEventListener("click", audit);
-$("audit-close").addEventListener("click", () => only("search"));
+$("audit-close").addEventListener("click", () => { only("search"); $("audit-open").focus(); });
 $("doc-close").addEventListener("click", () => $("doc").close());
 
 $("doc").addEventListener("click", (e) => { if (e.target === $("doc")) $("doc").close(); });  // click outside
@@ -181,7 +184,7 @@ document.addEventListener("keydown", (e) => {  // "/" jumps to the search box
   $("query").select();
 });
 
-$("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
+const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
   const b = el("button", q);
   b.type = "button";
   b.addEventListener("click", () => { $("query").value = q; search(); });
@@ -192,6 +195,10 @@ $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
   try {
     const demo = await call("/api/demo");
     $("demo").hidden = !demo.enabled;
+    if (demo.enabled) {  // they fit the demo documents only
+      offerExamples();
+      $("query").placeholder = "Ask a question or type an identifier such as AC-2(1)";
+    }
     $("demo-list").replaceChildren(...demo.users.map((u) => {
       const li = el("li"), b = el("button", u.display);
       b.type = "button";

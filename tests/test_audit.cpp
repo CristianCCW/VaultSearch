@@ -102,6 +102,44 @@ TEST_CASE("a write interrupted by a crash is cleaned up") {
     CHECK(AuditLog(t.path, key).verify().records == 4);
 }
 
+TEST_CASE("a vault still opens after a crash at any point of writing to the log") {
+    TempDir t;
+    const fs::path dir = t.path / "v", log = dir / "audit.log", head = dir / "audit.head";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf);
+    const auto use = [&] {  // reads first, then writes, as every command does
+        Vault v(dir, kPass);
+        v.updatePolicy([](Policy& p) { p.addRole("r" + std::to_string(p.serialize().size())); });
+        v.audit().append("a", "b");
+    };
+    // The record is written, the counter is not.
+    const Bytes before = readFile(head);
+    Vault(dir, kPass).audit().append("a", "b");
+    writeFileAtomic(head, before);
+    use();
+    for (const Bytes& torn : {Bytes{200}, Bytes{200, 0, 0, 0, 1, 2, 3}, Bytes(500)}) {
+        appendFileDurable(log, torn);
+        const uint64_t kept = fs::file_size(log) - torn.size();
+        CHECK_NOTHROW(Vault(dir, kPass).audit().verify());
+        CHECK(fs::file_size(log) == kept);
+        appendFileDurable(log, torn);
+        CHECK_NOTHROW(use());
+    }
+}
+
+TEST_CASE("a former passphrase cannot be brought back") {
+    TempDir t;
+    const fs::path dir = t.path / "v";
+    Vault::create(dir, kPass, Digest{}, 4, kFastKdf);
+    const Bytes old = readFile(dir / "vault.json");
+    Vault(dir, kPass).changePassphrase("another long passphrase");
+    const Bytes now = readFile(dir / "vault.json");
+    CHECK_NOTHROW(Vault(dir, "another long passphrase").loadPolicy());
+    writeFileAtomic(dir / "vault.json", old);
+    CHECK_THROWS_AS(Vault(dir, kPass).loadPolicy(), Error);
+    writeFileAtomic(dir / "vault.json", now);
+    CHECK_NOTHROW(Vault(dir, "another long passphrase").loadPolicy());
+}
+
 TEST_CASE("an older copy of a vault file is refused") {
     TempDir t;
     fs::path dir = t.path / "v";

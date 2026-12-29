@@ -176,69 +176,86 @@ void Bert::Table::addRow(size_t row, std::vector<float>::iterator out, size_t n)
     for (size_t i = 0; i < n; ++i) out[static_cast<ptrdiff_t>(i)] += scale[row] * static_cast<float>(c[i]);
 }
 
-void Bert::apply(const Dense& d, const simd::QuantizedRows& x, float* out, ThreadPool* pool) const {
-    const size_t parts = pool ? std::min<size_t>(pool->threads(), 8) : 1;
-    const size_t step = (d.w.n / parts + simd::kPanel - 1) / simd::kPanel * simd::kPanel;
-    forEach(pool, (d.w.n + step - 1) / step, [&](size_t i) {
-        simd::matmulColumns(x, d.w, d.b.data(), out, d.w.n, i * step, std::min(d.w.n, (i + 1) * step));
-    });
+void Bert::apply(const Dense& d, const simd::QuantizedRows& x, float* out) const {
+    simd::matmulColumns(x, d.w, d.b.data(), out, d.w.n, 0, d.w.n);
 }
 
 void Bert::normalize(const Norm& n, float* x, size_t rows) const {
     for (size_t t = 0; t < rows; ++t) simd::layerNorm(x + t * hidden_, n.scale.data(), n.shift.data(), hidden_);
 }
 
-std::vector<float> Bert::run(const std::vector<int32_t>& ids, size_t second, ThreadPool* pool) const {
-    const size_t T = ids.size(), H = hidden_, dh = H / heads_;
-    std::vector<float> x(T * H), y(T * H), up(T * ffn_), q(T * H), k(T * H), v(T * H);
-    struct HeadScratch {
-        std::vector<float> kt, att;
-        simd::PackedMatrix pk, pv;
+// Only attention mixes tokens, and only those of one text. Everything else works on the rows of
+// all texts together, in blocks that are small enough for the cache and spread evenly over threads.
+std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, ThreadPool* pool) const {
+    constexpr size_t kRows = 24;
+    const size_t H = hidden_, dh = H / heads_;
+    std::vector<size_t> start{0};  // the first row of each text
+    for (const Input& in : texts) start.push_back(start.back() + in.ids.size());
+    size_t rows = start.back();
+    if (rows < 2 * kRows) pool = nullptr;  // waking other threads would take longer than the work
+    const auto forRows = [&](const auto& fn) {
+        forEach(pool, (rows + kRows - 1) / kRows, [&](size_t i) { fn(i * kRows, std::min(kRows, rows - i * kRows)); });
     };
-    std::vector<HeadScratch> scratch(heads_);
-    simd::QuantizedRows rows;
-    for (size_t t = 0; t < T; ++t) {
-        const auto row = x.begin() + static_cast<ptrdiff_t>(t * H);
-        std::copy_n(typeEmb_.begin() + static_cast<ptrdiff_t>(t < second ? 0 : H), H, row);
-        wordEmb_.addRow(static_cast<size_t>(ids[t]), row, H);
-        posEmb_.addRow(t, row, H);
-    }
-    normalize(embNorm_, x.data(), T);
+
+    std::vector<float> x(rows * H), q(rows * H), k(rows * H), v(rows * H), ctx(rows * H);
+    for (size_t i = 0; i < texts.size(); ++i)
+        for (size_t t = 0; t < texts[i].ids.size(); ++t) {
+            const auto row = x.begin() + static_cast<ptrdiff_t>((start[i] + t) * H);
+            std::copy_n(typeEmb_.begin() + static_cast<ptrdiff_t>(t < texts[i].second ? 0 : H), H, row);
+            wordEmb_.addRow(static_cast<size_t>(texts[i].ids[t]), row, H);
+            posEmb_.addRow(t, row, H);
+        }
+    normalize(embNorm_, x.data(), rows);
 
     const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
     for (const Layer& l : layers_) {
-        rows.assign(x.data(), T, H);
-        apply(l.q, rows, q.data(), pool);
-        apply(l.k, rows, k.data(), pool);
-        apply(l.v, rows, v.data(), pool);
-        std::vector<float>& ctx = up;  // scratch: ffn_ >= hidden_ is not assumed
-        ctx.resize(T * std::max(ffn_, H));
-        forEach(pool, heads_, [&](size_t h) {
-            auto& [kt, att, pk, pv] = scratch[h];
-            kt.resize(T * dh);
-            att.resize(T * T);
-            for (size_t t = 0; t < T; ++t)
-                for (size_t i = 0; i < dh; ++i) kt[i * T + t] = scale * k[t * H + h * dh + i];
-            pk.pack(kt.data(), dh, T, T);
-            simd::matmul(&q[h * dh], H, T, pk, att.data(), T);
-            for (size_t t = 0; t < T; ++t) simd::softmax(&att[t * T], T);
-            pv.pack(&v[h * dh], T, dh, H);
-            simd::matmul(att.data(), T, T, pv, &ctx[h * dh], H);
+        forRows([&](size_t r, size_t n) {
+            simd::QuantizedRows in;
+            in.assign(&x[r * H], n, H);
+            apply(l.q, in, &q[r * H]);
+            apply(l.k, in, &k[r * H]);
+            apply(l.v, in, &v[r * H]);
         });
-        rows.assign(ctx.data(), T, H);
-        apply(l.attnOut, rows, y.data(), pool);
-        simd::addInPlace(x.data(), y.data(), T * H);
-        normalize(l.attnNorm, x.data(), T);
-
-        rows.assign(x.data(), T, H);
-        apply(l.up, rows, up.data(), pool);
-        simd::gelu(up.data(), T * ffn_);
-        rows.assign(up.data(), T, ffn_);
-        apply(l.down, rows, y.data(), pool);
-        simd::addInPlace(x.data(), y.data(), T * H);
-        normalize(l.outNorm, x.data(), T);
+        // Nothing reads the other rows after the last layer, so only the first of each text is finished.
+        const bool shorten = firstOnly && &l == &layers_.back();
+        forEach(pool, texts.size() * heads_, [&](size_t i) {
+            const size_t text = i / heads_, h = i % heads_, T = texts[text].ids.size(), at = start[text] * H + h * dh;
+            const size_t wanted = shorten ? 1 : T;
+            std::vector<float> kt(T * dh), att(wanted * T);
+            simd::PackedMatrix pk, pv;
+            for (size_t t = 0; t < T; ++t)
+                for (size_t j = 0; j < dh; ++j) kt[j * T + t] = scale * k[at + t * H + j];
+            pk.pack(kt.data(), dh, T, T);
+            simd::matmul(&q[at], H, wanted, pk, att.data(), T);
+            for (size_t t = 0; t < wanted; ++t) simd::softmax(&att[t * T], T);
+            pv.pack(&v[at], T, dh, H);
+            simd::matmul(att.data(), T, wanted, pv, &ctx[at], H);
+        });
+        if (shorten) {
+            rows = texts.size();
+            for (size_t i = 0; i < rows; ++i) {
+                std::copy_n(&x[start[i] * H], H, &x[i * H]);
+                std::copy_n(&ctx[start[i] * H], H, &ctx[i * H]);
+            }
+            x.resize(rows * H);
+        }
+        forRows([&](size_t r, size_t n) {
+            simd::QuantizedRows in;
+            std::vector<float> y(n * H), up(n * ffn_);
+            float* const to = &x[r * H];
+            in.assign(&ctx[r * H], n, H);
+            apply(l.attnOut, in, y.data());
+            simd::addInPlace(to, y.data(), n * H);
+            normalize(l.attnNorm, to, n);
+            in.assign(to, n, H);
+            apply(l.up, in, up.data());
+            simd::gelu(up.data(), n * ffn_);
+            in.assign(up.data(), n, ffn_);
+            apply(l.down, in, y.data());
+            simd::addInPlace(to, y.data(), n * H);
+            normalize(l.outNorm, to, n);
+        });
     }
-
     return x;
 }
 
@@ -269,7 +286,7 @@ std::vector<float> Encoder::embed(std::string_view text, ThreadPool* pool) const
     ids.push_back(tok_.sep());
 
     const size_t T = ids.size(), H = hidden_;
-    const std::vector<float> x = run(ids, T, pool);
+    const std::vector<float> x = run({{std::move(ids), T}}, false, pool);
     std::vector<float> mean(H), out(out_);
     for (size_t t = 0; t < T; ++t) simd::addInPlace(mean.data(), &x[t * H], H);
     for (float& f : mean) f /= static_cast<float>(T);
@@ -293,22 +310,30 @@ PairModel::PairModel(const std::filesystem::path& file) {
     if (r.remaining()) throw Error("model file has trailing data");
 }
 
-double PairModel::answers(std::string_view question, std::string_view text, ThreadPool* pool) const {
-    std::vector<int32_t> ids = tok_.tokenize(question), more = tok_.tokenize(text);
-    ids.resize(std::min(ids.size(), maxSeq_ / 2));
-    more.resize(std::min(more.size(), maxSeq_ - 3 - ids.size()));
-    ids.insert(ids.begin(), tok_.cls());
-    ids.push_back(tok_.sep());
-    const size_t second = ids.size();
-    ids.insert(ids.end(), more.begin(), more.end());
-    ids.push_back(tok_.sep());
+std::vector<double> PairModel::answers(std::string_view question, const std::vector<std::string>& texts, ThreadPool* pool) const {
+    std::vector<int32_t> start = tok_.tokenize(question);
+    start.resize(std::min(start.size(), maxSeq_ / 2));
+    start.insert(start.begin(), tok_.cls());
+    start.push_back(tok_.sep());
+    std::vector<Input> pairs;
+    for (const std::string& text : texts) {
+        std::vector<int32_t> ids = start, more = tok_.tokenize(text);
+        more.resize(std::min(more.size(), maxSeq_ - 1 - start.size()));
+        ids.insert(ids.end(), more.begin(), more.end());
+        ids.push_back(tok_.sep());
+        pairs.push_back({std::move(ids), start.size()});
+    }
 
-    const std::vector<float> x = run(ids, second, pool);
+    const std::vector<float> x = run(pairs, true, pool);
+    std::vector<double> out;
     std::vector<float> pooled(hidden_);
-    simd::matmul(x.data(), hidden_, 1, pooler_, pooled.data(), hidden_);
-    double sum = headShift_;
-    for (size_t i = 0; i < hidden_; ++i) sum += std::tanh(pooled[i] + poolerShift_[i]) * head_[i];
-    return 1 / (1 + std::exp(-sum));
+    for (size_t p = 0; p < pairs.size(); ++p) {
+        simd::matmul(&x[p * hidden_], hidden_, 1, pooler_, pooled.data(), hidden_);
+        double sum = headShift_;
+        for (size_t i = 0; i < hidden_; ++i) sum += std::tanh(pooled[i] + poolerShift_[i]) * head_[i];
+        out.push_back(1 / (1 + std::exp(-sum)));
+    }
+    return out;
 }
 
 Embedder::Embedder(const std::filesystem::path& source) {

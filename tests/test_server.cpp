@@ -79,7 +79,7 @@ TEST_CASE("nothing is available without signing in") {
     CHECK(b.post("/api/search", {{"query", "password"}})->status == 401);
     CHECK(b.post("/api/document", {{"id", "MD-POL-001"}})->status == 401);
     CHECK(b.get("/api/audit")->status == 401);
-    b.headers.emplace("Cookie", "vs_session=" + std::string(64, 'a'));
+    b.headers.emplace("Cookie", "vs_session_" + std::to_string(s.port) + "=" + std::string(64, 'a'));
     CHECK(b.post("/api/search", {{"query", "password"}})->status == 401);
     CHECK(json::parse(b.get("/api/demo")->body)["password"] == "");  // demo mode is off
     CHECK(b.get("/")->status == 200);
@@ -180,6 +180,16 @@ TEST_CASE("revoked rights and passwords take effect at once") {
     CHECK(c.post("/api/logout", json::object())->status == 200);
     c.headers.emplace("Cookie", old);
     CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
+}
+
+TEST_CASE("two servers never share a port") {
+    Running s;
+    ServerOptions opt;
+    opt.port = s.port;
+    std::function<void()> stop;
+    opt.onStopper = [&](auto f) { stop = f; };
+    opt.onReady = [&](int) { std::thread(stop).detach(); };  // only if it wrongly starts
+    CHECK_THROWS_AS(serve(*s.vault, model(), s.pool, opt), Error);
 }
 
 TEST_CASE("stopping the server is safe at any moment") {

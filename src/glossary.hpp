@@ -25,6 +25,7 @@ public:
         const std::vector<float>* vector = nullptr;  // of the terms, weighted like a question
         double similarity = 0;                       // of the closest phrase to the question
         double weight = 0;                           // how strongly the entry applies, 0..1
+        double own = 1;                              // the best similarity of a readable document to the question itself
         std::string shown() const { return terms && weight >= 0.2 ? *terms : ""; }  // worth telling the user about
     };
     Match closest(const std::vector<float>& question, const Embedder& model) const;

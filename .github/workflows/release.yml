@@ -12,7 +12,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, name: Windows-x64, program: build/Release/vaultsearch.exe }
-          - { os: ubuntu-24.04, name: Linux-x64, program: build/vaultsearch }
+          # An older system, so that the program also starts on systems from 2022 on.
+          - { os: ubuntu-22.04, name: Linux-x64, program: build/vaultsearch, options: -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: cmake -S . -B build
+      - run: cmake -S . -B build ${{ matrix.options }}
       - run: cmake --build build --config Release --parallel 4
       - run: ctest --test-dir build -C Release --output-on-failure --parallel 2
       - name: Collect the package
@@ -30,6 +31,7 @@ jobs:
           out="VaultSearch-${{ matrix.name }}"
           mkdir "$out"
           cp -r ${{ matrix.program }} README.md LICENSE licenses models data docs "$out/"
+          for part in httplib json monocypher; do mkdir -p "$out/third_party/$part"; cp third_party/$part/LICEN* "$out/third_party/$part/"; done
           if [ "$RUNNER_OS" = Windows ]; then
             cp "packaging/Start demo.bat" "$out/"
             7z a "$out.zip" "$out" > /dev/null

@@ -404,7 +404,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
                 const Document& d = sh.doc(docs[i].doc);
                 Passage p = sh.passage(docs[i].passage);
                 if (p.end == 0) p = sh.passage(sh.firstPassage(docs[i].doc));
-                docs[i].score += kSecondLook * judge->answers(query, d.title + ". " + d.summary + " " + d.text.substr(p.begin, p.end - p.begin));
+                docs[i].score += kSecondLook * judge->answers(query, d.title + ". " + d.summary + " " + d.text.substr(p.begin, p.end - p.begin), &pool_);
             });
         keepBest(docs);
     }

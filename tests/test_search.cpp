@@ -168,6 +168,32 @@ TEST_CASE("ingest adds, updates, reuses vectors and validates") {
     CHECK(v.loadIndex(pool)->docCount() == 2);
 }
 
+TEST_CASE("a running import does not hold up a change of rights, and copes with other changes") {
+    TempDir t;
+    Vault::create(t.path / "v", kPass, model()->digest(), model()->dim(), kFastKdf);
+    Vault v(t.path / "v", kPass), other(t.path / "v", kPass);
+    v.updatePolicy(addDemoPolicy);
+    ThreadPool pool(2);
+    const Acl open{Level::Public, {"*"}, {}};
+    const Document a{"a", "Alpha", "", "first text", open}, b{"b", "Beta", "", "second text", open};
+    int calls = 0;
+    // The progress report comes while vectors are computed. Waiting for a lock there would never end.
+    const auto r = ingest(v, *model(), pool, {a, b}, [&](size_t, size_t total) {
+        CHECK(total == 2);
+        if (calls++) return;
+        other.updatePolicy([](Policy& p) { p.setDisabled("maya.chen", true); });
+        ThreadPool one(1);
+        ingest(other, *model(), one, {{"b", "Beta", "", "written meanwhile", open}, {"c", "Gamma", "", "third text", open}});
+    });
+    CHECK(calls == 2);
+    CHECK((r.added == 1 && r.updated == 1));
+    CHECK_THROWS_AS(v.loadPolicy().actAs("maya.chen"), Error);
+    const auto index = v.loadIndex(pool);
+    CHECK(index->docCount() == 3);
+    CHECK(index->extract("b")->doc.text == "second text");  // the import finished last
+    CHECK(index->extract("b")->vectors == embedDocument(b, *model(), nullptr).vectors);
+}
+
 TEST_CASE("changing an index gives the same index as building it afresh") {
     ThreadPool pool(3);
     const size_t dim = model()->dim();

@@ -4,6 +4,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <span>
 
 #include "extract.hpp"
 #include "json.hpp"
@@ -16,6 +17,7 @@ namespace vs {
 namespace {
 
 constexpr uintmax_t kMaxFileSize = 256 << 20;
+constexpr size_t kImportPart = 2000;  // documents
 
 void checkDocument(const Document& d) {
     auto printable = [](const std::string& s) {
@@ -127,7 +129,7 @@ std::vector<EmbeddedDocument> embedAll(std::vector<Document> docs, const Embedde
 IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::vector<Document> docs,
                     const Progress& progress, const VectorCache* cache) {
     Policy policy = vault.loadPolicy();
-    std::set<std::string_view> ids;
+    std::set<std::string> ids;
     for (auto& d : docs) {
         if (!ids.insert(d.id).second) throw Error("document id appears twice: " + d.id);
         try {
@@ -137,40 +139,91 @@ IngestResult ingest(Vault& vault, const Embedder& model, ThreadPool& pool, std::
         }
     }
     IngestResult res;
-    vault.updateIndex(pool, [&](const Index& old) -> std::shared_ptr<const Index> {
-        const bool sameModel = old.modelDigest() == model.digest();
-        std::vector<EmbeddedDocument> put;
+    const auto sameText = [](const Document& x, const Document& y) {
+        return x.title == y.title && x.text == y.text && x.summary == y.summary;
+    };
+    // Computing vectors takes most of the time and happens before the vault is locked: a long
+    // import must not hold up someone who is taking rights away from a user.
+    std::map<std::string, EmbeddedDocument> ready;
+    const auto prepare = [&](const Index& now, std::span<const Document> part, const Progress& show) {
         std::vector<Document> todo;
-        std::vector<std::string> changed;
-        for (auto& d : docs) {
-            d.acl.normalize();
-            auto now = old.extract(d.id);
-            const bool sameText = now && sameModel && now->doc.title == d.title && now->doc.text == d.text &&
-                                  now->doc.summary == d.summary;
-            if (sameText && now->doc.acl == d.acl && now->doc.source == d.source) {
-                ++res.unchanged;
-                continue;
-            }
-            ++(now ? res.updated : res.added);
-            changed.push_back(d.id);
-            if (sameText) {
-                now->doc = d;
-                put.push_back(std::move(*now));
-            } else {
-                todo.push_back(d);
-            }
+        for (auto& d : part) {
+            const auto old = now.extract(d.id);
+            if (!old || !sameText(old->doc, d)) todo.push_back(d);
         }
-        if (!sameModel)  // a new model invalidates every stored vector
-            for (auto& e : old.exportAll())
-                if (!ids.contains(e.doc.id)) todo.push_back(std::move(e.doc));
-        res.embedded = todo.size();
-        for (auto& e : embedAll(std::move(todo), model, pool, progress, cache)) put.push_back(std::move(e));
-        json detail = {{"added", res.added}, {"updated", res.updated}, {"unchanged", res.unchanged}};
-        if (changed.size() <= 1000) detail["ids"] = changed;
-        auto next = sameModel ? old.with(std::move(put), {}, pool) : Index::build(std::move(put), model.dim(), model.digest(), pool);
-        vault.audit().append("operator", "index.ingest", detail.dump());
-        return next;
-    });
+        ready.clear();
+        for (auto& e : embedAll(std::move(todo), model, pool, show, cache)) {
+            std::string id = e.doc.id;
+            ready.emplace(std::move(id), std::move(e));
+            ++res.embedded;
+        }
+    };
+    const auto store = [&](std::span<const Document> part, size_t unchanged, const Progress& show) {
+        IngestResult r;
+        vault.updateIndex(pool, [&](const Index& old) -> std::shared_ptr<const Index> {
+            const bool sameModel = old.modelDigest() == model.digest();
+            r.unchanged = unchanged;
+            std::vector<EmbeddedDocument> put;
+            std::vector<Document> todo;
+            std::vector<std::string> changed;
+            for (auto& d : part) {
+                auto now = old.extract(d.id);
+                const bool known = now && sameModel && sameText(now->doc, d);
+                if (known && now->doc.acl == d.acl && now->doc.source == d.source) {
+                    ++r.unchanged;
+                    continue;
+                }
+                ++(now ? r.updated : r.added);
+                changed.push_back(d.id);
+                if (known) {
+                    now->doc = d;
+                    put.push_back(std::move(*now));
+                } else if (const auto it = ready.find(d.id); it != ready.end()) {
+                    put.push_back(std::move(it->second));
+                } else {
+                    todo.push_back(d);
+                }
+            }
+            if (!sameModel)  // a new model invalidates every stored vector
+                for (auto& e : old.exportAll())
+                    if (!ids.contains(e.doc.id)) todo.push_back(std::move(e.doc));
+            res.embedded += todo.size();
+            for (auto& e : embedAll(std::move(todo), model, pool, show, cache)) put.push_back(std::move(e));
+            json detail = {{"added", r.added}, {"updated", r.updated}, {"unchanged", r.unchanged}};
+            if (changed.size() <= 1000) detail["ids"] = changed;
+            auto next = sameModel ? old.with(std::move(put), {}, pool) : Index::build(std::move(put), model.dim(), model.digest(), pool);
+            vault.audit().append("operator", "index.ingest", detail.dump());
+            return next;
+        });
+        res.added += r.added;
+        res.updated += r.updated;
+        res.unchanged += r.unchanged;
+    };
+
+    for (auto& d : docs) d.acl.normalize();
+    auto index = vault.loadIndex(pool);
+    if (index->modelDigest() != model.digest()) {
+        store(docs, 0, progress);
+        return res;
+    }
+    std::vector<Document> changed;
+    size_t unchanged = 0;
+    for (auto& d : docs) {
+        const auto now = index->extract(d.id);
+        if (now && sameText(now->doc, d) && now->doc.acl == d.acl && now->doc.source == d.source) ++unchanged;
+        else changed.push_back(std::move(d));
+    }
+    // Stored in parts, so that an import that is interrupted can go on where it stopped.
+    const std::span<const Document> all(changed);
+    size_t begin = 0;
+    do {
+        const auto part = all.subspan(begin, std::min(kImportPart, all.size() - begin));
+        const Progress show = !progress ? progress : [&](size_t done, size_t) { progress(begin + done, all.size()); };
+        if (begin > 0) index = vault.loadIndex(pool);
+        prepare(*index, part, show);
+        store(part, begin == 0 ? unchanged : 0, show);
+        begin += part.size();
+    } while (begin < all.size());
     return res;
 }
 

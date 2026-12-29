@@ -293,7 +293,7 @@ PairModel::PairModel(const std::filesystem::path& file) {
     if (r.remaining()) throw Error("model file has trailing data");
 }
 
-double PairModel::answers(std::string_view question, std::string_view text) const {
+double PairModel::answers(std::string_view question, std::string_view text, ThreadPool* pool) const {
     std::vector<int32_t> ids = tok_.tokenize(question), more = tok_.tokenize(text);
     ids.resize(std::min(ids.size(), maxSeq_ / 2));
     more.resize(std::min(more.size(), maxSeq_ - 3 - ids.size()));
@@ -303,7 +303,7 @@ double PairModel::answers(std::string_view question, std::string_view text) cons
     ids.insert(ids.end(), more.begin(), more.end());
     ids.push_back(tok_.sep());
 
-    const std::vector<float> x = run(ids, second, nullptr);
+    const std::vector<float> x = run(ids, second, pool);
     std::vector<float> pooled(hidden_);
     simd::matmul(x.data(), hidden_, 1, pooler_, pooled.data(), hidden_);
     double sum = headShift_;

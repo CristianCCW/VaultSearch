@@ -39,6 +39,8 @@ TEST_CASE("the second-look model matches the reference implementation") {
         CAPTURE(c.dump().substr(0, 80));
         const double got = model()->secondLook()->answers(c["question"].get<std::string>(), c["text"].get<std::string>());
         CHECK(std::abs(got - c["answers"].get<double>()) < 0.03);
+        ThreadPool pool(3);  // sharing the work between threads gives the same bits
+        CHECK(got == model()->secondLook()->answers(c["question"].get<std::string>(), c["text"].get<std::string>(), &pool));
     }
     TempDir t;
     Bytes b = readFile(kRoot / "models/second-look.pair");

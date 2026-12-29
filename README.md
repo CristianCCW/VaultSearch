@@ -161,7 +161,7 @@ The glossary is deliberately careful. An earlier design that always followed the
 | Import the demo corpus (1,285 documents) without the included vectors | 313 s | 16 s |
 | One passage of 160 tokens, one core | 645 ms | 38 ms |
 | One question through the language models, one core | 62 ms | 2.5 ms |
-| Complete web request, median | 28 ms | about 20 ms, of which the second look takes most |
+| Complete web request, median | 28 ms | about 14 ms, of which the second look takes most |
 | Memory of the running demo | 285 MB | 158 MB |
 
 CPUs with AVX2 but without VNNI take about twice as long per passage. Adding one document to a vault of 11,000 takes 1.2 seconds, most of it for unlocking, loading and saving the vault. Only new and changed documents are processed.
@@ -190,7 +190,7 @@ vaultsearch ingest records.jsonl
 vaultsearch serve
 ```
 
-A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
+A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`. Files that were deleted from the folder stay in the vault until you `remove` them.
 
 Each line of a `.jsonl` file is one document. The access fields are required, and a misspelled field or role stops the import:
 
@@ -213,7 +213,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-78 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. For this version the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+79 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. For this version the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

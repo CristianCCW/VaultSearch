@@ -116,7 +116,7 @@ class PairModel : public Bert {
 public:
     explicit PairModel(const std::filesystem::path& modelFile);
     // 0 (no) to 1 (yes). A long text is cut at the end, a long question to half the input. Thread-safe.
-    double answers(std::string_view question, std::string_view text) const;
+    double answers(std::string_view question, std::string_view text, ThreadPool* pool = nullptr) const;
 
 private:
     simd::PackedMatrix pooler_;

@@ -1,18 +1,20 @@
-# VaultSearch
+# VaultSearch | Offline document search in C++20
 
 [![CI](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml)
 [![Quality](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml)
 
-An offline search engine, written in C++20, that understands what a question means and only ever answers from documents the person asking is allowed to read.
+VaultSearch combines BM25 keyword ranking with transformer embeddings to search local documents. It keeps indexes separate by permission so restricted files cannot skew the ranking of visible results.
+
+**C++20 · CMake · Linux and Windows · GitHub Actions**
 
 ![The same question asked by an executive and by a contractor](docs/images/same-question.png)
 
-Ask "are we buying another company?" as an executive and the first answer is the confidential acquisition memo, although it shares almost no words with the question. Ask the same as a contractor and you get public material, with nothing to suggest that the memo exists.
+In the demo, an executive searching for “are we buying another company?” sees a confidential acquisition memo. A contractor asking the same question sees only public documents. The search and language models run locally in one process.
 
-Everything runs on one machine in one program: no Python, no model server, no network calls.
+## Evaluation
 
-- **Finds by meaning.** On three public benchmarks it ranks 8%, 17% and 54% better than keyword search (nDCG@10), without having been tuned on them.
-- **Hidden documents leave no trace in the results.** They changed 0 of 5,278 answers. In the usual design, which filters the results afterwards, they changed 5,242.
+- **Ranking quality.** Hybrid retrieval improved nDCG@10 over BM25 by 8% on SciFact, 17% on NFCorpus and 54% on FiQA. These benchmarks were held out of tuning.
+- **Access control.** Across 754 queries and seven user profiles, restricted files changed the returned documents or their order in **0 of 5,278 cases** with separate indexes and **812 cases** with post-filtering. Counting score-only changes raised the post-filtering total to 5,242.
 - **Reads real files.** PDF, Word, web pages and text, with parsers written for this project.
 - **Can be checked.** The main numbers come from commands in this repository. GitHub repeats the SciFact, NFCorpus and hidden-document measurements on every push.
 

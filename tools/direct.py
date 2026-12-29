@@ -36,6 +36,12 @@ def run(cmd):
     sp.run(cmd,check=True)
 def obj(f): return out/(Path(f).name+'.o')
 def compile_one(f):
+    if f=='desktop':
+        dest=out/'desktop.o'
+        if not dest.exists() or dest.stat().st_mtime<=max(stamp,Path('src/main.cpp').stat().st_mtime):
+            run(['g++','-std=c++20','-Isrc','-pthread','-isystem','third_party/monocypher','-isystem','third_party/json','-isystem','third_party/httplib',
+                 '-Wall','-Wextra','-DVS_DESKTOP','-DVS_VERSION="'+version+'"']+flags+['-c','src/main.cpp','-o',str(dest)])
+        return
     if obj(f).exists() and obj(f).stat().st_mtime>max(stamp,Path(f).stat().st_mtime): return
     args=['gcc'] if f.endswith('.c') else ['g++','-std=c++20','-Isrc','-pthread']
     for part in ['monocypher','json','httplib']+(['doctest'] if f in tests else []):
@@ -44,8 +50,9 @@ def compile_one(f):
     if f in tests: args+=['-DVS_SOURCE_DIR="'+root.as_posix()+'"']
     if f=='src/main.cpp': args+=['-DVS_VERSION="'+version+'"']
     run(args+flags+['-c',f,'-o',str(obj(f))])
-with ThreadPoolExecutor(5) as pool:
-    list(pool.map(compile_one,common+['src/main.cpp']+tests))
+with ThreadPoolExecutor(8) as pool:
+    list(pool.map(compile_one,common+['src/main.cpp','desktop']+tests))
 for name,files in [('vaultsearch',['src/main.cpp']),('vault_tests',tests)]:
     run(['g++','-static','-pthread','-o',str(out/(name+'.exe'))]+[str(obj(f)) for f in common+files]+['-lbcrypt','-lws2_32','-lshell32','-lole32'])
+run(['g++','-static','-pthread','-mwindows','-o',str(out/'VaultSearch Desktop.exe')]+[str(obj(f)) for f in common]+[str(out/'desktop.o')]+['-lbcrypt','-lws2_32','-lshell32','-lole32'])
 print('Direct MinGW build complete:', version)

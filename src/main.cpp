@@ -294,18 +294,20 @@ int run(const Args& a) {
         if (!fs::is_directory(root) || root == root.root_path()) throw Error("Choose a subfolder.");
         auto model = loadModel(a);
         const auto bucket = toHex(blake2b(PersonalLibrary::folderName(root)));
+#ifdef VS_DESKTOP
+        auto location = userStateDirectory() / "libraries" / bucket;
+#else
         auto location = fs::current_path() / "personal-vault" / bucket;
-        const bool fresh = !fs::exists(location / "vault.json");
-        if (a.words.size() == 1) std::cerr << "Selected folder: " << PersonalLibrary::folderName(root) << "\n";
-        if (!envVar("VAULTSEARCH_PASSPHRASE")) std::cerr << (fresh ? "New library. Choose a passphrase and repeat it. Input is hidden.\n"
-                            : "Existing library. Enter your passphrase to unlock it.\n");
-        auto password = passphrase(fresh);
-        if (fresh) Vault::create(location,password,model->digest(),model->dim());
-        Vault vault(location,password);
-        wipe(password);
-        if (!vault.loadPolicy().userNames().empty()) throw Error("Personal libraries cannot contain user accounts.");
+#endif
+        // The browser page asks for the passphrase. The variable is for tests and scripts.
+        std::shared_ptr<Vault> vault;
+        if (auto password = envVar("VAULTSEARCH_PASSPHRASE")) {
+            vault = PersonalLibrary::open(location,*password,*model,true);
+            wipe(*password);
+        }
         ServerOptions opt;
         opt.personalRoot = root;
+        opt.personalVault = location;
         opt.port = 0;
         std::array<uint8_t,32> nonce{};
         randomBytes(nonce);
@@ -314,12 +316,12 @@ int run(const Args& a) {
         opt.onReady = [code, open = a.has("--open")](int port) {
             auto url = "http://127.0.0.1:"+std::to_string(port)+"/#personal="+code;
             if (open) {
-                std::puts("Opening personal library. Close this console to stop the server.");
+                std::puts("Opening your library in the browser. Use Quit there to stop VaultSearch.");
                 std::fflush(stdout);
                 openInBrowser(url);
             } else std::cout << url << std::endl;
         };
-        serve(vault,model,pool,opt);
+        servePersonal(vault,model,pool,opt);
         return 0;
     }
 
@@ -529,8 +531,14 @@ int main(int argc, char** argv) {
         disableCoreDumps();
         auto args = utf8Args(argc, argv);
         if (!args.empty()) gProgram = u8path(args[0]);
+#ifdef VS_DESKTOP
+        if (args.size() < 2) args = {args.empty() ? std::string("VaultSearch") : args[0], "personal", "--open"};
+#endif
         return run(Args(args));
     } catch (const std::exception& e) {
+#ifdef VS_DESKTOP
+        showError(e.what());  // there is no console to print to
+#endif
         std::cerr << "error: " << forTerminal(e.what()) << "\n";
         return 1;
     }

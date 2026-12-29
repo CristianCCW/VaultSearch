@@ -279,6 +279,14 @@ std::optional<std::string> envVar(const char* name) {
 #endif
 }
 
+void showError(const std::string& message) {
+#ifdef _WIN32
+    MessageBoxW(nullptr, u8path(message).c_str(), L"VaultSearch", MB_OK | MB_ICONERROR);
+#else
+    std::cerr << message << "\n";
+#endif
+}
+
 void openInBrowser(const std::string& url) {
 #ifdef _WIN32
     ShellExecuteW(nullptr, L"open", std::filesystem::path(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -316,8 +324,9 @@ std::string forTerminal(std::string_view s) {
     return out;
 }
 
-std::string utcNow() {
-    std::time_t t = std::time(nullptr);
+std::string utcNow() { return utcTime(std::time(nullptr)); }
+
+std::string utcTime(std::time_t t) {
     std::tm tm{};
 #ifdef _WIN32
     gmtime_s(&tm, &t);

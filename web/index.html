@@ -13,6 +13,7 @@
   <span class="who"><span id="who-name"></span><span id="who-level" class="level"></span></span>
   <button id="audit-open" class="quiet" hidden>Audit log</button>
   <button id="logout" class="quiet">Sign out</button>
+  <button id="quit" class="quiet" hidden>Quit</button>
 </header>
 
 <main id="login" hidden>
@@ -31,6 +32,24 @@
     <p>Sign in as different people and ask the same question to see how the answers change.</p>
     <ul id="demo-list"></ul>
   </section>
+</main>
+
+<main id="setup" hidden>
+  <div class="eyebrow">VaultSearch · Personal library</div>
+  <h1 id="setup-title" tabindex="-1"></h1>
+  <p id="setup-lede" class="lede"></p>
+  <form id="setup-form">
+    <label for="passphrase">Passphrase</label>
+    <input id="passphrase" type="password" required maxlength="1024">
+    <div id="setup-new">
+      <label for="repeat">Repeat it</label>
+      <input id="repeat" type="password" autocomplete="new-password" maxlength="1024">
+      <label class="check"><input id="understood" type="checkbox"> I have stored it somewhere safe. Nobody can recover it, and without it this library cannot be opened.</label>
+    </div>
+    <button id="setup-go" type="submit"></button>
+    <p id="setup-error" class="error" role="alert"></p>
+  </form>
+  <p><button id="setup-quit" class="quiet">Quit VaultSearch</button></p>
 </main>
 
 <main id="search" hidden>
@@ -64,7 +83,7 @@
     <details id="inventory"><summary id="file-count">Indexed documents</summary><div id="files"></div></details>
     <details><summary>Limits and storage</summary>
       <small>Includes subfolders, skips links. Up to 16 MiB per file, 2 MiB extracted text per document and 64 MiB new text per batch. Extraction can miss text or formatting.</small>
-      <small>Under the launcher folder, personal-vault/&lt;folder hash&gt; stores indexed text, vectors, relative paths, file digests, dates and audit.log. Library changes log counts. Personal searches omit query text from this log. Launcher state is in build-direct/personal-state. Windows and other apps may keep their own history.</small>
+      <small>The index is an encrypted copy of the text of your files, with their relative paths, dates and digests. It stays on this computer in the VaultSearch data folder. The local log records library changes as counts, never your questions. Your files themselves are not encrypted. Windows, your browser and other apps may keep their own history.</small>
       <small>Missing files stay indexed. Removing an entry leaves originals and backups intact. A later refresh can add it again.</small>
     </details>
     </div>

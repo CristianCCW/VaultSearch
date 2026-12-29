@@ -1,6 +1,8 @@
 #include "helpers.hpp"
 #include "personal.hpp"
+#include <condition_variable>
 #include <fstream>
+#include "httplib.h"
 
 TEST_SUITE_BEGIN("personal");
 TEST_CASE("personal source verification reads the original bytes, not the indexed text") {
@@ -70,5 +72,217 @@ TEST_CASE("personal nested files require a supported type and a single regular n
     std::error_code ec;
     fs::create_hard_link(source,root/"Second.txt",ec);
     if (!ec) CHECK(state("North/Notes.MARKDOWN") == "choose a regular file without links");
+}
+
+namespace {
+// A personal server with a locked library, driven only over HTTP.
+struct Local {
+    TempDir tmp;
+    fs::path root, vault = tmp.path / "vault";
+    ThreadPool pool{2};
+    std::thread thread;
+    std::function<void()> stop;
+    std::atomic<bool> ended{false};
+    int port = 0;
+    std::string code = "launch-code", cookie;
+
+    explicit Local(ServerOptions opt = {}, bool ready = false) {
+        fs::create_directory(tmp.path / "docs");
+        root = fs::canonical(tmp.path / "docs");
+        if (ready) Vault::create(vault, kPass, model()->digest(), model()->dim(), kFastKdf);
+        std::mutex m;
+        std::condition_variable cv;
+        opt.port = 0;
+        opt.personalRoot = root;
+        opt.personalVault = vault;
+        opt.launchDigest = toHex(blake2b(code));
+        opt.onStopper = [&](auto s) { stop = s; };
+        opt.onReady = [&](int p) {
+            std::lock_guard lk(m);
+            port = p;
+            cv.notify_all();
+        };
+        thread = std::thread([this, opt] { servePersonal(nullptr, model(), pool, opt); ended = true; });
+        std::unique_lock lk(m);
+        cv.wait(lk, [&] { return port != 0; });
+        for (int i = 0; i < 100 && !httplib::Client("127.0.0.1", port).Get("/"); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    ~Local() {
+        stop();
+        thread.join();
+    }
+    int post(const std::string& path, const nlohmann::json& body, nlohmann::json* out = nullptr, httplib::Headers headers = {}) {
+        httplib::Client c("127.0.0.1", port);
+        c.set_read_timeout(60);
+        headers.emplace("Cookie", cookie);
+        auto r = c.Post(path, headers, body.dump(), "application/json");
+        if (!r) return 0;
+        if (r->has_header("Set-Cookie")) cookie = r->get_header_value("Set-Cookie").substr(0, r->get_header_value("Set-Cookie").find(';'));
+        if (out) *out = nlohmann::json::parse(r->body);
+        return r->status;
+    }
+    nlohmann::json me() {
+        httplib::Client c("127.0.0.1", port);
+        return nlohmann::json::parse(c.Get("/api/me", httplib::Headers{{"Cookie", cookie}})->body);
+    }
+    int start() { return post("/api/personal/start", {{"code", code}}); }
+    int unlock(const std::string& p) { return post("/api/personal/unlock", {{"passphrase", p}}); }
+};
+void put(const fs::path& p, const std::string& text) {
+    fs::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+}  // namespace
+
+TEST_CASE("a new library is set up only from the launched page, then locks and unlocks") {
+    Local s;
+    CHECK(s.me()["state"] == "new");
+    CHECK_FALSE(s.me().contains("folder"));
+    CHECK(s.unlock(kPass) == 401);  // some other local program must not choose the passphrase
+    CHECK_FALSE(fs::exists(s.vault));
+    CHECK(s.post("/api/personal/start", {{"code", "wrong"}}) == 401);
+    CHECK(s.start() == 200);
+    CHECK(s.start() == 401);  // the code works once
+    CHECK(s.me()["folder"] == "docs");
+    CHECK(s.post("/api/library", {{"action", "list"}}) == 423);
+    CHECK(s.post("/api/search", {{"query", "x"}}) == 423);
+    CHECK(s.unlock("too short") == 400);
+    put(s.vault / "policy.vault", "left by an interrupted setup");
+    CHECK(s.unlock(kPass) == 200);
+    CHECK(s.me()["state"] == "open");
+    put(s.root / "a.txt", "Copper lighthouse opens in May.");
+    CHECK(s.post("/api/library", {{"action", "import"}}) == 200);
+    const std::string old = s.cookie;
+    CHECK(s.post("/api/personal/lock", nlohmann::json::object()) == 200);
+    CHECK(s.me()["state"] == "locked");
+    s.cookie = old;  // a copied cookie does not survive the lock
+    CHECK(s.post("/api/search", {{"query", "lighthouse"}}) == 401);
+    CHECK(s.unlock("wrong passphrase, long enough") == 401);
+    CHECK(s.unlock(kPass) == 200);
+    nlohmann::json found;
+    CHECK(s.post("/api/search", {{"query", "lighthouse"}}, &found) == 200);
+    CHECK(found["results"][0]["id"] == "a.txt");
+    CHECK(found["results"][0]["modified"].get<std::string>().size() == 20);
+}
+TEST_CASE("guessing a personal passphrase is slowed down") {
+    Local s({}, true);
+    int refused = 0;
+    for (int i = 1; i <= 8 && !refused; ++i)
+        if (s.unlock("guess number " + std::to_string(i) + " of many") == 429) refused = i;
+    CHECK(refused >= 5);
+    CHECK(refused <= 6);
+    CHECK(s.unlock(kPass) == 429);
+}
+TEST_CASE("an unattended personal library locks itself, and later the process ends") {
+    ServerOptions opt;
+    opt.idleLimit = std::chrono::seconds(1);
+    opt.quitAfter = std::chrono::seconds(7);
+    Local s(opt, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    CHECK(s.me()["state"] == "open");
+    std::this_thread::sleep_for(std::chrono::milliseconds(3300));
+    CHECK(s.me()["state"] == "locked");
+    for (int i = 0; i < 120 && !s.ended; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(s.ended);
+}
+TEST_CASE("quit ends the process, but not for a stranger") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    const std::string mine = s.cookie;
+    s.cookie.clear();
+    CHECK(s.post("/api/personal/quit", nlohmann::json::object()) == 401);
+    s.cookie = mine;
+    CHECK(s.post("/api/personal/quit", nlohmann::json::object()) == 200);
+    for (int i = 0; i < 50 && !s.ended; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(s.ended);
+}
+TEST_CASE("a personal server answers only its own page on this computer") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    const nlohmann::json q = {{"query", "x"}};
+    CHECK(s.post("/api/search", q) == 200);
+    CHECK(s.post("/api/search", q, nullptr, {{"Host", "evil.example"}}) == 421);
+    CHECK(s.post("/api/search", q, nullptr, {{"Origin", "http://evil.example"}}) == 403);
+    CHECK(s.post("/api/search", q, nullptr, {{"Origin", "http://127.0.0.1:1"}}) == 403);
+    CHECK(s.post("/api/personal/quit", q, nullptr, {{"Origin", "null"}}) == 403);
+    CHECK(s.post("/api/personal/unlock", {{"passphrase", kPass}}, nullptr, {{"Origin", "http://evil.example"}}) == 403);
+    // Bound to loopback: the computer's other addresses do not answer.
+    char host[256]{};
+    REQUIRE(gethostname(host, sizeof host) == 0);
+    addrinfo hint{}, *list = nullptr;
+    hint.ai_family = AF_INET;
+    if (getaddrinfo(host, nullptr, &hint, &list) == 0) {
+        for (auto* a = list; a; a = a->ai_next) {
+            char ip[64]{};
+            getnameinfo(a->ai_addr, static_cast<socklen_t>(a->ai_addrlen), ip, sizeof ip, nullptr, 0, NI_NUMERICHOST);
+            if (std::string(ip).starts_with("127.")) continue;
+            httplib::Client c(ip, s.port);
+            c.set_connection_timeout(1);
+            CHECK_FALSE(c.Get("/"));
+        }
+        freeaddrinfo(list);
+    }
+}
+TEST_CASE("nothing outside the chosen folder can be read or opened") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    put(s.tmp.path / "secret.txt", "Outside the library.");
+    put(s.tmp.path / "elsewhere" / "deep.txt", "Behind a junction.");
+    put(s.root / "in.txt", "Inside the library.");
+#ifdef _WIN32
+    const std::string link = "cmd /c mklink /J \"" + (s.root / "jump").string() + "\" \"" + (s.tmp.path / "elsewhere").string() + "\" >nul";
+    REQUIRE(std::system(link.c_str()) == 0);
+#endif
+    std::error_code ec;
+    fs::create_hard_link(s.tmp.path / "secret.txt", s.root / "hard.txt", ec);
+    nlohmann::json report;
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &report) == 200);
+    CHECK(report["items"].size() == 1);
+    CHECK(report.dump().find("deep.txt") == std::string::npos);
+    CHECK(report.dump().find("Outside") == std::string::npos);
+    for (const char* id : {"../secret.txt", "..\\secret.txt", "jump/deep.txt", "hard.txt", "C:/Windows/win.ini", "//server/share/a.txt", "in.txt::$DATA", "in.txt.", "CON"})
+        for (const char* action : {"verify", "open", "reveal", "reindex", "remove"}) {
+            CAPTURE(id);
+            CHECK(s.post("/api/library", {{"action", action}, {"id", id}}) == 409);
+            CHECK(s.post("/api/document", {{"id", id}}) == 404);
+        }
+}
+TEST_CASE("file names and text come back as JSON data under a policy that runs no injected script") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    const std::string name = "x' onmouseover='alert(1) &lt;b&gt;.txt", text = "<script>alert(1)</script> \"Copper\" </pre><img src=x onerror=alert(2)>";
+    put(s.root / name, text);
+    REQUIRE(s.post("/api/library", {{"action", "import"}}) == 200);
+    nlohmann::json doc;
+    CHECK(s.post("/api/document", {{"id", name}}, &doc) == 200);
+    CHECK(doc["text"] == text);
+    httplib::Client c("127.0.0.1", s.port);
+    auto r = c.Post("/api/document", httplib::Headers{{"Cookie", s.cookie}}, nlohmann::json{{"id", name}}.dump(), "application/json");
+    CHECK(r->get_header_value("Content-Type") == "application/json");
+    CHECK(r->get_header_value("X-Content-Type-Options") == "nosniff");
+    const auto csp = c.Get("/")->get_header_value("Content-Security-Policy");
+    CHECK(csp.find("script-src 'self'") != std::string::npos);
+    CHECK(csp.find("unsafe") == std::string::npos);
+}
+TEST_CASE("other versions of a result are shown with dates, unrelated files are not") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    const std::string rest = " Visitors sign the register at the east gate. Badges are returned on leaving. Escorts stay with their guests at all times.";
+    put(s.root / "Visitors v1.txt", "Parking costs ten euros." + rest);
+    put(s.root / "Visitors v2 FINAL.txt", "Parking costs twelve euros." + rest);
+    put(s.root / "Copy" / "Visitors v1.txt", "Parking costs ten euros." + rest);
+    put(s.root / "Lunch.txt", "Visitors parking near the canteen should buy lunch vouchers from the machine beside the stairs every morning.");
+    REQUIRE(s.post("/api/library", {{"action", "import"}}) == 200);
+    nlohmann::json found;
+    REQUIRE(s.post("/api/search", {{"query", "visitors parking"}, {"limit", 4}}, &found) == 200);
+    REQUIRE(found["results"].size() >= 3);
+    for (auto& hit : found["results"]) {
+        CAPTURE(hit["id"].get<std::string>());
+        CHECK(hit["versions"].size() == (hit["id"] == "Lunch.txt" ? 0 : 2));
+        for (auto& v : hit["versions"]) CHECK(v["identical"] == (hit["id"].get<std::string>().ends_with("v1.txt") && v["id"].get<std::string>().ends_with("v1.txt")));
+    }
+    CHECK(PersonalLibrary::versionNames("a/Plan v2.docx", "b/plan (copy).txt"));
+    CHECK_FALSE(PersonalLibrary::versionNames("Plan.docx", "Plane.docx"));
+    CHECK_FALSE(PersonalLibrary::versionNames("2027.txt", "2028.txt"));
 }
 TEST_SUITE_END();

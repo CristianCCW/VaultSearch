@@ -1,9 +1,12 @@
 // Local web interface. Binds to loopback only; put a TLS reverse proxy in front for a network.
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <map>
 #include <mutex>
+#include <thread>
 
 #include "app.hpp"
 #include "evidence.hpp"
@@ -41,6 +44,7 @@ public:
             if (oldest == map_.end() || it->second.started < oldest->second.started) oldest = it;
         }
         if (mine >= kMaxSessionsPerUser) map_.erase(oldest);
+        used_ = true;
         map_[blake2b(token)] = {who.user(), who.credentialEpoch(), Clock::now(), Clock::now(), WallClock::now(), WallClock::now()};
         return token;
     }
@@ -52,6 +56,19 @@ public:
         it->second.lastUsed = Clock::now();
         it->second.lastUsedWall = WallClock::now();
         return std::pair{it->second.user, it->second.epoch};
+    }
+    bool any() {
+        std::lock_guard lk(m_);
+        prune();
+        return !map_.empty();
+    }
+    bool used() {
+        std::lock_guard lk(m_);
+        return used_;
+    }
+    void clear() {
+        std::lock_guard lk(m_);
+        map_.clear();
     }
     void drop(const std::string& token) {
         std::lock_guard lk(m_);
@@ -76,6 +93,7 @@ private:
     }
     std::mutex m_;
     std::map<Digest, Session> map_;
+    bool used_ = false;
     const std::chrono::seconds idleLimit_, sessionLimit_;
 };
 
@@ -122,9 +140,22 @@ struct Snapshot {
 
 class App {
 public:
-    App(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt)
-        : vault_(vault), model_(std::move(model)), pool_(pool), opt_(opt) {
-        snapshot();
+    App(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt)
+        : vault_(std::move(vault)), model_(std::move(model)), pool_(pool), opt_(opt) {
+        if (vault_) snapshot();
+        if (personal()) watch_ = std::thread([this] { watch(); });
+    }
+    ~App() {
+        {
+            std::lock_guard lk(watchMutex_);
+            closing_ = true;
+        }
+        watchWake_.notify_all();
+        if (watch_.joinable()) watch_.join();
+    }
+    void onQuit(std::function<void()> stop) {
+        std::lock_guard lk(watchMutex_);
+        stop_ = std::move(stop);
     }
 
     void routes(httplib::Server& s) {
@@ -154,8 +185,30 @@ public:
                 r.set_header("Set-Cookie", cookie(sessions_.create(who), static_cast<long>(opt_.sessionLimit.count())));
                 send(r, describe(who));
             });
+            s.Post("/api/personal/unlock", [this](const httplib::Request& q, httplib::Response& r) { unlock(q, r); });
+            s.Post("/api/personal/lock", [this](const httplib::Request& q, httplib::Response& r) {
+                if (!user(q)) return fail(r, 401, "Unlock the library first.");
+                std::unique_lock lk(libraryMutex_, std::try_to_lock);
+                if (!lk) return fail(r, 409, "Wait for the running import, or cancel it first.");
+                lock();
+                sessions_.clear();
+                r.set_header("Set-Cookie", cookie("", 0));
+                send(r, json::object());
+            });
+            s.Post("/api/personal/quit", [this](const httplib::Request& q, httplib::Response& r) {
+                if (isOpen() && !user(q)) return fail(r, 401, "Unlock the library first.");
+                {
+                    std::lock_guard guard(progress_.lock);  // a save that has begun still finishes
+                    if (progress_.phase != "Saving" && progress_.phase != "Idle") progress_.cancel = true;
+                }
+                send(r, json::object());
+                std::lock_guard lk(watchMutex_);
+                quitAt_ = Clock::now() + 200ms;  // lets this answer reach the page
+                watchWake_.notify_all();
+            });
             s.Post("/api/library", [this](const httplib::Request& q, httplib::Response& r) {
-                if (!user(q)) return fail(r, 401, "Reopen the personal launcher.");
+                if (!user(q)) return fail(r, 401, "Unlock the library first.");
+                if (!isOpen()) return fail(r, 423, "The library is locked.");
                 auto j = body(q);
                 if (!j) return fail(r, 400, "Missing action.");
                 auto action = text(*j,"action").value_or("");
@@ -169,7 +222,7 @@ public:
                 std::unique_lock lk(libraryMutex_, std::try_to_lock);
                 if (!lk) return fail(r,409,"A library operation is already running.");
                 try {
-                    send(r, PersonalLibrary{opt_.personalRoot,&progress_}.manage(vault_, *model_, pool_,
+                    send(r, PersonalLibrary{opt_.personalRoot,&progress_}.manage(*vault(), *model_, pool_,
                         action,text(*j,"id").value_or("")));
                 } catch (const std::exception&) {
                     fail(r, 409, "Could not finish. Check the connection, folder access and available space, then refresh.");
@@ -181,14 +234,19 @@ public:
         }
         s.Post("/api/login", [this](const httplib::Request& q, httplib::Response& r) { login(q, r); });
         s.Post("/api/logout", [this](const httplib::Request& q, httplib::Response& r) {
-            if (auto who = user(q)) vault_.audit().append(who->user(), "logout");
+            if (auto who = user(q); who && isOpen()) vault()->audit().append(who->user(), "logout");
             sessions_.drop(token(q));
             r.set_header("Set-Cookie", cookie("", 0));
             send(r, json::object());
         });
         s.Get("/api/me", [this](const httplib::Request& q, httplib::Response& r) {
             auto who = user(q);
-            send(r, who ? describe(*who) : json{{"user", nullptr}});
+            json me = who ? describe(*who) : json{{"user", nullptr}};
+            if (personal()) {
+                me["state"] = isOpen() ? "open" : PersonalLibrary::exists(opt_.personalVault) ? "locked" : "new";
+                if (who) me["folder"] = PersonalLibrary::folderName(opt_.personalRoot.filename());
+            }
+            send(r, me);
         });
         s.Post("/api/search", [this](const httplib::Request& q, httplib::Response& r) { search(q, r); });
         s.Post("/api/document", [this](const httplib::Request& q, httplib::Response& r) { document(q, r); });
@@ -202,6 +260,85 @@ public:
     }
 
 private:
+    std::shared_ptr<Vault> vault() const {
+        std::lock_guard lk(vaultMutex_);
+        if (!vault_) throw Error("the library is locked");
+        return vault_;
+    }
+    bool isOpen() const {
+        std::lock_guard lk(vaultMutex_);
+        return vault_ != nullptr;
+    }
+    // Drops the key and the decrypted index. A request that is still running keeps its copy until it ends.
+    void lock() {
+        std::scoped_lock lk(snapMutex_, vaultMutex_);
+        snap_.reset();
+        vault_.reset();
+    }
+    // Locks an unattended library, and later ends a process that no longer has a window.
+    void watch() {
+        std::unique_lock lk(watchMutex_);
+        while (!closing_) {
+            const auto now = Clock::now();
+            const auto quiet = now.time_since_epoch() - Clock::duration(lastRequest_.load());
+            if (now >= quitAt_ || (quiet > opt_.quitAfter && !isOpen())) {
+                if (stop_) {
+                    const auto stop = stop_;
+                    lk.unlock();
+                    stop();
+                    lk.lock();
+                }
+                quitAt_ = Clock::time_point::max();
+                if (closing_) break;
+            }
+            if (sessions_.used() && isOpen() && !sessions_.any())
+                if (std::unique_lock busy(libraryMutex_, std::try_to_lock); busy) lock();
+            watchWake_.wait_until(lk, std::min(quitAt_, now + 1s));
+        }
+    }
+
+    void unlock(const httplib::Request& q, httplib::Response& r) {
+        auto j = body(q);
+        auto pw = j ? text(*j, "passphrase") : std::nullopt;
+        if (!pw || pw->size() > 1024) return fail(r, 400, "Enter a passphrase.");
+        struct Wipe {
+            std::string& s;
+            ~Wipe() { wipe(s); }
+        } wiping{*pw};
+        std::lock_guard lk(loginMutex_);  // one guess at a time, as in login()
+        const bool create = !PersonalLibrary::exists(opt_.personalVault);
+        // Only the page that the launcher opened may choose the passphrase of a new library.
+        if (create && !user(q)) return fail(r, 401, "Start VaultSearch again to set up this library.");
+        if (create && pw->size() < Policy::kMinPassword) return fail(r, 400, "Use at least 15 characters.");
+        if (throttle_.blocked("personal")) return fail(r, 429, "Too many attempts. Wait a little and try again.");
+        std::shared_ptr<Vault> opened;
+        try {
+            opened = PersonalLibrary::open(opt_.personalVault, *pw, *model_, create);
+        } catch (const Error& e) {
+            if (create) return fail(r, 409, "The library could not be created. Check free space and access to the program folder.");
+            if (std::string_view(e.what()).find("wrong passphrase") == std::string_view::npos)
+                return fail(r, 409, "This library cannot be opened. Its files are damaged, were replaced by an older copy, or belong to another version.");
+            throttle_.failed("personal");
+            return fail(r, 401, "That passphrase does not open this library.");
+        }
+        throttle_.succeeded("personal");
+        if (!isOpen()) {
+            {
+                std::lock_guard guard(vaultMutex_);
+                vault_ = opened;
+            }
+            try {
+                (void)snapshot();
+            } catch (const std::exception&) {
+                lock();
+                return fail(r, 409, "This library cannot be opened. Its index is damaged or was replaced by an older copy.");
+            }
+        }
+        const auto who = PersonalLibrary::reader();
+        if (!user(q)) r.set_header("Set-Cookie", cookie(sessions_.create(who), static_cast<long>(opt_.sessionLimit.count())));
+        send(r, describe(who));
+    }
+
     static void send(httplib::Response& r, const json& j) {
         r.set_content(j.dump(-1, ' ', false, json::error_handler_t::replace), "application/json");
     }
@@ -212,6 +349,7 @@ private:
 
     httplib::Server::HandlerResponse guard(const httplib::Request& q, httplib::Response& r) {
         using R = httplib::Server::HandlerResponse;
+        lastRequest_ = Clock::now().time_since_epoch().count();
         r.set_header("Content-Security-Policy",
                      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; "
                      "base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
@@ -245,16 +383,17 @@ private:
     // from an old policy could honour rights that were just revoked.
     std::shared_ptr<const Snapshot> snapshot() {
         std::lock_guard lk(snapMutex_);
-        std::string pv = vault_.policyVersion(), iv = vault_.indexVersion();
+        const auto vault = this->vault();
+        std::string pv = vault->policyVersion(), iv = vault->indexVersion();
         if (snap_ && snap_->policyVersion == pv && snap_->indexVersion == iv) return snap_;
         auto next = std::make_shared<Snapshot>();
         next->policyVersion = pv;
         next->indexVersion = iv;
         next->policy = snap_ && snap_->policyVersion == pv ? snap_->policy
-                                                           : std::make_shared<const Policy>(vault_.loadPolicy());
+                                                           : std::make_shared<const Policy>(vault->loadPolicy());
         next->engine = snap_ && snap_->indexVersion == iv
                            ? snap_->engine
-                           : std::make_shared<const SearchEngine>(model_, vault_.loadIndex(pool_), pool_);
+                           : std::make_shared<const SearchEngine>(model_, vault->loadIndex(pool_), pool_);
         snap_ = next;
         return snap_;
     }
@@ -327,10 +466,10 @@ private:
             } catch (const Error&) {
                 known = false;
             }
-            vault_.audit().append(known ? *name : "(unknown or disabled)", "login.failed");
+            vault()->audit().append(known ? *name : "(unknown or disabled)", "login.failed");
             return fail(r, 401, "User name or password is incorrect.");
         }
-        vault_.audit().append(who->user(), "login");
+        vault()->audit().append(who->user(), "login");
         sessions_.drop(token(q));
         r.set_header("Set-Cookie", cookie(sessions_.create(*who), static_cast<long>(opt_.sessionLimit.count())));
         send(r, describe(*who));
@@ -339,6 +478,7 @@ private:
     void search(const httplib::Request& q, httplib::Response& r) {
         auto who = user(q);
         if (!who) return fail(r, 401, "Sign in first.");
+        if (personal() && !isOpen()) return fail(r, 423, "The library is locked.");
         auto j = body(q);
         auto query = j ? text(*j, "query") : std::nullopt;
         if (!query) return fail(r, 400, "Enter a question.");
@@ -355,7 +495,11 @@ private:
         }
         Glossary::Match match;
         const auto snap = snapshot();
+        const size_t asked = opt.limit;
+        if (personal()) opt.limit = kMaxResults;  // other versions of a result may rank below it
         auto hits = snap->engine->search(*who, *query, opt, &match);
+        const auto nearby = personal() ? hits : std::vector<Hit>{};
+        if (hits.size() > asked) hits.resize(asked);
 
         // Personal hybrid only. A lone incidental word can otherwise keep a
         // document with virtually no semantic support. See tools/dev-personal.py.
@@ -372,6 +516,28 @@ private:
             return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id) : "";
         };
         std::string reason;
+        std::vector<std::vector<uint64_t>> outlines;
+        for (auto& h : nearby) {
+            const Document* d = readable.find(h.id);
+            outlines.push_back(PersonalLibrary::outline(d ? d->text : ""));
+        }
+        const auto modified = [&](const std::string& id) {
+            const Document* d = readable.find(id);
+            return d ? PersonalLibrary::record(*d).value("modified", "") : "";
+        };
+        const auto versions = [&](const std::string& id) {  // never says which one is right
+            json found = json::array();
+            size_t self = 0;
+            while (self < nearby.size() && nearby[self].id != id) ++self;
+            for (size_t i = 0; i < nearby.size() && self < nearby.size() && found.size() < 4; ++i) {
+                if (i == self) continue;
+                const double alike = PersonalLibrary::resemblance(outlines[self], outlines[i]);
+                if (alike < (PersonalLibrary::versionNames(id, nearby[i].id) ? 0.25 : 0.5)) continue;
+                found.push_back({{"id", nearby[i].id}, {"modified", modified(nearby[i].id)},
+                                 {"identical", readable.find(id)->text == readable.find(nearby[i].id)->text}});
+            }
+            return found;
+        };
         for (auto& h : hits) {
             ids.push_back(h.id);
             json parts = json::array();
@@ -395,12 +561,16 @@ private:
                            {"semantic", h.semantic},
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
+            if (personal()) {
+                out.back()["modified"] = modified(h.id);
+                out.back()["versions"] = versions(h.id);
+            }
             if (const std::string lacks = missing(h); !lacks.empty()) {
                 out.back()["missing"] = lacks;
                 if (out.size() == 1) reason = lacks;
             }
         }
-        if (!personal()) vault_.audit().append(who->user(), "search",
+        if (!personal()) vault()->audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
         const bool weak = isWeakMatch(hits, match);
         json answer = {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}};
@@ -414,13 +584,14 @@ private:
     void document(const httplib::Request& q, httplib::Response& r) {
         auto who = user(q);
         if (!who) return fail(r, 401, "Sign in first.");
+        if (personal() && !isOpen()) return fail(r, 423, "The library is locked.");
         auto j = body(q);
         auto id = j ? text(*j, "id") : std::nullopt;
         if (!id || id->size() > kMaxIdBytes) return fail(r, 400, "Missing document id.");
         auto snap = snapshot();
         const Document* d = AuthorizedView(snap->engine->index(), *who).find(*id);
         bool exists = snap->engine->index().containsId(*id);  // always looked up, for equal work
-        if (!personal()) vault_.audit().append(who->user(), d ? "document.view" : "document.refused",
+        if (!personal()) vault()->audit().append(who->user(), d ? "document.view" : "document.refused",
                               json{{"id", *id}, {"exists", exists}}.dump());
         // Same answer whether the document is missing or off limits.
         if (!d) return fail(r, 404, "No such document.");
@@ -436,11 +607,11 @@ private:
         auto who = user(q);
         if (!who) return fail(r, 401, "Sign in first.");
         if (!who->isAuditor()) return fail(r, 404, "Not found.");
-        vault_.audit().append(who->user(), "audit.view");
+        vault()->audit().append(who->user(), "audit.view");
         std::deque<json> last;
         json status;
         try {
-            auto s = vault_.audit().verify([&](const std::string& rec) {
+            auto s = vault()->audit().verify([&](const std::string& rec) {
                 last.push_back(json::parse(rec));
                 if (last.size() > 200) last.pop_front();
             });
@@ -456,7 +627,15 @@ private:
     bool personal() const { return !opt_.personalRoot.empty(); }
     LibraryProgress progress_;
     std::mutex libraryMutex_;
-    Vault& vault_;
+    std::shared_ptr<Vault> vault_;  // empty while a personal library is locked
+    mutable std::mutex vaultMutex_;
+    std::atomic<Clock::rep> lastRequest_{Clock::now().time_since_epoch().count()};
+    std::thread watch_;
+    std::mutex watchMutex_;
+    std::condition_variable watchWake_;
+    std::function<void()> stop_;
+    Clock::time_point quitAt_ = Clock::time_point::max();
+    bool closing_ = false;
     std::shared_ptr<const Embedder> model_;
     ThreadPool& pool_;
     ServerOptions opt_;
@@ -470,8 +649,8 @@ private:
 
 }  // namespace
 
-void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
-    App app(vault, std::move(model), pool, opt);
+static void run(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
+    App app(std::move(vault), std::move(model), pool, opt);
     httplib::Server s;
     s.set_payload_max_length(64 * 1024);
     s.set_read_timeout(5, 0);
@@ -509,13 +688,22 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
             h->server = nullptr;
         }
     } release{handle};
-    if (opt.onStopper)
-        opt.onStopper([handle] {
-            std::lock_guard lk(handle->m);
-            if (handle->server) handle->server->stop();
-        });
+    const auto stop = [handle] {
+        std::lock_guard lk(handle->m);
+        if (handle->server) handle->server->stop();
+    };
+    app.onQuit(stop);
+    if (opt.onStopper) opt.onStopper(stop);
     if (opt.onReady) opt.onReady(port);
     s.listen_after_bind();
+}
+
+void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
+    run(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt);
+}
+void servePersonal(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
+    if (opt.personalRoot.empty() || opt.personalVault.empty()) throw Error("a personal library needs a folder");
+    run(std::move(vault), std::move(model), pool, opt);
 }
 
 }  // namespace vs

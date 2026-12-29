@@ -118,3 +118,16 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #doc-title,#results h2 {overflow-wrap:anywhere}
 #source-state {border-left:3px solid currentColor;padding-left:10px}
 #library .error {color:var(--error)}
+#setup {max-width:520px;padding-top:9vh}
+#setup-form,#setup-new {display:grid;gap:6px}
+#setup-form input:not([type=checkbox]) {margin-bottom:10px}
+#setup-form input[type=checkbox] {width:auto;accent-color:var(--accent);margin:5px 0 0}
+.check {display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;color:var(--soft)}
+#setup-title:focus {outline:none}
+#status strong {color:var(--ink)}
+#status[data-state=related],#status[data-state=none] {border-left:3px solid var(--confidential);padding-left:10px}
+.missing {margin:6px 0 0;color:var(--confidential);font-size:.92rem}
+.versions {margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:.9rem;overflow-wrap:anywhere}
+.versions strong {display:block;margin-bottom:2px}
+.versions span,.versions small {color:var(--soft)}
+.versions button {padding:0;font:inherit;color:var(--accent);background:none;border:0;text-align:left;text-decoration:underline}

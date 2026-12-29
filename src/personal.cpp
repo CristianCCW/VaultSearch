@@ -4,6 +4,8 @@
 #include <fstream>
 #include <cstdio>
 #include <algorithm>
+#include <chrono>
+#include <set>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -25,6 +27,70 @@ AccessContext PersonalLibrary::reader() {
 std::string PersonalLibrary::folderName(const fs::path& p) {
     auto s = p.generic_u8string();
     return {s.begin(), s.end()};
+}
+
+bool PersonalLibrary::exists(const fs::path& dir) { return fs::exists(dir / "vault.json"); }
+
+std::shared_ptr<Vault> PersonalLibrary::open(const fs::path& dir, const std::string& passphrase, const Embedder& model, bool create) {
+    if (create && !exists(dir)) {
+        // The header is written last. A folder without one was left by an interrupted setup and holds no
+        // documents. It is set aside rather than deleted, because otherwise setup could never succeed.
+        if (fs::exists(dir) && !fs::is_empty(dir)) {
+            std::array<uint8_t, 4> tag{};
+            randomBytes(tag);
+            auto aside = dir;
+            aside += ".incomplete-" + toHex(tag);
+            fs::rename(dir, aside);
+        }
+        Vault::create(dir, passphrase, model.digest(), model.dim());
+    }
+    auto vault = std::make_shared<Vault>(dir, passphrase);
+    if (!vault->loadPolicy().userNames().empty()) throw Error("Personal libraries cannot contain user accounts.");
+    return vault;
+}
+
+std::vector<uint64_t> PersonalLibrary::outline(std::string_view text) {
+    std::vector<uint64_t> out;
+    uint64_t last = 0;
+    for (const Term& t : analyze(text.substr(0, 32768))) {
+        uint64_t h = 14695981039346656037u;
+        for (char c : t.text) h = (h ^ static_cast<uint8_t>(c)) * 1099511628211u;
+        if (last) out.push_back(last * 31 + h);
+        last = h;
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
+double PersonalLibrary::resemblance(const std::vector<uint64_t>& a, const std::vector<uint64_t>& b) {
+    if (a.size() < 6 || b.size() < 6) return 0;  // too little text to tell
+    size_t same = 0;
+    for (size_t i = 0, k = 0; i < a.size() && k < b.size();) {
+        if (a[i] == b[k]) ++same, ++i, ++k;
+        else if (a[i] < b[k]) ++i;
+        else ++k;
+    }
+    return static_cast<double>(same) / static_cast<double>(a.size() + b.size() - same);
+}
+
+bool PersonalLibrary::versionNames(const std::string& a, const std::string& b) {
+    static const std::set<std::string> kMarks = {"v", "ver", "version", "final", "draft", "copy", "old", "new", "rev", "revision", "latest", "updated", "of"};
+    const auto base = [](const std::string& id) {
+        const auto slash = id.rfind('/');
+        auto name = id.substr(slash == std::string::npos ? 0 : slash + 1);
+        if (const auto dot = name.rfind('.'); dot != std::string::npos) name.resize(dot);
+        std::string out, word;
+        for (char c : name + " ") {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+            if ((c >= 'a' && c <= 'z') || static_cast<uint8_t>(c) >= 0x80) { word += c; continue; }
+            if (!word.empty() && !kMarks.contains(word)) out += word + " ";
+            word.clear();
+        }
+        return out;
+    };
+    const auto left = base(a);
+    return !left.empty() && left == base(b);
 }
 
 fs::path PersonalLibrary::pickFolder() {
@@ -64,8 +130,15 @@ bool available(const fs::path& root) {
     return fs::is_directory(root) && !linked(root) && fs::canonical(root) == root;
 }
 struct Original {
-    std::string state, digest, text;
+    std::string state, digest, text, modified = {};
 };
+std::string modifiedTime(const fs::path& file) {
+    std::error_code ec;
+    const auto stamp = fs::last_write_time(file, ec);
+    if (ec) return {};
+    const auto age = std::chrono::duration_cast<std::chrono::seconds>(fs::file_time_type::clock::now() - stamp);
+    return utcTime(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now() - age));
+}
 Original readOriginal(const fs::path& root, const std::string& id) {
     if (id.empty() || id.find_first_of("\\:") != std::string::npos || id.find('\0') != std::string::npos ||
         id.size() > 1000 || !uni::isValidUtf8(id)) return {"invalid path", {}, {}};
@@ -101,7 +174,7 @@ Original readOriginal(const fs::path& root, const std::string& id) {
             if (text.find('\0') != std::string::npos || !uni::isValidUtf8(text))
                 return {"cannot decode as text",digest,{}};
             if (text.find_first_not_of(" \t\r\n") == std::string::npos) return {"contains no text",digest,{}};
-            return {"ok",digest,std::move(text)};
+            return {"ok",digest,std::move(text),modifiedTime(file)};
         } catch (const Error& e) {
             return {e.what(),digest,{}};
         }
@@ -182,15 +255,24 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
     std::string token;
     if (batch) {
         if (!available(root)) return stopped("Folder disconnected. Reconnect and try again.");
-        for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
-            const auto path = it->path();
-            if (linked(path)) it.disable_recursion_pending();
-            else if (it->is_directory()) {
+        // One folder that cannot be opened is reported and does not stop the others.
+        std::vector<fs::path> folders{root};
+        while (!folders.empty()) {
+            const auto here = std::move(folders.back());
+            folders.pop_back();
+            std::error_code ec;
+            for (fs::directory_iterator it(here,ec), end; !ec && it != end; it.increment(ec)) {
+                const auto path = it->path();
+                std::error_code kind;
+                if (!linked(path) && fs::is_directory(path,kind)) folders.push_back(path);
+                else keys.insert(folderName(path.lexically_relative(root)));
                 if (!tick("Scanning",keys.size(),0)) return cancelled;
-                continue;
             }
-            keys.insert(folderName(path.lexically_relative(root)));
-            if (!tick("Scanning",keys.size(),0)) return cancelled;
+            if (ec) {
+                if (here == root) return stopped("Folder disconnected. Reconnect and try again.");
+                report.push_back({{"id",folderName(here.lexically_relative(root)) + "/"},{"change","skipped"},{"status","failed"},
+                                  {"state","failed"},{"reason","cannot open this folder, check access"}});
+            }
         }
     } else if (action != "list") {
         auto old = view.find(id);
@@ -234,7 +316,7 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
                 doc.title = doc.id = key;
                 doc.text = std::move(original.text);
                 doc.acl = {Level::Public, {"*"}, {}};
-                doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()}}.dump();
+                doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()},{"modified",original.modified}}.dump();
                 try { put.push_back(embedDocument(std::move(doc),model,nullptr,&pool)); }
                 catch (const Error&) { reject("could not index this text"); }
             }

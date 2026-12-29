@@ -29,7 +29,9 @@ async function call(path, body) {
   } catch {
     throw new Error("Cannot reach VaultSearch. Is it still running?");
   }
-  if (res.status === 401 && path !== "/api/login") {
+  if (personal && (res.status === 401 || res.status === 423)) {
+    if (!path.startsWith("/api/personal/")) showSetup({ state: "locked" }, "Locked because it was not used for a while. Unlock it to go on.");
+  } else if (res.status === 401 && path !== "/api/login") {
     showLogin("Your session ended. Sign in again.");
   }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
@@ -37,8 +39,8 @@ async function call(path, body) {
 }
 
 function only(id) {
-  for (const m of ["login", "search", "audit"]) $(m).hidden = m !== id;
-  $("bar").hidden = id === "login";
+  for (const m of ["login", "setup", "search", "audit"]) $(m).hidden = m !== id;
+  $("bar").hidden = id === "login" || id === "setup";
 }
 
 function clearResults() {
@@ -62,10 +64,36 @@ function showLogin(message = "") {
   only("login");
   $("password").value = "";
   $("login-error").textContent = message;
-  if (personal) {
-    $("login-form").hidden = true;
-    document.querySelector("#login .lede").textContent = message || "Session closed. Restart the personal launcher to unlock.";
-  } else $("user").focus();
+  $("user").focus();
+}
+
+// Personal mode: choose a passphrase for a new library, or unlock an existing one.
+function showSetup({ state, folder = "", user = null }, message = "") {
+  clearResults();
+  only("setup");
+  const fresh = state === "new";
+  $("setup-form").hidden = fresh && !user;
+  $("setup-new").hidden = !fresh;
+  $("repeat").required = $("understood").required = fresh;
+  $("passphrase").autocomplete = fresh ? "new-password" : "current-password";
+  $("passphrase").value = $("repeat").value = "";
+  $("understood").checked = false;
+  $("setup-title").textContent = fresh ? "Protect your new library" : "Unlock your library";
+  $("setup-lede").textContent = fresh && !user ? "This page can no longer set up the library. Quit, then start VaultSearch again."
+    : fresh ? `Choose a passphrase for “${folder}”. It encrypts the searchable copy that VaultSearch keeps on this computer. Your original files stay as they are. Use at least 15 characters. Four or five random words work well.`
+    : `Enter the passphrase you chose${folder ? ` for “${folder}”` : ""}. There is no recovery. If you lost it, start over with a new library. Your original files are not affected.`;
+  $("setup-go").textContent = fresh ? "Create library" : "Unlock";
+  $("setup-error").textContent = message;
+  if (!$("setup-form").hidden) $("passphrase").focus();
+}
+
+function showStopped() {
+  clearResults();
+  only("setup");
+  $("setup-form").hidden = $("setup-quit").hidden = true;
+  $("setup-title").textContent = "VaultSearch has stopped";
+  $("setup-lede").textContent = "Your library is locked. You can close this tab.";
+  $("setup-title").focus();
 }
 
 function showSearch(me) {
@@ -82,6 +110,8 @@ function showSearch(me) {
     $("library").hidden = false;
     $("who-name").textContent = "Personal library";
     $("who-level").hidden = true;
+    $("logout").textContent = "Lock";
+    $("quit").hidden = false;
     $("query").placeholder = "Search the indexed text";
     libraryAction("list");
   }
@@ -109,7 +139,7 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
   $("status").textContent = "Searching…";
   $("related").textContent = "";
   try {
-    const { results, weak, related, filtered = 0 } = await call("/api/search", { query, mode, limit });
+    const { results, weak, related, state, reason, filtered = 0 } = await call("/api/search", { query, mode, limit });
     if (mine !== latest) return;
     shown = limit;
     asked = query;
@@ -119,8 +149,13 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
     $("status").textContent = results.length
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
-    if (personal) $("status").textContent = !results.length ? "No matches. Try a phrase from your files." :
-      weak ? "Weak matches · check the source before relying on these results." : "Matching documents · verify the passage before relying on it.";
+    if (personal) {
+      $("status").dataset.state = state;
+      $("status").replaceChildren(...!results.length ? [el("strong", "No good match."), " Try a phrase from your files."]
+        : state === "none" ? [el("strong", "No good match."), " These are only the closest files."]
+        : state === "related" ? [el("strong", "Related, but may not answer this."), " " + reason]
+        : [el("strong", "Strong match."), " Check the passage before relying on it."]);
+    }
     $("related").textContent = related ? "Also looked for: " + related.replaceAll("; ", ", ") : "";
   } catch (e) {
     if (mine === latest) { $("results").replaceChildren(); $("status").textContent = e.message; }
@@ -134,6 +169,7 @@ function expandLibrary(open) {
 $("library-toggle").onclick = () => expandLibrary($("library-body").hidden);
 const titleOf = id => id.split("/").pop().replace(/\.[^.]+$/, "").replace(/_/g," ");
 const folderOf = id => [$("folder").textContent, ...id.split("/").slice(0,-1)].join(" / ");
+const localDate = stamp => new Date(stamp).toLocaleDateString(undefined,{dateStyle:"medium"});
 const localTime = stamp => new Date(stamp).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
 // Display-only removal after slicing. Byte offsets and stored source stay intact.
 function displayText(id, text) {
@@ -153,7 +189,8 @@ function row(hit) {
     open.textContent = "Verify original";
     open.className = "quiet verify-result";
     open.setAttribute("aria-label","Verify original for " + hit.id);
-    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",/\.pdf$/i.test(hit.id) ? "Indexed PDF · Page unavailable" : "Indexed copy"));
+    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",/\.pdf$/i.test(hit.id) ? "PDF · Page unavailable" : "Indexed copy"));
+    if (hit.modified) meta.append(el("span","File dated " + localDate(hit.modified)));
   }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
@@ -168,6 +205,21 @@ function row(hit) {
   li.append(h, meta);
   if (hit.summary) li.append(el("p", "In plain words: " + hit.summary, "summary"));
   li.append(p);
+  if (personal && hit.missing) li.append(el("p", hit.missing, "missing"));
+  if (personal && hit.versions?.length) {
+    const box = el("div", undefined, "versions");
+    box.append(el("strong", "Similar files in this library"));
+    for (const v of hit.versions) {
+      const b = el("button", v.id);
+      b.type = "button";
+      b.addEventListener("click", () => view({ id: v.id, passage: [0, 0] }));
+      const line = el("div");
+      line.append(b, el("span", (v.modified ? " · dated " + localDate(v.modified) : "") + (v.identical ? " · same text" : " · text differs")));
+      box.append(line);
+    }
+    box.append(el("small", "VaultSearch cannot tell which one is in force."));
+    li.append(box);
+  }
   return li;
 }
 
@@ -224,7 +276,34 @@ $("login-form").addEventListener("submit", (e) => { e.preventDefault(); login($(
 $("search-form").addEventListener("submit", (e) => { e.preventDefault(); search(); });
 $("more").addEventListener("click", () => search(Math.min(MOST, shown + 2 * PAGE), asked));
 document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", () => search()));
-$("logout").addEventListener("click", async () => { try { await call("/api/logout", {}); } catch { /* signed out here anyway */ } showLogin(); });
+$("logout").addEventListener("click", async () => {
+  if (!personal) return;
+  try { await call("/api/personal/lock", {}); showSetup({ state: "locked" }); }
+  catch (e) { $("status").textContent = e.message; }
+});
+async function quit() {
+  try { await call("/api/personal/quit", {}); }
+  catch (e) { if (e.status) { $("status").textContent = $("setup-error").textContent = e.message; return; } }
+  showStopped();
+}
+$("quit").addEventListener("click", quit);
+$("setup-quit").addEventListener("click", quit);
+$("setup-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const passphrase = $("passphrase").value, fresh = !$("setup-new").hidden;
+  $("setup-error").textContent = "";
+  if (fresh && passphrase !== $("repeat").value) { $("setup-error").textContent = "The two passphrases differ."; return; }
+  $("setup-go").disabled = true;
+  try {
+    const me = await call("/api/personal/unlock", { passphrase });
+    $("passphrase").value = $("repeat").value = "";
+    showSearch(me);
+  } catch (err) {
+    $("setup-error").textContent = err.message;
+    if (!fresh) $("passphrase").select();
+  } finally { $("setup-go").disabled = false; }
+});
+$("logout").addEventListener("click", async () => { if (personal) return; try { await call("/api/logout", {}); } catch { /* signed out here anyway */ } showLogin(); });
 $("audit-open").addEventListener("click", audit);
 $("audit-close").addEventListener("click", () => { only("search"); $("audit-open").focus(); });
 $("doc-close").addEventListener("click", () => $("doc").close());
@@ -416,8 +495,11 @@ const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...
       return li;
     }));
     const me = await call("/api/me");
-    me.user ? showSearch(me) : showLogin();
+    if (personal) document.title = "VaultSearch · Personal library";
+    if (personal && (me.state !== "open" || !me.user)) showSetup(me);
+    else me.user ? showSearch(me) : showLogin();
   } catch (e) {
-    showLogin(e.message);
+    if (personal) showSetup({ state: "locked" }, e.message);
+    else showLogin(e.message);
   }
 })();

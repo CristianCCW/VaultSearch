@@ -2,6 +2,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -45,11 +46,13 @@ std::filesystem::path userStateDirectory();
 std::string promptHidden(const std::string& prompt);
 std::vector<std::string> utf8Args(int argc, char** argv);  // also sets the Windows console to UTF-8
 std::optional<std::string> envVar(const char* name);
+void showError(const std::string& message);  // a message box on Windows
 void openInBrowser(const std::string& url);  // best effort; `url` must be trusted
 void disableCoreDumps();                     // a crash must not write keys and documents to disk
 // Removes control characters, so that document text cannot send commands to the terminal.
 std::string forTerminal(std::string_view s);
 std::string utcNow();  // 2026-01-31T12:00:00Z
+std::string utcTime(std::time_t t);
 
 inline std::filesystem::path u8path(const std::string& s) {
     return std::filesystem::path(std::u8string(s.begin(), s.end()));

@@ -49,7 +49,9 @@ void addDemoPolicy(Policy& policy);
 
 struct ServerOptions {
     std::filesystem::path personalRoot;
+    std::filesystem::path personalVault;  // created or unlocked from the browser
     std::string launchDigest; // single-use code, local personal mode only
+    std::chrono::seconds quitAfter{60 * 60};  // a locked personal library without requests ends the process
     int port = 8080;  // 0 picks a free port
     bool anyPortIfBusy = false;
     bool demo = false;
@@ -61,6 +63,8 @@ struct ServerOptions {
 };
 // Serves the web interface on the loopback interface only. Blocks until stopped.
 void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt);
+// Personal mode. `vault` may be empty: the browser page then asks for the passphrase.
+void servePersonal(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt);
 
 int runEval(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const std::filesystem::path& queries,
             bool sweep);

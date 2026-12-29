@@ -34,7 +34,20 @@
 </main>
 
 <main id="search" hidden>
+  <form id="search-form" role="search">
+    <label for="query" class="visually-hidden">Question</label>
+    <input id="query" type="search" placeholder="Ask a question or type an identifier" maxlength="500" aria-keyshortcuts="/" autocomplete="off">
+    <button type="submit">Search</button>
+    <fieldset>
+      <legend class="visually-hidden">Search by</legend>
+      <label><input type="radio" name="mode" value="hybrid" checked> Meaning and keywords</label>
+      <label><input type="radio" name="mode" value="semantic"> Meaning only</label>
+      <label><input type="radio" name="mode" value="keyword"> Keywords only</label>
+    </fieldset>
+  </form>
   <section id="library" hidden>
+    <button id="library-toggle" aria-controls="library-body" aria-expanded="true" hidden></button>
+    <div id="library-body">
     <div class="eyebrow">Personal library · Local folder</div>
     <h1 id="folder">Opening your library…</h1>
     <p id="welcome">Import this folder and its subfolders to find a passage and check it against the original. TXT, Markdown, HTML, DOCX and text PDFs are supported. No OCR.</p>
@@ -54,18 +67,8 @@
       <small>Under the launcher folder, personal-vault/&lt;folder hash&gt; stores indexed text, vectors, relative paths, file digests, dates and audit.log. Library changes log counts. Personal searches omit query text from this log. Launcher state is in build-direct/personal-state. Windows and other apps may keep their own history.</small>
       <small>Missing files stay indexed. Removing an entry leaves originals and backups intact. A later refresh can add it again.</small>
     </details>
+    </div>
   </section>
-  <form id="search-form" role="search">
-    <label for="query" class="visually-hidden">Question</label>
-    <input id="query" type="search" placeholder="Ask a question or type an identifier" maxlength="500" aria-keyshortcuts="/" autocomplete="off">
-    <button type="submit">Search</button>
-    <fieldset>
-      <legend class="visually-hidden">Search by</legend>
-      <label><input type="radio" name="mode" value="hybrid" checked> Meaning and keywords</label>
-      <label><input type="radio" name="mode" value="semantic"> Meaning only</label>
-      <label><input type="radio" name="mode" value="keyword"> Keywords only</label>
-    </fieldset>
-  </form>
   <div id="suggestions"></div>
   <p id="status" role="status"></p>
   <p id="related"></p>

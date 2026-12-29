@@ -45,6 +45,7 @@ function clearResults() {
   latest++;
   selected = null;
   $("library").hidden = true;
+  $("library-toggle").textContent = "";
   for (const id of ["original","source-state","folder","files","issues","library-status","file-count"]) $(id).replaceChildren();
   $("results").replaceChildren();
   $("more").hidden = true;
@@ -98,6 +99,7 @@ async function login(user, password) {
 }
 
 async function search(limit = PAGE, query = $("query").value.trim()) {
+  if (personal && !$("library-toggle").hidden && $("apply").hidden) expandLibrary(false);
   const before = limit > PAGE ? $("results").children.length : 0;  // "Show more" keeps what is there
   if (!query) return;
   const mode = document.querySelector("input[name=mode]:checked").value;
@@ -107,22 +109,35 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
   $("status").textContent = "Searching…";
   $("related").textContent = "";
   try {
-    const { results, weak, related } = await call("/api/search", { query, mode, limit });
+    const { results, weak, related, filtered = 0 } = await call("/api/search", { query, mode, limit });
     if (mine !== latest) return;
     shown = limit;
     asked = query;
-    $("more").hidden = results.length < limit || limit >= MOST;
+    $("more").hidden = results.length + filtered < limit || limit >= MOST;
     $("results").replaceChildren(...results.map(row));
     if (before) $("results").children[before]?.querySelector("button").focus();
     $("status").textContent = results.length
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
     if (personal) $("status").textContent = !results.length ? "No matches. Try a phrase from your files." :
-      weak ? "Weak matches · check the source before relying on these results." : "Best matches · select a title to check the source.";
+      weak ? "Weak matches · check the source before relying on these results." : "Matching documents · verify the passage before relying on it.";
     $("related").textContent = related ? "Also looked for: " + related.replaceAll("; ", ", ") : "";
   } catch (e) {
     if (mine === latest) { $("results").replaceChildren(); $("status").textContent = e.message; }
   }
+}
+
+function expandLibrary(open) {
+  $("library-body").hidden = !open;
+  $("library-toggle").setAttribute("aria-expanded", String(open));
+}
+$("library-toggle").onclick = () => expandLibrary($("library-body").hidden);
+const titleOf = id => id.split("/").pop().replace(/\.[^.]+$/, "").replace(/_/g," ");
+const folderOf = id => [$("folder").textContent, ...id.split("/").slice(0,-1)].join(" / ");
+const localTime = stamp => new Date(stamp).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"});
+// Display-only removal after slicing. Byte offsets and stored source stay intact.
+function displayText(id, text) {
+  return /\.(md|markdown)$/i.test(id) ? text.replace(/^ {0,3}#{1,6}[ \t]+/gm,"") : text;
 }
 
 const percent = (x) => Math.round(Math.min(1, x) * 100) + "%";
@@ -134,15 +149,22 @@ function row(hit) {
   h.append(open);
   meta.append(el("span", hit.classification, "level " + hit.classification), el("span", hit.source));
   if (personal) {
-    open.textContent = hit.title + " · Verify original";
-    meta.replaceChildren(el("span",/\.pdf$/i.test(hit.id) ? "Indexed PDF · Page unavailable" : "Indexed copy"));
+    h.textContent = titleOf(hit.id);
+    open.textContent = "Verify original";
+    open.className = "quiet verify-result";
+    open.setAttribute("aria-label","Verify original for " + hit.id);
+    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",/\.pdf$/i.test(hit.id) ? "Indexed PDF · Page unavailable" : "Indexed copy"));
   }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
   if (hit.coverage > 0) why.push(`keywords ${percent(hit.coverage)}`);
   if (!personal) meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
-  for (const part of hit.snippet) p.append(part.mark ? el("mark", part.text) : part.text);
+  for (const part of hit.snippet) {
+    const text = personal ? displayText(hit.id,part.text) : part.text;
+    p.append(part.mark ? el("mark", text) : text);
+  }
+  if (personal) li.append(open);
   li.append(h, meta);
   if (hit.summary) li.append(el("p", "In plain words: " + hit.summary, "summary"));
   li.append(p);
@@ -159,12 +181,13 @@ async function view({ id, passage }) {
     $("doc-summary").textContent = d.summary ? "In plain words: " + d.summary : "";
     // The passage is given in bytes of UTF-8, JavaScript counts differently.
     const bytes = new TextEncoder().encode(d.text), part = (a, b) => new TextDecoder().decode(bytes.subarray(a, b));
-    const match = el("span", part(...passage), "match"), whole = passage[1] - passage[0] >= bytes.length;
-    $("doc-text").replaceChildren(...(whole ? [d.text] : [part(0, passage[0]), match, part(passage[1])]));
+    const shownPart = (a,b) => personal ? displayText(id,part(a,b)) : part(a,b);
+    const match = el("span", shownPart(...passage), "match"), whole = passage[1] - passage[0] >= bytes.length;
+    $("doc-text").replaceChildren(...(whole ? [shownPart(0)] : [shownPart(0, passage[0]), match, shownPart(passage[1])]));
     if (personal) {
       selected = id;
-      $("doc-title").textContent = d.id.split("/").pop();
-      $("doc-meta").textContent = d.id.includes("/") ? d.id.slice(0,d.id.lastIndexOf("/")) : "Library root";
+      $("doc-title").textContent = titleOf(id);
+      $("doc-meta").textContent = folderOf(id) + " · " + id.split("/").pop();
       $("verification").hidden = false;
       checkSource();
     }
@@ -225,10 +248,10 @@ async function checkSource() {
     const same = result.state === "matched";
     const notice = same ? "Matched when checked" : "Source " + result.state + ". Do not rely on this indexed copy.";
     $("source-state").className = same ? "verified" : "error";
-    $("source-state").textContent = notice + " · " + result.checked + " · Indexed " + result.indexed;
+    $("source-state").textContent = notice + " · " + localTime(result.checked) + " · Indexed " + localTime(result.indexed);
     if (result.page === null) $("source-state").textContent += " · Page unavailable";
     $("open-original").disabled = $("reveal").disabled = !same;
-    $("original").textContent = result.original ?? "No readable original available.";
+    $("original").textContent = displayText(id,result.original ?? "No readable original available.");
   } catch (e) {
     if (selected === id) $("source-state").textContent = "Could not verify this file. " + e.message;
   } finally { $("check-source").disabled = false; }
@@ -242,6 +265,8 @@ async function libraryAction(action, id = "") {
   $("more").hidden = true;
   $("status").textContent = $("related").textContent = "";
   const batch = ["import","preview","apply"].includes(action);
+  expandLibrary(true);
+  $("library-toggle").disabled = true;
   const status = $("library-status");
   status.className = "";
   status.textContent = batch ? "Scanning subfolders…" : "Reading library…";
@@ -305,12 +330,24 @@ async function libraryAction(action, id = "") {
     $("file-count").textContent = data.items.length + " indexed · check or remove files";
     $("files").replaceChildren();
     for (const item of data.items) {
-      const button = el("button",item.relative + " · Verify original");
+      const button = el("button","Verify original");
+      button.dataset.path = item.relative;
+      button.setAttribute("aria-label","Verify original for " + item.relative);
       button.className = "quiet";
       button.onclick = () => view({id:item.relative,passage:[0,0]});
-      $("files").append(button);
+      const entry = el("div",undefined,"file-entry");
+      const label = el("div",titleOf(item.relative));
+      label.append(el("small",folderOf(item.relative) + " · " + item.relative.split(".").pop().toUpperCase()));
+      entry.append(label,button);
+      $("files").append(entry);
     }
+    const issues = data.report.filter(f=>f.reason).length;
+    $("library-toggle").textContent = data.folder + " · " + data.items.length + " indexed" +
+      (issues ? " · " + issues + " to review" : "") + " · Manage library";
+    $("library-toggle").hidden = !data.items.length;
     $("search-form").hidden = !data.items.length;
+    expandLibrary(!data.items.length || !!data.preview || action === "reindex" && !!issues);
+    if (data.items.length && !data.preview) requestAnimationFrame(()=>$("query").focus());
     if (action === "list" && !data.items.length) status.textContent = "Ready for manual import. Your original files stay in place.";
     if (data.items.length && $("query").value.trim()) await search();
   } catch (e) {
@@ -322,6 +359,7 @@ async function libraryAction(action, id = "") {
     finished = true;
     clearTimeout(timer);
     $("cancel").hidden = $("progress").hidden = true;
+    $("library-toggle").disabled = false;
     $("files").inert = $("refresh").disabled = $("import-files").disabled = $("search-form").inert = false;
   }
 }

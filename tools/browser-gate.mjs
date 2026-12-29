@@ -75,7 +75,7 @@ try {
    writeFileSync(join(folder,'Travel.txt'),'Paper receipts go to the fictional accounts office.');
    const pass=randomBytes(24).toString('hex');
    async function launch(){
-     app=spawn(join(build,'vaultsearch.exe'),['personal',folder],{cwd:run,windowsHide:true,
+     app=spawn(join(build,'vaultsearch.exe'),['personal',folder,'--threads','3'],{cwd:run,windowsHide:true,
         env:{...env,VAULTSEARCH_STATE_DIR:join(run,'state'),VAULTSEARCH_PASSPHRASE:pass},stdio:['ignore','pipe','inherit']});
      const [url]=await once(createInterface({input:app.stdout}),'line');
      assert(url.startsWith('http://127.0.0.1:'));
@@ -103,6 +103,10 @@ try {
      await click('#import-files');
      await wait('document.querySelector("#file-count").textContent.startsWith("18 indexed")');
      assert.equal(await js('document.querySelectorAll("#issues li").length'),25);
+     assert.equal(await js('document.querySelector("#library-body").hidden'),true);
+     assert(await js('document.querySelector("#query").getBoundingClientRect().top < document.querySelector("#library-toggle").getBoundingClientRect().top'));
+     await capture('05-search');
+     await click('#library-toggle');
      await js('document.querySelector("#issues").scrollTop=0');
      await capture('05-report');
      await click('#report-title');
@@ -115,9 +119,14 @@ try {
      await js('document.querySelector("#query").value="How long can former employees retain access?"');
      await click('#search-form button');
      await wait('document.querySelector("#results li")');
+     assert.equal(await js('document.querySelector("#results h2").textContent'),"Offboarding");
+     assert.equal(await js('document.querySelector("#results button").textContent'),"Verify original");
+     assert(await js('document.querySelector("#results .meta").textContent.includes("Access")'));
      await capture('08-results');
      await click('#results li button');
      await wait('document.querySelector("#original").textContent.includes("four hours")');
+     assert.equal(await js('document.querySelector("#original").textContent.includes("# Identity")'),false);
+     assert.equal(await js('document.querySelector("#source-state").textContent.includes("Z")'),false);
      await capture('09-verified');
      const policy=join(folder,'Access','Offboarding.md');
      writeFileSync(policy,original.replace('four','eight'));
@@ -125,8 +134,9 @@ try {
      await wait('document.querySelector("#source-state").textContent.includes("Source changed")');
      await capture('10-changed');
      await click('#doc-close');
+     await click('#library-toggle');
      await click('#file-count');
-     const openFile=name=>js('Array.from(document.querySelectorAll("#files button")).find(b=>b.textContent.startsWith('+JSON.stringify(name)+')).click()');
+     const openFile=name=>js('Array.from(document.querySelectorAll("#files button")).find(b=>b.dataset.path.startsWith('+JSON.stringify(name)+')).click()');
      await openFile('Evidence.pdf');
      await wait('document.querySelector("#source-state").textContent.includes("Page unavailable")');
      await capture('11-pdf');
@@ -143,6 +153,7 @@ try {
      await capture('13-preview');
      await click('#apply');
      await wait('document.querySelector("#file-count").textContent.startsWith("19 indexed")');
+     await click('#library-toggle');
      await capture('14-applied');
      renameSync(folder,join(run,'Disconnected'));
      await click('#refresh');
@@ -176,7 +187,7 @@ try {
    await stop();
    await launch();
    assert.equal(await js('document.querySelectorAll("#files button").length'),2);
-   assert.equal(await js('document.querySelector("#files").textContent.includes("Identity.txt")'),false);
+   assert.equal(await js('Array.from(document.querySelectorAll("#files button")).some(b=>b.dataset.path==="Identity.txt")'),false);
    assert.equal(readFileSync(doc,'utf8'),original.replace('four','eight'));
    await send('Page.navigate',{url:'about:blank'});
    await delay(200);

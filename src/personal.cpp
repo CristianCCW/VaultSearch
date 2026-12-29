@@ -1,5 +1,7 @@
 #include "personal.hpp"
 #include "text.hpp"
+#include "extract.hpp"
+#include <map>
 #include <algorithm>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -29,7 +31,7 @@ fs::path PersonalLibrary::pickFolder() {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) throw Error("Cannot initialize the Windows picker.");
     struct Cleanup { ~Cleanup() { CoUninitialize(); } } cleanup;
     BROWSEINFOW info{};
-    info.lpszTitle = L"Choose a folder of fictional UTF-8 text files for VaultSearch";
+    info.lpszTitle = L"Choose a trusted local folder for VaultSearch (includes subfolders)";
     info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
     auto item = SHBrowseForFolderW(&info);
     if (!item) return {};
@@ -44,10 +46,10 @@ fs::path PersonalLibrary::pickFolder() {
 }
 
 namespace {
-bool supported(const fs::path& p) {
-    auto ext = p.extension().string();
+std::string extension(const fs::path& p) {
+    auto ext = PersonalLibrary::folderName(p.extension());
     for (char& c : ext) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
-    return ext == ".txt";
+    return ext;
 }
 bool linked(const fs::path& file) {
 #ifdef _WIN32
@@ -57,32 +59,66 @@ bool linked(const fs::path& file) {
     return fs::is_symlink(file);
 #endif
 }
-// One folder, no recursion or links. The same bytes supply the digest and text.
+bool available(const fs::path& root) {
+    return fs::is_directory(root) && !linked(root) && fs::canonical(root) == root;
+}
 struct Original {
     std::string state, digest, text;
 };
 Original readOriginal(const fs::path& root, const std::string& id) {
-    if (id.empty() || id.find_first_of("/\\:") != std::string::npos || id.find('\0') != std::string::npos ||
+    if (id.empty() || id.find_first_of("\\:") != std::string::npos || id.find('\0') != std::string::npos ||
         id.size() > 1000 || !uni::isValidUtf8(id)) return {"invalid path", {}, {}};
     try {
         const auto name = u8path(id);
-        if (name != name.filename() || !supported(name)) return {"unsupported", {}, {}};
-        if (!fs::is_directory(root) || linked(root) || fs::canonical(root) != root) return {"folder unavailable", {}, {}};
-        const auto file = root / name;
-        if (!fs::exists(file)) return {"missing", {}, {}};
-        if (linked(file) || !fs::is_regular_file(file) || fs::canonical(file).parent_path() != root)
-            return {"not a regular local file", {}, {}};
-        if (fs::file_size(file) > 1024 * 1024) return {"over 1 MiB", {}, {}};
+        if (name.has_root_path() || PersonalLibrary::folderName(name) != id) return {"invalid path",{},{}};
+        if (!available(root)) return {"folder unavailable",{},{}};
+        auto file = root;
+        for (auto& part : name) {
+            if (part.empty() || part == "." || part == ".." || part.native().back() == '.' ||
+                part.native().back() == ' ') return {"invalid path",{},{}};
+            file /= part;
+            if (!fs::exists(file)) return {"missing",{},{}};
+            if (linked(file)) return {"links are skipped",{},{}};
+        }
+        auto ext = extension(name);
+        if (!canExtract(ext)) return {"unsupported",{},{}};
+        if (!fs::is_regular_file(file) || fs::canonical(file) != file || fs::hard_link_count(file) != 1)
+            return {"choose a regular file without links",{},{}};
+        if (fs::file_size(file) > (16u << 20)) return {"file exceeds 16 MiB",{},{}};
         auto bytes = readFile(file);
         auto digest = toHex(blake2b(bytes));
-        std::string text(bytes.begin(), bytes.end());
-        if (text.starts_with("\xef\xbb\xbf")) text.erase(0, 3);
-        if (!uni::isValidUtf8(text) || text.find('\0') != std::string::npos) return {"invalid UTF-8 text", digest, {}};
-        if (text.find_first_not_of(" \t\r\n") == std::string::npos) return {"empty", digest, {}};
-        return {"ok", digest, std::move(text)};
+        try {
+            auto text = extract(bytes,ext).text;
+            if (text.size() > (2u << 20)) return {"extracted text exceeds 2 MiB",digest,{}};
+            if (text.find('\0') != std::string::npos || !uni::isValidUtf8(text))
+                return {"cannot decode as text",digest,{}};
+            if (text.find_first_not_of(" \t\r\n") == std::string::npos) return {"contains no text",digest,{}};
+            return {"ok",digest,std::move(text)};
+        } catch (const Error& e) {
+            return {e.what(),digest,{}};
+        }
     } catch (const std::exception&) {
-        return {"unreadable", {}, {}};
+        return {"cannot read file, check access and try again",{},{}};
     }
+}
+
+void launchFile(const fs::path& file, bool reveal) {
+#ifdef _WIN32
+    if (FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))) throw Error("Cannot initialize Windows shell.");
+    struct Cleanup { ~Cleanup() { CoUninitialize(); } } cleanup;
+    if (reveal) {
+        PIDLIST_ABSOLUTE item = nullptr;
+        if (FAILED(SHParseDisplayName(file.c_str(),nullptr,&item,0,nullptr))) throw Error("Cannot locate file.");
+        auto hr = SHOpenFolderAndSelectItems(item,0,nullptr,0);
+        CoTaskMemFree(item);
+        if (FAILED(hr)) throw Error("Cannot show file.");
+    } else if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",file.c_str(),nullptr,nullptr,SW_SHOWNORMAL)) <= 32)
+        throw Error("Cannot open file.");
+#else
+    (void)file;
+    (void)reveal;
+    throw Error("Requires Windows.");
+#endif
 }
 }  // namespace
 
@@ -99,6 +135,7 @@ json PersonalLibrary::verify(const Document& doc) const {
     const auto now = readOriginal(root, doc.id);
     const bool changed = !now.digest.empty() && meta.at("digest").get<std::string>() != now.digest;
     meta["state"] = changed ? "changed" : now.state == "ok" ? "matched" : now.state;
+    if (extension(u8path(doc.id)) == ".pdf") meta["page"] = nullptr;
     meta["checked"] = utcNow();
     if (now.state == "ok") meta["original"] = now.text;
     return meta;
@@ -106,49 +143,101 @@ json PersonalLibrary::verify(const Document& doc) const {
 
 json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& pool,
                              const std::string& action, const std::string& id) const {
+    const bool preview = action == "preview";
+    const bool batch = preview || action == "apply" || action == "import";
+    const auto tick = [&](std::string phase, size_t done, size_t total) {
+        if (!progress) return true;
+        std::lock_guard guard(progress->lock);
+        if (progress->cancel) return false;
+        progress->phase = std::move(phase);
+        progress->done = done;
+        progress->total = total;
+        return true;
+    };
+    const auto stopped = [](std::string message) { return json{{"stopped",message}}; };
+    const auto cancelled = stopped("Cancelled. Your index is unchanged.");
+    if (!tick("Scanning",0,0)) return cancelled;
     const auto version = vault.indexVersion();
     auto index = vault.loadIndex(pool);
     const auto who = reader();
     AuthorizedView view(*index, who);
-    json report = json::array();
+    json report = json::array(), signature = json::array({version});
     std::vector<EmbeddedDocument> put;
-    std::set<std::string> gone;
-    const auto add = [&](const std::string& key) {
-        auto original = readOriginal(root, key);
-        if (original.state != "ok") {
-            report.push_back({{"id",key},{"status",original.state == "unsupported" ? "unsupported" : "failed"},
-                              {"reason",original.state}});
-            return;
-        }
-        auto old = view.find(key);
-        if (old && record(*old).at("digest") == original.digest) {
-            report.push_back({{"id",key},{"status","unchanged"}});
-            return;
-        }
-        Document doc;
-        doc.title = doc.id = key;
-        doc.text = std::move(original.text);
-        doc.acl = {Level::Public, {"*"}, {}};
-        doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()}}.dump();
-        put.push_back(embedDocument(std::move(doc),model,nullptr,&pool));
-        report.push_back({{"id",key},{"status",old ? "updated" : "added"}});
-    };
-    if (action == "import") {
-        if (linked(root) || fs::canonical(root) != root) throw Error("Folder unavailable.");
-        for (const auto& f : fs::directory_iterator(root)) {
-            const auto key = folderName(f.path().filename());
-            if (linked(f.path()) || !f.is_regular_file())
-                report.push_back({{"id",key},{"status","unsupported"},{"reason","subfolder or link"}});
-            else add(key);
+    std::set<std::string> gone, keys;
+    std::string token;
+    if (batch) {
+        if (!available(root)) return stopped("Folder disconnected. Reconnect and try again.");
+        for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
+            const auto path = it->path();
+            if (linked(path)) it.disable_recursion_pending();
+            else if (it->is_directory()) continue;
+            keys.insert(folderName(path.lexically_relative(root)));
+            if (!tick("Scanning",keys.size(),0)) return cancelled;
         }
     } else if (action != "list") {
         auto old = view.find(id);
         if (!old) throw Error("No such indexed document.");
         if (action == "verify") return verify(*old);
-        if (action == "reindex") add(id);
+        if (action == "open" || action == "reveal") {
+            if (verify(*old).at("state") != "matched") throw Error("Recheck the original.");
+            launchFile(root / u8path(id),action == "reveal");
+            return {{"ok",true}};
+        }
+        if (action == "reindex") keys.insert(id);
         else if (action == "remove") gone.insert(id);
         else throw Error("Unknown action.");
     }
+    size_t staged = 0;
+    for (const auto& key : keys) {
+        if (!tick(preview ? "Comparing" : "Reading",report.size(),keys.size())) return cancelled;
+        auto original = readOriginal(root,key);
+        auto old = view.find(key);
+        const bool same = old && record(*old).at("digest") == original.digest;
+        signature.push_back({key,original.digest,original.state});
+        json row{{"id",key},{"change",!old ? "new" : same ? "unchanged" : "changed"}};
+        auto reject = [&](const std::string& reason) {
+            bool unsupported = reason == "unsupported" || reason == "links are skipped";
+            row["status"] = unsupported ? "unsupported" : "failed";
+            row["state"] = unsupported ? "unsupported" :
+                reason.find("contains no text") != std::string::npos ? "no extractable text" :
+                reason.find("exceeds") != std::string::npos || reason.find("more data than allowed") != std::string::npos ||
+                reason.find("too much text") != std::string::npos ? "too large" : "failed";
+            row["reason"] = (reason == "unsupported" ? std::string("file type not supported") : reason) +
+                (old ? ". Previous indexed copy kept." : "");
+        };
+        if (original.state != "ok") reject(original.state);
+        else if (same) row["status"] = "unchanged";
+        else if (staged + original.text.size() > (64u << 20)) reject("batch exceeds 64 MiB of new text, try a smaller folder");
+        else {
+            staged += original.text.size();
+            row["status"] = old ? "updated" : "added";
+            if (!preview) {
+                Document doc;
+                doc.title = doc.id = key;
+                doc.text = std::move(original.text);
+                doc.acl = {Level::Public, {"*"}, {}};
+                doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()}}.dump();
+                try { put.push_back(embedDocument(std::move(doc),model,nullptr,&pool)); }
+                catch (const Error&) { reject("could not index this text"); }
+            }
+        }
+        if (!row.contains("state")) row["state"] = preview && !same ? "ready" : "indexed";
+        report.push_back(std::move(row));
+    }
+    if (batch) {
+        for (const auto& shard : view.shards())
+            for (uint32_t i = 0; i < shard->docCount(); ++i) {
+                auto key = shard->doc(i).id;
+                if (!keys.contains(key))
+                    report.push_back({{"id",key},{"status","missing"},{"change","missing"},{"state","indexed"},
+                                      {"reason","Source missing. Indexed copy kept."}});
+            }
+        token = toHex(blake2b(signature.dump()));
+        if (action == "apply" && token != id)
+            return stopped("Files or index changed since preview. Refresh again before applying.");
+        if (!available(root)) return stopped("Folder disconnected. Reconnect and try again.");
+    }
+    if (!tick("Saving",keys.size(),keys.size())) return cancelled;
     if (!put.empty() || !gone.empty()) {
         vault.updateIndex(pool, [&](const Index& current) {
             if (vault.indexVersion() != version) throw Error("Index changed. Reload.");
@@ -163,6 +252,6 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
     for (const auto& shard : after.shards())
         for (uint32_t i = 0; i < shard->docCount(); ++i)
             items.push_back(record(shard->doc(i)));
-    return {{"folder",folderName(root.filename())},{"items",items},{"report",report}};
+    return {{"preview",preview ? token : ""},{"folder",folderName(root.filename())},{"items",items},{"report",report}};
 }
 }  // namespace vs

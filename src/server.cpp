@@ -157,13 +157,25 @@ public:
                 if (!user(q)) return fail(r, 401, "Reopen the personal launcher.");
                 auto j = body(q);
                 if (!j) return fail(r, 400, "Missing action.");
-                std::lock_guard lk(libraryMutex_);
-                try {
-                    send(r, PersonalLibrary{opt_.personalRoot}.manage(vault_, *model_, pool_,
-                        text(*j,"action").value_or(""),text(*j,"id").value_or("")));
-                } catch (const std::exception&) {
-                    fail(r, 409, "Cannot complete that action. Check the folder and reload the library.");
+                auto action = text(*j,"action").value_or("");
+                if (action == "progress" || action == "cancel") {
+                    std::lock_guard guard(progress_.lock);
+                    if (action == "cancel" && progress_.phase != "Saving" && progress_.phase != "Idle")
+                        progress_.cancel = true;
+                    return send(r,json{{"phase",progress_.phase},{"done",progress_.done},
+                                       {"total",progress_.total},{"cancel",progress_.cancel}});
                 }
+                std::unique_lock lk(libraryMutex_, std::try_to_lock);
+                if (!lk) return fail(r,409,"A library operation is already running.");
+                try {
+                    send(r, PersonalLibrary{opt_.personalRoot,&progress_}.manage(vault_, *model_, pool_,
+                        action,text(*j,"id").value_or("")));
+                } catch (const std::exception&) {
+                    fail(r, 409, "Could not finish. Check the connection, folder access and available space, then refresh.");
+                }
+                std::lock_guard guard(progress_.lock);
+                progress_.phase = "Idle";
+                progress_.cancel = false;
             });
         }
         s.Post("/api/login", [this](const httplib::Request& q, httplib::Response& r) { login(q, r); });
@@ -417,6 +429,7 @@ private:
     }
 
     bool personal() const { return !opt_.personalRoot.empty(); }
+    LibraryProgress progress_;
     std::mutex libraryMutex_;
     Vault& vault_;
     std::shared_ptr<const Embedder> model_;

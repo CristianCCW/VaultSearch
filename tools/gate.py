@@ -64,7 +64,7 @@ def gate(number):
     backup.write_text("Fictional café. Backup restoration exercises occur every 90 days.",encoding="utf8")
     (docs/"Travel.txt").write_text("Example Ridge. Submit travel receipts to accounting.",encoding="utf8")
     (docs/"bad.txt").write_bytes(b"\xff")
-    (docs/"ignored.pdf").write_text("Fictional placeholder",encoding="utf8")
+    (docs/"ignored.bin").write_text("Fictional placeholder",encoding="utf8")
     print(f"Run {number} · {base.name} · {QUESTION}")
     with server(base,docs,env) as req:
         def lib(action, name=source.name):
@@ -74,7 +74,7 @@ def gate(number):
         result = lib("import")
         states = {f["id"]: f["status"] for f in result["report"]}
         assert list(states.values()).count("added")==3 and len(result["items"])==3
-        assert states["bad.txt"]=="failed" and states["ignored.pdf"]=="unsupported"
+        assert states["bad.txt"]=="failed" and states["ignored.bin"]=="unsupported"
         print("Setup PASS: 3 indexed, 1 failed, 1 unsupported. Anonymous and reused launch codes denied.")
         hits = results()
         assert hits

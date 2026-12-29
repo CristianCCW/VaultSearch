@@ -5,8 +5,15 @@
 namespace vs {
 // Dedicated personal vault only. A launch grants a single, public-level session.
 // The root comes exclusively from the native picker or operator command line.
+struct LibraryProgress {
+    std::mutex lock;
+    size_t done = 0, total = 0;
+    bool cancel = false;
+    std::string phase = "Idle";
+};
 struct PersonalLibrary {
     std::filesystem::path root;
+    LibraryProgress* progress = nullptr;
     static AccessContext reader();
     static std::string folderName(const std::filesystem::path& path);
     static std::filesystem::path pickFolder();

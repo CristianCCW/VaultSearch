@@ -29,7 +29,7 @@ node --experimental-websocket tools/browser-gate.mjs
 node --experimental-websocket tools/browser-gate.mjs --screens
 ```
 
-This workspace already has a clean 25-file example at `build-direct/Example-Ridge`. To recreate it in a fresh clone, run `python tools/mixed.py build-direct/Example-Ridge` once and select that folder. The generator requires a new path. The screenshot run writes 15 PNGs under build-direct/screens. It temporarily adds extra fictional text files for the cancellation screen.
+This workspace already has a clean 25-file example at `build-direct/Example-Ridge`. To recreate it in a fresh clone, run `python tools/mixed.py build-direct/Example-Ridge` once and select that folder. The generator requires a new path. The screenshot run writes 16 PNGs under build-direct/screens. It temporarily adds extra fictional text files for the cancellation screen.
 
 Separate interactive Windows smoke tests open real applications. Run `.\tools\picker.ps1` from PowerShell 7 to drive the batch and native picker with a generated path and random passphrase. It stops its own server and leaves a test vault under personal-vault and a picker screenshot at build-direct/picker.png (the screenshot may include Windows account labels). Run `python tools/shell-smoke.py` to ask Explorer and the default TXT app to open a generated source. These tests can leave windows open.
 

@@ -1,0 +1,4536 @@
+[
+  {
+    "version": "before",
+    "exe": "6e11cef777309ddfbc1918fb3e9ebbbfb199a1db65bcb2885ed4ede275b85dc4",
+    "key": "6fa0996279c6b6d3525408fc97ea8aa80785fb39ab6320beade805b6e7ac4696",
+    "rows": [
+      {
+        "category": "identifier",
+        "question": "AC-7",
+        "source": "NIST/AC-7.txt",
+        "accepted answer": "Unsuccessful logon attempts",
+        "number": 1,
+        "hybrid": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Video.pdf",
+            "NIST/SC-8.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 46.75540002062917,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Video.pdf",
+            "NIST/SC-8.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 6.396299926564097,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt"
+          ],
+          "weak": true,
+          "ms": 7.784599903970957,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 0.02629985101521015,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "AU-8",
+        "source": "NIST/AU-8.txt",
+        "accepted answer": "Time stamps",
+        "number": 2,
+        "semantic": {
+          "ids": [
+            "NIST/AU-8.txt"
+          ],
+          "weak": true,
+          "ms": 19.776999950408936,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AU-8.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 11.829700088128448,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/AU-8.txt"
+          ],
+          "weak": false,
+          "ms": 0.028700102120637894,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AU-8.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 20.630199927836657,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "CP-9",
+        "source": "NIST/CP-9.txt",
+        "accepted answer": "System backup",
+        "number": 3,
+        "keyword": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": false,
+          "ms": 10.88949991390109,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 0.02859998494386673,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt",
+            "Ops/Video.pdf",
+            "NIST/AU-9.txt",
+            "Ops/Mail.pdf"
+          ],
+          "weak": false,
+          "ms": 8.852099999785423,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt",
+            "Ops/Video.pdf",
+            "NIST/AU-9.txt",
+            "Ops/Mail.pdf"
+          ],
+          "weak": false,
+          "ms": 34.15590012446046,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "IR-4",
+        "source": "NIST/IR-4.txt",
+        "accepted answer": "Incident handling",
+        "number": 4,
+        "all": {
+          "ids": [
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 0.04039984196424484,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/PS-4.txt"
+          ],
+          "weak": false,
+          "ms": 21.40460000373423,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/PS-4.txt"
+          ],
+          "weak": false,
+          "ms": 10.429499903693795,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": true,
+          "ms": 24.020199896767735,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "SC-28",
+        "source": "NIST/SC-28.txt",
+        "accepted answer": "Protection of information at rest",
+        "number": 5,
+        "hybrid": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 44.80230016633868,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SC-28.txt"
+          ],
+          "weak": true,
+          "ms": 26.67599986307323,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 12.87660002708435,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt"
+          ],
+          "weak": false,
+          "ms": 0.024799956008791924,
+          "rank": 2
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "BR-417",
+        "source": "Ops/Continuity.docx",
+        "accepted answer": "Cold site transfer",
+        "number": 6,
+        "semantic": {
+          "ids": [
+            "Ops/Continuity.docx",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 8.230499923229218,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 7.377699948847294,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 0.025600194931030273,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Continuity.docx",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 8.756799856200814,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "VC-82",
+        "source": "Ops/Partners.html",
+        "accepted answer": "Supplier attestations",
+        "number": 7,
+        "keyword": {
+          "ids": [
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 13.94769991748035,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 0.026399968191981316,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Partners.html",
+            "Ops/Video.pdf",
+            "Ops/Continuity.docx",
+            "Ops/Licenses.pdf"
+          ],
+          "weak": false,
+          "ms": 22.008299827575684,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Partners.html",
+            "Ops/Video.pdf",
+            "Ops/Continuity.docx",
+            "Ops/Licenses.pdf"
+          ],
+          "weak": false,
+          "ms": 6.056099897250533,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "KS-305",
+        "source": "Ops/Custody.md",
+        "accepted answer": "Dual custody for master keys",
+        "number": 8,
+        "all": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 0.018700025975704193,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 9.37900017015636,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": true,
+          "ms": 17.486399970948696,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 22.102999966591597,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which NIST control calls for a lock when a device sits idle?",
+        "source": "NIST/AC-11.txt",
+        "accepted answer": "Device lock",
+        "number": 9,
+        "hybrid": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "Ops/Factors.md",
+            "Ops/Automation.docx"
+          ],
+          "weak": false,
+          "ms": 54.27279998548329,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "Ops/Automation.docx",
+            "Ops/Factors.md"
+          ],
+          "weak": false,
+          "ms": 21.50440006516874,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "Ops/Factors.md",
+            "NIST/AU-9.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/MP-6.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": true,
+          "ms": 12.055599829182029,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.030900118872523308,
+          "rank": 0
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Where does NIST require keeping a record of facility guests?",
+        "source": "NIST/PE-8.txt",
+        "accepted answer": "Visitor access records",
+        "number": 10,
+        "semantic": {
+          "ids": [
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "Ops/Continuity.docx",
+            "NIST/AC-17.txt"
+          ],
+          "weak": false,
+          "ms": 22.601299919188023,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Facilities.html",
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/PE-13.txt",
+            "Ops/Continuity.docx",
+            "NIST/AU-8.txt",
+            "Ops/Records.txt",
+            "NIST/IR-6.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": true,
+          "ms": 3.153400029987097,
+          "rank": 2
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02450007013976574,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/IA-5.txt",
+            "Ops/Continuity.docx",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": false,
+          "ms": 29.063599882647395,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which NIST requirement says to test patches for side effects before deployment?",
+        "source": "NIST/SI-2.txt",
+        "accepted answer": "Flaw remediation",
+        "number": 11,
+        "keyword": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/IR-6.txt",
+            "NIST/AC-11.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "Ops/Recovery.docx",
+            "NIST/AC-17.txt",
+            "NIST/AC-7.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 7.129899924620986,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.035700155422091484,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 22.367500001564622,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 19.676299998536706,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "What NIST rule covers limiting how people connect from outside the office?",
+        "source": "NIST/AC-17.txt",
+        "accepted answer": "Remote access",
+        "number": 12,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.04220008850097656,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-3.txt",
+            "Ops/Endpoints.txt",
+            "NIST/PE-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 15.241599874570966,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/SI-3.txt",
+            "NIST/PE-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 16.937699867412448,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/AC-17.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "NIST/AU-9.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": true,
+          "ms": 6.354999961331487,
+          "rank": 2
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Who signs off before staff can take a notebook computer overseas?",
+        "source": "Ops/Travel.md",
+        "accepted answer": "Security director",
+        "number": 13,
+        "hybrid": {
+          "ids": [
+            "Ops/Travel.md",
+            "Ops/Guest.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/AC-11.txt",
+            "Ops/Reception.pdf",
+            "Ops/Mobility.html",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 24.797999998554587,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Travel.md",
+            "Ops/Guest.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/PS-4.txt",
+            "NIST/MA-2.txt",
+            "Ops/Reception.pdf",
+            "NIST/AC-11.txt",
+            "Ops/Equipment.txt",
+            "Ops/Mobility.html"
+          ],
+          "weak": false,
+          "ms": 12.676300015300512,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Partners.html",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "NIST/PE-13.txt"
+          ],
+          "weak": true,
+          "ms": 27.247699908912182,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.030899886041879654,
+          "rank": 0
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "What happens if the reception desk finds an unattended parcel?",
+        "source": "Ops/Reception.pdf",
+        "accepted answer": "Clear the lobby and contact building security",
+        "number": 14,
+        "semantic": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Factors.md",
+            "Ops/Mail.pdf",
+            "Ops/Continuity.docx",
+            "NIST/IR-4.txt",
+            "Ops/Facilities.html",
+            "Ops/Stores.md",
+            "Ops/Warehouse.docx",
+            "Ops/Travel.md"
+          ],
+          "weak": false,
+          "ms": 28.882000129669905,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Automation.docx",
+            "Ops/Guest.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 10.011299978941679,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.024799956008791924,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Factors.md",
+            "Ops/Mail.pdf",
+            "Ops/Continuity.docx",
+            "NIST/IR-4.txt",
+            "Ops/Facilities.html",
+            "Ops/Stores.md",
+            "Ops/Warehouse.docx",
+            "Ops/Travel.md"
+          ],
+          "weak": false,
+          "ms": 28.204899979755282,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "How do we make sure a restored archive is usable?",
+        "source": "Ops/Recovery.docx",
+        "accepted answer": "Open three randomly selected records",
+        "number": 15,
+        "keyword": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "Ops/Guest.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": true,
+          "ms": 15.068799955770373,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.031800009310245514,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/CP-10.txt",
+            "Ops/Video.pdf",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "NIST/SI-2.txt",
+            "Ops/Records.txt",
+            "NIST/PE-8.txt"
+          ],
+          "weak": false,
+          "ms": 20.120299886912107,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "Ops/Video.pdf",
+            "NIST/CP-10.txt",
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Records.txt",
+            "NIST/PE-8.txt",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 22.0680998172611,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which team checks whether permissions are still needed after a department transfer?",
+        "source": "Ops/Mobility.html",
+        "accepted answer": "Identity operations",
+        "number": 16,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.029199989512562752,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Mobility.html",
+            "Ops/Travel.md",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "Ops/Guest.txt",
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 16.814300091937184,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Mobility.html",
+            "Ops/Travel.md",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/SC-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 23.325000191107392,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/MA-2.txt",
+            "Ops/Continuity.docx",
+            "NIST/SI-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/PE-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt",
+            "NIST/AC-17.txt",
+            "NIST/AU-9.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 6.74699991941452,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which NIST control covers wiping storage before reuse?",
+        "source": "NIST/MP-6.txt",
+        "accepted answer": "Media sanitization",
+        "number": 17,
+        "hybrid": {
+          "ids": [
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/CP-9.txt",
+            "NIST/RA-5.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 70.06340008229017,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/MA-2.txt",
+            "NIST/MP-6.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 28.35820009931922,
+          "rank": 2
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/MP-6.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "NIST/AU-9.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-11.txt",
+            "NIST/IR-6.txt",
+            "Ops/Warehouse.docx"
+          ],
+          "weak": true,
+          "ms": 8.257299894466996,
+          "rank": 2
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.030099879950284958,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which NIST control protects data in transit?",
+        "source": "NIST/SC-8.txt",
+        "accepted answer": "Transmission confidentiality and integrity",
+        "number": 18,
+        "semantic": {
+          "ids": [
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt",
+            "NIST/IR-4.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": false,
+          "ms": 23.9593000151217,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/PE-13.txt",
+            "NIST/CP-9.txt",
+            "NIST/AU-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-6.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 8.442800026386976,
+          "rank": 5
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02459995448589325,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-17.txt",
+            "NIST/RA-5.txt",
+            "NIST/MP-6.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 69.63480007834733,
+          "rank": 2
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Where does NIST cover antivirus at network boundaries?",
+        "source": "NIST/SI-3.txt",
+        "accepted answer": "Malicious code protection",
+        "number": 19,
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/MP-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 9.223300032317638,
+          "rank": 9
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022999942302703857,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 71.00330013781786,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 9.480500128120184,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "What NIST control addresses tampering with logs?",
+        "source": "NIST/AU-9.txt",
+        "accepted answer": "Protection of audit information",
+        "number": 20,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.0212998129427433,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 73.20289989002049,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/IR-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 19.52660013921559,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 10.72690007276833,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Where do employees forward suspected phishing emails?",
+        "source": "Ops/Mail.pdf",
+        "accepted answer": "Abuse queue",
+        "number": 21,
+        "hybrid": {
+          "ids": [
+            "Ops/Mail.pdf",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Travel.md",
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 30.70320002734661,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Mail.pdf",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Travel.md",
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "Ops/Automation.docx"
+          ],
+          "weak": false,
+          "ms": 11.173399863764644,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "NIST/IR-4.txt",
+            "Ops/Mail.pdf",
+            "NIST/IR-6.txt",
+            "NIST/PS-4.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 12.772600166499615,
+          "rank": 3
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02819998189806938,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Who can grant a BYOD exception?",
+        "source": "Ops/Endpoints.txt",
+        "accepted answer": "Workplace risk council",
+        "number": 22,
+        "semantic": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "Ops/Mobility.html",
+            "NIST/SI-2.txt",
+            "Ops/Guest.txt",
+            "Ops/Dining.html"
+          ],
+          "weak": false,
+          "ms": 20.267900079488754,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Mobility.html",
+            "NIST/AC-7.txt"
+          ],
+          "weak": true,
+          "ms": 26.941899908706546,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.0350000336766243,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "Ops/Mobility.html",
+            "NIST/SI-2.txt",
+            "Ops/Guest.txt",
+            "Ops/Dining.html"
+          ],
+          "weak": false,
+          "ms": 11.449099984019995,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "How do we handle a lost MFA token?",
+        "source": "Ops/Factors.md",
+        "accepted answer": "Suspend the authenticator and call the service desk",
+        "number": 23,
+        "keyword": {
+          "ids": [
+            "NIST/IA-5.txt",
+            "NIST/IR-4.txt",
+            "Ops/Warehouse.docx",
+            "NIST/PS-4.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 17.960200086236,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02559996210038662,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx",
+            "Ops/Mail.pdf",
+            "NIST/IR-4.txt",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 46.39960010536015,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx",
+            "Ops/Mail.pdf",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 32.29569992981851,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which tool handles credential rotation for bots?",
+        "source": "Ops/Automation.docx",
+        "accepted answer": "Copperwheel",
+        "number": 24,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.020900042727589607,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Automation.docx",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Licenses.pdf",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/PS-4.txt",
+            "Ops/Guest.txt",
+            "Ops/Mobility.html",
+            "Ops/Video.pdf"
+          ],
+          "weak": false,
+          "ms": 16.92570000886917,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Automation.docx",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "Ops/Licenses.pdf",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/PS-4.txt",
+            "Ops/Guest.txt",
+            "Ops/Mobility.html",
+            "Ops/Video.pdf"
+          ],
+          "weak": false,
+          "ms": 23.830999853089452,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/RA-5.txt",
+            "NIST/AU-9.txt",
+            "NIST/IR-4.txt",
+            "Ops/Warehouse.docx",
+            "NIST/IA-5.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 14.902799855917692,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What powers the NIST fire suppression equipment if normal power fails?",
+        "source": "NIST/PE-13.txt",
+        "accepted answer": "Independent energy source",
+        "number": 25,
+        "hybrid": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "Ops/Continuity.docx",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 9.433900006115437,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-10.txt",
+            "Ops/Continuity.docx",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 33.386999974027276,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "Ops/Equipment.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/IR-6.txt",
+            "NIST/PE-8.txt",
+            "NIST/AU-9.txt",
+            "NIST/AU-8.txt",
+            "NIST/AC-11.txt"
+          ],
+          "weak": true,
+          "ms": 25.499399984255433,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022899825125932693,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What state must the system return to under NIST recovery and reconstitution?",
+        "source": "NIST/CP-10.txt",
+        "accepted answer": "A known state",
+        "number": 26,
+        "semantic": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/MP-6.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt"
+          ],
+          "weak": false,
+          "ms": 28.809200040996075,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "Ops/Recovery.docx",
+            "Ops/Records.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-2.txt",
+            "Ops/Travel.md",
+            "Ops/Automation.docx"
+          ],
+          "weak": true,
+          "ms": 18.12719996087253,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.028799986466765404,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/MP-6.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt"
+          ],
+          "weak": false,
+          "ms": 34.535399870947,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "Who receives reports of suspected incidents under NIST?",
+        "source": "NIST/IR-6.txt",
+        "accepted answer": "Organizational incident response capability",
+        "number": 27,
+        "keyword": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-2.txt",
+            "NIST/RA-5.txt",
+            "Ops/Records.txt",
+            "Ops/Mail.pdf",
+            "NIST/IA-5.txt",
+            "NIST/PE-8.txt",
+            "NIST/AU-9.txt",
+            "Ops/Facilities.html"
+          ],
+          "weak": true,
+          "ms": 3.5578999668359756,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03309990279376507,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt",
+            "NIST/AU-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 48.84349997155368,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 11.531200027093291,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How many days do we keep loading dock camera footage?",
+        "source": "Ops/Video.pdf",
+        "accepted answer": "21 days",
+        "number": 28,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.030899886041879654,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Continuity.docx",
+            "Ops/Automation.docx",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx"
+          ],
+          "weak": false,
+          "ms": 26.148200035095215,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Continuity.docx",
+            "Ops/Automation.docx",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx"
+          ],
+          "weak": false,
+          "ms": 21.989600034430623,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "NIST/SC-28.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": true,
+          "ms": 23.35429983213544,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What is the deadline for returning a borrowed projector?",
+        "source": "Ops/Equipment.txt",
+        "accepted answer": "Noon the next business day",
+        "number": 29,
+        "hybrid": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Guest.txt",
+            "Ops/Licenses.pdf",
+            "Ops/Reception.pdf",
+            "Ops/Video.pdf",
+            "Ops/Travel.md",
+            "Ops/Factors.md",
+            "Ops/Partners.html",
+            "Ops/Records.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": false,
+          "ms": 9.309599874541163,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Licenses.pdf",
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Video.pdf",
+            "Ops/Factors.md",
+            "Ops/Partners.html",
+            "Ops/Travel.md",
+            "Ops/Records.txt"
+          ],
+          "weak": false,
+          "ms": 31.922100111842155,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Guest.txt",
+            "Ops/Travel.md",
+            "NIST/CP-10.txt"
+          ],
+          "weak": true,
+          "ms": 22.252799943089485,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.042999861761927605,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How many failed PIN entries freeze a cafeteria card?",
+        "source": "Ops/Dining.html",
+        "accepted answer": "Five",
+        "number": 30,
+        "semantic": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/AC-7.txt",
+            "Ops/Factors.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 25.80659999512136,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Dining.html",
+            "Ops/Licenses.pdf",
+            "Ops/Custody.md",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/PE-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": true,
+          "ms": 28.06709986180067,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02550007775425911,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/AC-7.txt",
+            "Ops/Factors.md",
+            "Ops/Guest.txt",
+            "NIST/PE-8.txt",
+            "Ops/Licenses.pdf",
+            "NIST/SI-3.txt",
+            "NIST/PS-4.txt",
+            "NIST/IR-4.txt",
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 26.221100008115172,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "Which room holds the emergency radio batteries?",
+        "source": "Ops/Stores.md",
+        "accepted answer": "Room B14",
+        "number": 31,
+        "keyword": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Records.txt",
+            "Ops/Video.pdf",
+            "NIST/PE-13.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 5.384400021284819,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02610008232295513,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "NIST/PE-13.txt",
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Guest.txt",
+            "Ops/Equipment.txt",
+            "Ops/Video.pdf",
+            "Ops/Records.txt"
+          ],
+          "weak": false,
+          "ms": 21.200899966061115,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PE-13.txt",
+            "Ops/Factors.md",
+            "Ops/Guest.txt",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 24.795299861580133,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How often do we reconcile the software license register?",
+        "source": "Ops/Licenses.pdf",
+        "accepted answer": "Every six weeks",
+        "number": 32,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03350013867020607,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Partners.html",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "Ops/Video.pdf",
+            "NIST/CP-9.txt",
+            "Ops/Automation.docx",
+            "Ops/Records.txt"
+          ],
+          "weak": false,
+          "ms": 12.051899917423725,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Partners.html",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "Ops/Video.pdf",
+            "Ops/Automation.docx",
+            "NIST/IA-5.txt",
+            "Ops/Records.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 18.9922999124974,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/CP-9.txt",
+            "Ops/Custody.md",
+            "NIST/SI-2.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 22.298699943348765,
+          "rank": 1
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the exact numeric NIST time limit for disabling a terminated user's access?",
+        "source": "-",
+        "accepted answer": "No fixed number in this collection",
+        "number": 33,
+        "hybrid": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/PE-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 55.985899874940515,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/PE-8.txt",
+            "Ops/Endpoints.txt"
+          ],
+          "weak": false,
+          "ms": 25.893500074744225,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/AU-9.txt",
+            "NIST/PE-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-17.txt",
+            "NIST/AU-8.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-28.txt"
+          ],
+          "weak": true,
+          "ms": 19.246800104156137,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.037800054997205734,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "Who pays for a stolen travel laptop?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 34,
+        "semantic": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "Ops/Mail.pdf",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "Ops/Endpoints.txt",
+            "NIST/AU-9.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 19.232899881899357,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/IA-5.txt"
+          ],
+          "weak": true,
+          "ms": 2.071599941700697,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.033499905839562416,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "Ops/Mail.pdf",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "Ops/Endpoints.txt",
+            "NIST/IA-5.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 34.538600128144026,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the cafeteria card replacement fee?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 35,
+        "keyword": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/MA-2.txt",
+            "Ops/Factors.md",
+            "NIST/PS-4.txt"
+          ],
+          "weak": true,
+          "ms": 6.214499939233065,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03939983434975147,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Dining.html",
+            "Ops/Factors.md",
+            "Ops/Guest.txt",
+            "NIST/MA-2.txt",
+            "NIST/PS-4.txt"
+          ],
+          "weak": false,
+          "ms": 7.628599880263209,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Dining.html",
+            "Ops/Factors.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 22.013100096955895,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "Which vendor manufactures our loading dock cameras?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 36,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022900057956576347,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "Ops/Travel.md",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Partners.html",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf"
+          ],
+          "weak": false,
+          "ms": 32.32490015216172,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Warehouse.docx",
+            "Ops/Equipment.txt",
+            "Ops/Facilities.html",
+            "Ops/Travel.md",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Partners.html",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf"
+          ],
+          "weak": false,
+          "ms": 20.282600075006485,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "NIST/MA-2.txt"
+          ],
+          "weak": true,
+          "ms": 23.58869998715818,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "How many hours of paid parental leave are offered?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 37,
+        "hybrid": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/PS-4.txt",
+            "Ops/Video.pdf",
+            "Ops/Travel.md",
+            "Ops/Guest.txt",
+            "Ops/Custody.md",
+            "NIST/AC-11.txt",
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": true,
+          "ms": 65.3025999199599,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/PS-4.txt",
+            "Ops/Video.pdf",
+            "Ops/Travel.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": true,
+          "ms": 24.512099800631404,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Custody.md",
+            "NIST/AC-11.txt",
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 6.65390002541244,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022899825125932693,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the warehouse flood insurance deductible?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 38,
+        "semantic": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html",
+            "Ops/Records.txt",
+            "Ops/Continuity.docx",
+            "Ops/Video.pdf",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 25.03779996186495,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx"
+          ],
+          "weak": true,
+          "ms": 22.63589994981885,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.030399998649954796,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html",
+            "Ops/Records.txt",
+            "Ops/Continuity.docx",
+            "Ops/Video.pdf",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 12.882200069725513,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the escalation phone number for the service desk?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 39,
+        "keyword": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "Ops/Reception.pdf",
+            "Ops/Custody.md",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "Ops/Automation.docx",
+            "NIST/AU-8.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 3.8640000857412815,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022999942302703857,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Guest.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Mail.pdf",
+            "Ops/Travel.md",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html"
+          ],
+          "weak": false,
+          "ms": 61.92380003631115,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Guest.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Mail.pdf",
+            "Ops/Travel.md",
+            "Ops/Dining.html",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 18.020400078967214,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the exact mandatory NIST backup frequency in days?",
+        "source": "-",
+        "accepted answer": "No fixed number in this collection",
+        "number": 40,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.021799933165311813,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-7.txt",
+            "NIST/AU-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 34.09600001759827,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-7.txt",
+            "NIST/AU-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 28.3655000384897,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "Ops/Equipment.txt",
+            "Ops/Video.pdf",
+            "NIST/PE-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "NIST/PE-13.txt"
+          ],
+          "weak": true,
+          "ms": 25.10880003683269,
+          "rank": 0
+        }
+      }
+    ],
+    "import_ms": 3673.7039999570698,
+    "failed": [],
+    "prep_ms": 4.628299968317151
+  },
+  {
+    "version": "after",
+    "exe": "75d3ffdcb3205c5be3f6a2175be54711756480b6acaa94aabc65f48a78271396",
+    "key": "6fa0996279c6b6d3525408fc97ea8aa80785fb39ab6320beade805b6e7ac4696",
+    "rows": [
+      {
+        "category": "identifier",
+        "question": "AC-7",
+        "source": "NIST/AC-7.txt",
+        "accepted answer": "Unsuccessful logon attempts",
+        "number": 1,
+        "hybrid": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-11.txt"
+          ],
+          "weak": false,
+          "ms": 47.380900010466576,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Video.pdf",
+            "NIST/SC-8.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 6.333299912512302,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt"
+          ],
+          "weak": true,
+          "ms": 13.428600039333105,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 0.020999927073717117,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "AU-8",
+        "source": "NIST/AU-8.txt",
+        "accepted answer": "Time stamps",
+        "number": 2,
+        "semantic": {
+          "ids": [
+            "NIST/AU-8.txt"
+          ],
+          "weak": true,
+          "ms": 20.274100126698613,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AU-8.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 11.794600170105696,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/AU-8.txt"
+          ],
+          "weak": false,
+          "ms": 0.028899870812892914,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AU-8.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 21.163699915632606,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "CP-9",
+        "source": "NIST/CP-9.txt",
+        "accepted answer": "System backup",
+        "number": 3,
+        "keyword": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": false,
+          "ms": 23.393699899315834,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 0.025800196453928947,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": false,
+          "ms": 27.263700030744076,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/CP-10.txt",
+            "Ops/Video.pdf",
+            "NIST/AU-9.txt",
+            "Ops/Mail.pdf"
+          ],
+          "weak": false,
+          "ms": 9.528200142085552,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "IR-4",
+        "source": "NIST/IR-4.txt",
+        "accepted answer": "Incident handling",
+        "number": 4,
+        "all": {
+          "ids": [
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 0.03190012648701668,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": false,
+          "ms": 31.93340008147061,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/PS-4.txt"
+          ],
+          "weak": false,
+          "ms": 15.959599986672401,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": true,
+          "ms": 9.715000167489052,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "SC-28",
+        "source": "NIST/SC-28.txt",
+        "accepted answer": "Protection of information at rest",
+        "number": 5,
+        "hybrid": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 40.18710018135607,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SC-28.txt"
+          ],
+          "weak": true,
+          "ms": 8.265800075605512,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 4.58730012178421,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt"
+          ],
+          "weak": false,
+          "ms": 0.02529984340071678,
+          "rank": 2
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "BR-417",
+        "source": "Ops/Continuity.docx",
+        "accepted answer": "Cold site transfer",
+        "number": 6,
+        "semantic": {
+          "ids": [
+            "Ops/Continuity.docx",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 7.571599911898375,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 8.45409999601543,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 0.030800001695752144,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 19.528700038790703,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "VC-82",
+        "source": "Ops/Partners.html",
+        "accepted answer": "Supplier attestations",
+        "number": 7,
+        "keyword": {
+          "ids": [
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 17.940999940037727,
+          "rank": 1
+        },
+        "all": {
+          "ids": [
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 0.020200153812766075,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 23.256300017237663,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Partners.html",
+            "Ops/Video.pdf",
+            "Ops/Continuity.docx",
+            "Ops/Licenses.pdf"
+          ],
+          "weak": false,
+          "ms": 5.430800141766667,
+          "rank": 1
+        }
+      },
+      {
+        "category": "identifier",
+        "question": "KS-305",
+        "source": "Ops/Custody.md",
+        "accepted answer": "Dual custody for master keys",
+        "number": 8,
+        "all": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 0.018900027498602867,
+          "rank": 1
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 8.390000090003014,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": true,
+          "ms": 7.7945999801158905,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Custody.md"
+          ],
+          "weak": false,
+          "ms": 17.130699940025806,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which NIST control calls for a lock when a device sits idle?",
+        "source": "NIST/AC-11.txt",
+        "accepted answer": "Device lock",
+        "number": 9,
+        "hybrid": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "Ops/Factors.md",
+            "Ops/Automation.docx"
+          ],
+          "weak": false,
+          "ms": 52.85490001551807,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "Ops/Automation.docx",
+            "Ops/Factors.md"
+          ],
+          "weak": false,
+          "ms": 26.294599985703826,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "Ops/Factors.md",
+            "NIST/AU-9.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/MP-6.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": true,
+          "ms": 23.466199869289994,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.038400059565901756,
+          "rank": 0
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Where does NIST require keeping a record of facility guests?",
+        "source": "NIST/PE-8.txt",
+        "accepted answer": "Visitor access records",
+        "number": 10,
+        "semantic": {
+          "ids": [
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "Ops/Continuity.docx",
+            "NIST/AC-17.txt"
+          ],
+          "weak": false,
+          "ms": 24.361399933695793,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Facilities.html",
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/PE-13.txt",
+            "Ops/Continuity.docx",
+            "NIST/AU-8.txt",
+            "Ops/Records.txt",
+            "NIST/IR-6.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": true,
+          "ms": 2.7528000064194202,
+          "rank": 2
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02359994687139988,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/PE-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/IA-5.txt",
+            "Ops/Continuity.docx",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": false,
+          "ms": 25.002500042319298,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which NIST requirement says to test patches for side effects before deployment?",
+        "source": "NIST/SI-2.txt",
+        "accepted answer": "Flaw remediation",
+        "number": 11,
+        "keyword": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/IR-6.txt",
+            "NIST/AC-11.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "Ops/Recovery.docx",
+            "NIST/AC-17.txt",
+            "NIST/AC-7.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 10.904899798333645,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023700064048171043,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 26.231199968606234,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "NIST/IR-6.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 14.540900010615587,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "What NIST rule covers limiting how people connect from outside the office?",
+        "source": "NIST/AC-17.txt",
+        "accepted answer": "Remote access",
+        "number": 12,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02119992859661579,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-3.txt",
+            "Ops/Endpoints.txt",
+            "NIST/PE-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 12.415100121870637,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/SI-3.txt",
+            "NIST/PE-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 19.390200031921268,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/AC-17.txt",
+            "NIST/AC-7.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "NIST/AU-9.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt"
+          ],
+          "weak": true,
+          "ms": 6.8298999685794115,
+          "rank": 2
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Who signs off before staff can take a notebook computer overseas?",
+        "source": "Ops/Travel.md",
+        "accepted answer": "Security director",
+        "number": 13,
+        "hybrid": {
+          "ids": [
+            "Ops/Travel.md",
+            "Ops/Guest.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/AC-11.txt",
+            "Ops/Reception.pdf",
+            "Ops/Mobility.html",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 21.82379993610084,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Travel.md",
+            "Ops/Guest.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/PS-4.txt",
+            "NIST/MA-2.txt",
+            "Ops/Reception.pdf",
+            "NIST/AC-11.txt",
+            "Ops/Equipment.txt",
+            "Ops/Mobility.html"
+          ],
+          "weak": false,
+          "ms": 18.88960017822683,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Partners.html",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "NIST/PE-13.txt"
+          ],
+          "weak": true,
+          "ms": 7.1292000357061625,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02350006252527237,
+          "rank": 0
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "What happens if the reception desk finds an unattended parcel?",
+        "source": "Ops/Reception.pdf",
+        "accepted answer": "Clear the lobby and contact building security",
+        "number": 14,
+        "semantic": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Factors.md",
+            "Ops/Mail.pdf",
+            "Ops/Continuity.docx",
+            "NIST/IR-4.txt",
+            "Ops/Facilities.html",
+            "Ops/Stores.md",
+            "Ops/Warehouse.docx",
+            "Ops/Travel.md"
+          ],
+          "weak": false,
+          "ms": 9.376700036227703,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Automation.docx",
+            "Ops/Guest.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-11.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 15.197300119325519,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022999942302703857,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Factors.md",
+            "Ops/Mail.pdf",
+            "Ops/Continuity.docx",
+            "NIST/IR-4.txt",
+            "Ops/Facilities.html",
+            "Ops/Stores.md",
+            "Ops/Warehouse.docx",
+            "Ops/Travel.md"
+          ],
+          "weak": false,
+          "ms": 26.19060012511909,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "How do we make sure a restored archive is usable?",
+        "source": "Ops/Recovery.docx",
+        "accepted answer": "Open three randomly selected records",
+        "number": 15,
+        "keyword": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "Ops/Guest.txt",
+            "NIST/CP-10.txt"
+          ],
+          "weak": true,
+          "ms": 4.994200076907873,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02359994687139988,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/CP-10.txt",
+            "Ops/Video.pdf",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "NIST/SI-2.txt",
+            "Ops/Records.txt",
+            "NIST/PE-8.txt"
+          ],
+          "weak": false,
+          "ms": 27.50750002451241,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Recovery.docx",
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "Ops/Video.pdf",
+            "NIST/CP-10.txt",
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Records.txt",
+            "NIST/PE-8.txt",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 37.464600056409836,
+          "rank": 1
+        }
+      },
+      {
+        "category": "paraphrase",
+        "question": "Which team checks whether permissions are still needed after a department transfer?",
+        "source": "Ops/Mobility.html",
+        "accepted answer": "Identity operations",
+        "number": 16,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023799948394298553,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Mobility.html",
+            "Ops/Travel.md",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "Ops/Guest.txt",
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 14.71829996444285,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Mobility.html",
+            "Ops/Travel.md",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PS-4.txt",
+            "Ops/Endpoints.txt",
+            "NIST/SC-8.txt",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "Ops/Partners.html"
+          ],
+          "weak": false,
+          "ms": 15.643100021407008,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/MA-2.txt",
+            "Ops/Continuity.docx",
+            "NIST/SI-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/PE-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt",
+            "NIST/AC-17.txt",
+            "NIST/AU-9.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 21.966999862343073,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which NIST control covers wiping storage before reuse?",
+        "source": "NIST/MP-6.txt",
+        "accepted answer": "Media sanitization",
+        "number": 17,
+        "hybrid": {
+          "ids": [
+            "NIST/MP-6.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/CP-9.txt",
+            "NIST/RA-5.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 70.67309995181859,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/MA-2.txt",
+            "NIST/MP-6.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 22.420399822294712,
+          "rank": 2
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/MP-6.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-8.txt",
+            "NIST/AU-9.txt",
+            "NIST/AC-7.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-11.txt",
+            "NIST/IR-6.txt",
+            "Ops/Warehouse.docx"
+          ],
+          "weak": true,
+          "ms": 7.535899989306927,
+          "rank": 2
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.033800024539232254,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which NIST control protects data in transit?",
+        "source": "NIST/SC-8.txt",
+        "accepted answer": "Transmission confidentiality and integrity",
+        "number": 18,
+        "semantic": {
+          "ids": [
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt",
+            "NIST/IR-4.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": false,
+          "ms": 10.516299866139889,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/PE-13.txt",
+            "NIST/CP-9.txt",
+            "NIST/AU-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-6.txt",
+            "NIST/MP-6.txt"
+          ],
+          "weak": true,
+          "ms": 28.317000018432736,
+          "rank": 5
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023300061002373695,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-17.txt",
+            "NIST/RA-5.txt",
+            "NIST/MP-6.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 69.23949997872114,
+          "rank": 2
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Where does NIST cover antivirus at network boundaries?",
+        "source": "NIST/SI-3.txt",
+        "accepted answer": "Malicious code protection",
+        "number": 19,
+        "keyword": {
+          "ids": [
+            "NIST/SC-28.txt",
+            "NIST/AC-17.txt",
+            "NIST/SC-8.txt",
+            "Ops/Endpoints.txt",
+            "Ops/Continuity.docx",
+            "NIST/MP-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 25.577599881216884,
+          "rank": 9
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.031099887564778328,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-17.txt",
+            "NIST/SI-2.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 53.82070015184581,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-2.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 24.161400040611625,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "What NIST control addresses tampering with logs?",
+        "source": "NIST/AU-9.txt",
+        "accepted answer": "Protection of audit information",
+        "number": 20,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02040015533566475,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 75.15829987823963,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/IR-4.txt",
+            "NIST/CP-9.txt",
+            "NIST/MA-2.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 22.880200063809752,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/AU-9.txt",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/AC-7.txt",
+            "NIST/SC-28.txt",
+            "NIST/SI-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 11.361600132659078,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Where do employees forward suspected phishing emails?",
+        "source": "Ops/Mail.pdf",
+        "accepted answer": "Abuse queue",
+        "number": 21,
+        "hybrid": {
+          "ids": [
+            "Ops/Mail.pdf",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Travel.md",
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 44.177700066938996,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Mail.pdf",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf",
+            "Ops/Travel.md",
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SC-28.txt",
+            "Ops/Automation.docx"
+          ],
+          "weak": false,
+          "ms": 28.86289986781776,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "NIST/IR-4.txt",
+            "Ops/Mail.pdf",
+            "NIST/IR-6.txt",
+            "NIST/PS-4.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 16.586999874562025,
+          "rank": 3
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.021600164473056793,
+          "rank": 0
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Who can grant a BYOD exception?",
+        "source": "Ops/Endpoints.txt",
+        "accepted answer": "Workplace risk council",
+        "number": 22,
+        "semantic": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "Ops/Mobility.html",
+            "NIST/SI-2.txt",
+            "Ops/Guest.txt",
+            "Ops/Dining.html"
+          ],
+          "weak": false,
+          "ms": 29.868199955672026,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Mobility.html",
+            "NIST/AC-7.txt"
+          ],
+          "weak": true,
+          "ms": 24.012200068682432,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.029399991035461426,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/AC-11.txt",
+            "Ops/Travel.md",
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "NIST/AC-17.txt",
+            "Ops/Mobility.html"
+          ],
+          "weak": false,
+          "ms": 22.864699829369783,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "How do we handle a lost MFA token?",
+        "source": "Ops/Factors.md",
+        "accepted answer": "Suspend the authenticator and call the service desk",
+        "number": 23,
+        "keyword": {
+          "ids": [
+            "NIST/IA-5.txt",
+            "NIST/IR-4.txt",
+            "Ops/Warehouse.docx",
+            "NIST/PS-4.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 15.27860015630722,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.026099849492311478,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx",
+            "Ops/Mail.pdf",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 47.0892998855561,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx",
+            "Ops/Mail.pdf",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": false,
+          "ms": 22.243799874559045,
+          "rank": 1
+        }
+      },
+      {
+        "category": "terminology",
+        "question": "Which tool handles credential rotation for bots?",
+        "source": "Ops/Automation.docx",
+        "accepted answer": "Copperwheel",
+        "number": 24,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02659996971487999,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Automation.docx",
+            "NIST/IA-5.txt",
+            "NIST/AC-7.txt",
+            "Ops/Licenses.pdf",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt"
+          ],
+          "weak": false,
+          "ms": 14.383800094947219,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Automation.docx",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "Ops/Licenses.pdf",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/PS-4.txt",
+            "Ops/Guest.txt",
+            "Ops/Mobility.html",
+            "Ops/Video.pdf"
+          ],
+          "weak": false,
+          "ms": 19.710400141775608,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/RA-5.txt",
+            "NIST/AU-9.txt",
+            "NIST/IR-4.txt",
+            "Ops/Warehouse.docx",
+            "NIST/IA-5.txt",
+            "NIST/PS-4.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 29.041999951004982,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What powers the NIST fire suppression equipment if normal power fails?",
+        "source": "NIST/PE-13.txt",
+        "accepted answer": "Independent energy source",
+        "number": 25,
+        "hybrid": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "Ops/Continuity.docx",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-10.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 22.776999976485968,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "NIST/MA-2.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-10.txt",
+            "Ops/Continuity.docx",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 13.62490002065897,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/PE-13.txt",
+            "Ops/Equipment.txt",
+            "Ops/Continuity.docx",
+            "NIST/MA-2.txt",
+            "Ops/Guest.txt",
+            "NIST/IR-6.txt",
+            "NIST/PE-8.txt",
+            "NIST/AU-9.txt",
+            "NIST/AU-8.txt",
+            "NIST/AC-11.txt"
+          ],
+          "weak": true,
+          "ms": 10.640099877491593,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023900065571069717,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What state must the system return to under NIST recovery and reconstitution?",
+        "source": "NIST/CP-10.txt",
+        "accepted answer": "A known state",
+        "number": 26,
+        "semantic": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/MP-6.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt"
+          ],
+          "weak": false,
+          "ms": 35.005500074476004,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "Ops/Recovery.docx",
+            "Ops/Records.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-2.txt",
+            "Ops/Travel.md",
+            "Ops/Automation.docx"
+          ],
+          "weak": true,
+          "ms": 19.60490015335381,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02529984340071678,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-10.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SI-2.txt",
+            "NIST/PS-4.txt",
+            "NIST/MP-6.txt",
+            "NIST/AC-7.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt"
+          ],
+          "weak": false,
+          "ms": 27.27039996534586,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "Who receives reports of suspected incidents under NIST?",
+        "source": "NIST/IR-6.txt",
+        "accepted answer": "Organizational incident response capability",
+        "number": 27,
+        "keyword": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-2.txt",
+            "NIST/RA-5.txt",
+            "Ops/Records.txt",
+            "Ops/Mail.pdf",
+            "NIST/IA-5.txt",
+            "NIST/PE-8.txt",
+            "NIST/AU-9.txt",
+            "Ops/Facilities.html"
+          ],
+          "weak": true,
+          "ms": 4.546699812635779,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022900057956576347,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt",
+            "NIST/AU-9.txt",
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 49.739099806174636,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "NIST/IR-6.txt",
+            "NIST/IR-4.txt",
+            "NIST/SI-3.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/CP-9.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 20.747300004586577,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How many days do we keep loading dock camera footage?",
+        "source": "Ops/Video.pdf",
+        "accepted answer": "21 days",
+        "number": 28,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023799948394298553,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Continuity.docx"
+          ],
+          "weak": false,
+          "ms": 16.19499991647899,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Continuity.docx",
+            "Ops/Automation.docx",
+            "Ops/Reception.pdf",
+            "Ops/Recovery.docx"
+          ],
+          "weak": false,
+          "ms": 31.317200046032667,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt",
+            "NIST/SC-28.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": true,
+          "ms": 7.972199935466051,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "What is the deadline for returning a borrowed projector?",
+        "source": "Ops/Equipment.txt",
+        "accepted answer": "Noon the next business day",
+        "number": 29,
+        "hybrid": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 11.045499937608838,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Licenses.pdf",
+            "Ops/Reception.pdf",
+            "Ops/Guest.txt",
+            "Ops/Video.pdf",
+            "Ops/Factors.md",
+            "Ops/Partners.html",
+            "Ops/Travel.md",
+            "Ops/Records.txt"
+          ],
+          "weak": false,
+          "ms": 13.971200212836266,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Equipment.txt",
+            "Ops/Guest.txt",
+            "Ops/Travel.md",
+            "NIST/CP-10.txt"
+          ],
+          "weak": true,
+          "ms": 17.892200034111738,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03360002301633358,
+          "rank": 0
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How many failed PIN entries freeze a cafeteria card?",
+        "source": "Ops/Dining.html",
+        "accepted answer": "Five",
+        "number": 30,
+        "semantic": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/AC-7.txt",
+            "Ops/Factors.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 8.331999881193042,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Dining.html",
+            "Ops/Licenses.pdf",
+            "Ops/Custody.md",
+            "NIST/SC-28.txt",
+            "NIST/PS-4.txt",
+            "NIST/PE-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-4.txt"
+          ],
+          "weak": true,
+          "ms": 21.425999933853745,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.026799971237778664,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 25.16520000062883,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "Which room holds the emergency radio batteries?",
+        "source": "Ops/Stores.md",
+        "accepted answer": "Room B14",
+        "number": 31,
+        "keyword": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Records.txt",
+            "Ops/Video.pdf",
+            "NIST/PE-13.txt",
+            "Ops/Guest.txt",
+            "NIST/SC-8.txt"
+          ],
+          "weak": false,
+          "ms": 7.248699897900224,
+          "rank": 1
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.047999899834394455,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "NIST/PE-13.txt",
+            "Ops/Reception.pdf"
+          ],
+          "weak": false,
+          "ms": 10.338000021874905,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Stores.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Reception.pdf",
+            "NIST/PE-13.txt",
+            "Ops/Factors.md",
+            "Ops/Guest.txt",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 35.46390007250011,
+          "rank": 1
+        }
+      },
+      {
+        "category": "fact",
+        "question": "How often do we reconcile the software license register?",
+        "source": "Ops/Licenses.pdf",
+        "accepted answer": "Every six weeks",
+        "number": 32,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02100015990436077,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Partners.html",
+            "NIST/SI-3.txt",
+            "NIST/CP-9.txt"
+          ],
+          "weak": false,
+          "ms": 7.771099917590618,
+          "rank": 1
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/SI-2.txt",
+            "Ops/Partners.html",
+            "NIST/SI-3.txt",
+            "NIST/MA-2.txt",
+            "Ops/Video.pdf",
+            "Ops/Automation.docx",
+            "NIST/IA-5.txt",
+            "Ops/Records.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 23.861899971961975,
+          "rank": 1
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Licenses.pdf",
+            "NIST/CP-9.txt",
+            "Ops/Custody.md",
+            "NIST/SI-2.txt",
+            "NIST/SI-3.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 22.997500142082572,
+          "rank": 1
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the exact numeric NIST time limit for disabling a terminated user's access?",
+        "source": "-",
+        "accepted answer": "No fixed number in this collection",
+        "number": 33,
+        "hybrid": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/PE-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 56.079400004819036,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/IA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/AC-17.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-28.txt",
+            "NIST/PE-8.txt",
+            "Ops/Endpoints.txt"
+          ],
+          "weak": false,
+          "ms": 26.13859996199608,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "NIST/PS-4.txt",
+            "NIST/AC-7.txt",
+            "NIST/AC-11.txt",
+            "NIST/AU-9.txt",
+            "NIST/PE-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/AC-17.txt",
+            "NIST/AU-8.txt",
+            "NIST/RA-5.txt",
+            "NIST/SC-28.txt"
+          ],
+          "weak": true,
+          "ms": 9.272100171074271,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03350013867020607,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "Who pays for a stolen travel laptop?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 34,
+        "semantic": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "Ops/Mail.pdf",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "Ops/Endpoints.txt",
+            "NIST/AU-9.txt",
+            "NIST/AC-7.txt"
+          ],
+          "weak": false,
+          "ms": 24.208699818700552,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/IA-5.txt"
+          ],
+          "weak": true,
+          "ms": 15.133799985051155,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.025999965146183968,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Travel.md",
+            "NIST/SC-28.txt",
+            "NIST/CP-9.txt",
+            "NIST/SC-8.txt",
+            "Ops/Mail.pdf",
+            "NIST/AC-11.txt",
+            "NIST/AC-17.txt",
+            "Ops/Endpoints.txt",
+            "NIST/IA-5.txt",
+            "NIST/AU-9.txt"
+          ],
+          "weak": false,
+          "ms": 26.01440018042922,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the cafeteria card replacement fee?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 35,
+        "keyword": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/MA-2.txt",
+            "Ops/Factors.md",
+            "NIST/PS-4.txt"
+          ],
+          "weak": true,
+          "ms": 11.183200171217322,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.023300061002373695,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Dining.html",
+            "NIST/MA-2.txt"
+          ],
+          "weak": false,
+          "ms": 31.749899964779615,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Dining.html",
+            "Ops/Factors.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": false,
+          "ms": 8.1432000733912,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "Which vendor manufactures our loading dock cameras?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 36,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.028299866244196892,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 11.026599910110235,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Warehouse.docx",
+            "Ops/Equipment.txt",
+            "Ops/Facilities.html",
+            "Ops/Travel.md",
+            "Ops/Licenses.pdf",
+            "Ops/Guest.txt",
+            "Ops/Partners.html",
+            "NIST/IR-4.txt",
+            "Ops/Reception.pdf"
+          ],
+          "weak": false,
+          "ms": 7.442400092259049,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Video.pdf",
+            "Ops/Facilities.html",
+            "NIST/MA-2.txt"
+          ],
+          "weak": true,
+          "ms": 13.425200013443828,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "How many hours of paid parental leave are offered?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 37,
+        "hybrid": {
+          "ids": [],
+          "weak": true,
+          "ms": 56.65650009177625,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Endpoints.txt",
+            "NIST/PS-4.txt",
+            "Ops/Video.pdf",
+            "Ops/Travel.md",
+            "Ops/Guest.txt"
+          ],
+          "weak": true,
+          "ms": 13.320599915459752,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Custody.md",
+            "NIST/AC-11.txt",
+            "NIST/SC-28.txt",
+            "NIST/SC-8.txt",
+            "NIST/IR-4.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": true,
+          "ms": 7.522200001403689,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.02619996666908264,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the warehouse flood insurance deductible?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 38,
+        "semantic": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html",
+            "Ops/Records.txt",
+            "Ops/Continuity.docx",
+            "Ops/Video.pdf",
+            "Ops/Stores.md"
+          ],
+          "weak": false,
+          "ms": 21.336300065740943,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "Ops/Warehouse.docx"
+          ],
+          "weak": true,
+          "ms": 10.607599979266524,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.0271000899374485,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Warehouse.docx",
+            "Ops/Facilities.html"
+          ],
+          "weak": false,
+          "ms": 26.075900066643953,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the escalation phone number for the service desk?",
+        "source": "-",
+        "accepted answer": "No answer",
+        "number": 39,
+        "keyword": {
+          "ids": [
+            "Ops/Factors.md",
+            "NIST/AC-7.txt",
+            "Ops/Reception.pdf",
+            "Ops/Custody.md",
+            "NIST/SC-8.txt",
+            "NIST/IA-5.txt",
+            "Ops/Automation.docx",
+            "NIST/AU-8.txt",
+            "NIST/MA-2.txt",
+            "NIST/SI-2.txt"
+          ],
+          "weak": true,
+          "ms": 6.912600016221404,
+          "rank": 0
+        },
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.022999942302703857,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Guest.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Mail.pdf",
+            "Ops/Travel.md",
+            "NIST/AC-7.txt",
+            "Ops/Dining.html"
+          ],
+          "weak": false,
+          "ms": 60.91740005649626,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "Ops/Reception.pdf",
+            "Ops/Factors.md",
+            "Ops/Facilities.html",
+            "Ops/Continuity.docx",
+            "Ops/Guest.txt",
+            "Ops/Warehouse.docx",
+            "Ops/Mail.pdf",
+            "Ops/Travel.md",
+            "Ops/Dining.html",
+            "Ops/Equipment.txt"
+          ],
+          "weak": false,
+          "ms": 29.91240005940199,
+          "rank": 0
+        }
+      },
+      {
+        "category": "absent",
+        "question": "What is the exact mandatory NIST backup frequency in days?",
+        "source": "-",
+        "accepted answer": "No fixed number in this collection",
+        "number": 40,
+        "all": {
+          "ids": [],
+          "weak": false,
+          "ms": 0.03200001083314419,
+          "rank": 0
+        },
+        "hybrid": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-7.txt",
+            "NIST/AU-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 11.91779994405806,
+          "rank": 0
+        },
+        "semantic": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "NIST/SC-28.txt",
+            "NIST/MA-2.txt",
+            "NIST/SC-8.txt",
+            "NIST/AC-7.txt",
+            "NIST/AU-8.txt",
+            "NIST/SI-3.txt",
+            "NIST/SI-2.txt",
+            "NIST/IA-5.txt",
+            "NIST/RA-5.txt"
+          ],
+          "weak": false,
+          "ms": 16.678399872034788,
+          "rank": 0
+        },
+        "keyword": {
+          "ids": [
+            "NIST/CP-9.txt",
+            "Ops/Equipment.txt",
+            "Ops/Video.pdf",
+            "NIST/PE-8.txt",
+            "NIST/SC-28.txt",
+            "NIST/AC-7.txt",
+            "NIST/RA-5.txt",
+            "NIST/SI-3.txt",
+            "NIST/IR-6.txt",
+            "NIST/PE-13.txt"
+          ],
+          "weak": true,
+          "ms": 17.110100015997887,
+          "rank": 0
+        }
+      }
+    ],
+    "import_ms": 3395.770200062543,
+    "failed": [],
+    "prep_ms": 2.618800150230527
+  }
+]

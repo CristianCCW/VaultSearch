@@ -626,10 +626,12 @@ private:
     // Search for AI assistants. A token stands for the person; the page's cookie does not count here.
     void assistant(const httplib::Request& q, httplib::Response& r) {
         const auto caller = [this, all = q.get_header_value("Authorization")]() -> std::optional<Mcp::Caller> {
-            static constexpr std::string_view kStart = "Bearer ";
-            if (!std::string_view(all).starts_with(kStart)) return std::nullopt;
+            std::string scheme = all.substr(0, 7);
+            for (char& c : scheme)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+            if (scheme != "bearer ") return std::nullopt;
             const auto snap = snapshot();
-            auto who = snap->policy->authenticateToken(std::string_view(all).substr(kStart.size()), std::time(nullptr));
+            auto who = snap->policy->authenticateToken(std::string_view(all).substr(scheme.size()), std::time(nullptr));
             if (!who) return std::nullopt;
             return Mcp::Caller{std::move(*who), snap->engine};
         };

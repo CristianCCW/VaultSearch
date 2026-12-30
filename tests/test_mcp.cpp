@@ -250,6 +250,9 @@ TEST_CASE("over HTTP a token stands for the person until it ends") {
     CHECK(post(maya, search, {{"Origin", "https://evil.example"}})->status == 403);
     CHECK(post(maya, search, {{"Host", "evil.example"}})->status == 421);
     CHECK(c.Get("/mcp", httplib::Headers{{"Authorization", "Bearer " + maya}})->status == 405);
+    const std::string hello = R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}})";
+    CHECK(c.Post("/mcp", httplib::Headers{{"Authorization", "bearer " + maya}}, hello, "application/json")->status == 200);
+    CHECK(c.Post("/mcp", httplib::Headers{{"Authorization", "Basic " + maya}}, hello, "application/json")->status == 401);
     const auto note = post(maya, {{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}});
     CHECK(note->status == 202);
     CHECK(note->body.empty());

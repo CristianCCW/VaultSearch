@@ -293,7 +293,8 @@ private:
             }
             if (sessions_.used() && isOpen() && !sessions_.any())
                 if (std::unique_lock busy(libraryMutex_, std::try_to_lock); busy) lock();
-            watchWake_.wait_until(lk, std::min(quitAt_, now + opt_.watchEvery));
+            // Counted from here, not from `now`: a time in the past would keep the mutex and lock out everybody else.
+            watchWake_.wait_until(lk, std::min(quitAt_, Clock::now() + opt_.watchEvery));
         }
     }
 

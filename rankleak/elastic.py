@@ -4,7 +4,9 @@ import urllib.request
 
 
 class ElasticSearch:
-    """One index with a field `mine`; the search filters on it, as many applications do. Creates and deletes `index`."""
+    """One index with a field `mine`; the search filters on it, as many applications do. Creates and deletes `index`.
+
+    Deleted pages keep counting in Lucene for a while, so start every run with a new index."""
 
     def __init__(self, url, index, visible, hidden=()):
         self.url, self.index = url.rstrip("/"), index
@@ -31,9 +33,6 @@ class ElasticSearch:
 
     def remove(self, i):
         self.call("DELETE", f"/{self.index}/_doc/{i}?refresh=true")
-        # Deleted pages count in the ranking until files are merged. Fine on a test system, expensive on a large one.
-        self.call("POST", f"/{self.index}/_forcemerge?max_num_segments=1")
-        self.call("POST", f"/{self.index}/_refresh")
 
     def close(self):
         self.call("DELETE", f"/{self.index}")

@@ -19,12 +19,12 @@ NO LEAK FOUND: 6 words tested. Other channels, such as response time, were not.
 
 ## Test your own search
 
-Use a **test system that you are allowed to test**. `probe` adds pages and removes them again.
+Use a **test system that you are allowed to test**. `probe` adds some hundred pages and removes them again.
 
 Write `adapter.py` with three functions that act as a person with few rights:
 
 ```python
-def search(query): ...   # ids of the results this person sees, best first; words are alternatives (OR)
+def search(query): ...   # ids of the results this person sees, best first, 40 if possible; words are alternatives (OR)
 def add(text): ...       # adds a page this person can see, waits until it is searchable, returns its id
 def remove(id): ...      # deletes that page
 ```
@@ -37,7 +37,7 @@ python rankleak.py adapter.py words.txt      # exit code 0: no leak found, 1: le
 
 ## Hybrid or vector search
 
-There `probe` usually says INCONCLUSIVE, because embeddings move its pages too. Use `compare`, which works with any ranking. You need a second copy of the test system without the hidden documents:
+Do not rely on `probe` there. It usually says INCONCLUSIVE, because embeddings move its pages too. Use `compare`, which works with any ranking. You need a second copy of the test system without the hidden documents:
 
 ```python
 from rankleak import compare
@@ -48,7 +48,7 @@ Both search as the same person. Every difference is an influence of hidden docum
 
 ## What an answer means
 
-- **LEAK**: the made-up word ranked above the real one in both orders of adding, six times in a row, and the control pairs did not.
+- **LEAK**: the made-up word was above the real one on every one of the planted pages, and the control words showed no such difference.
 - **NO LEAK FOUND**: for these words and this channel only. It does not cover response time, result counts, suggestions or error messages.
 - **INCONCLUSIVE**: the test could not work here. This is not a pass.
 
@@ -56,7 +56,7 @@ Both search as the same person. Every difference is an influence of hidden docum
 
 SQLite FTS5 and small rankings written for the tests, with ties in several orders, short result lists, random order and a hybrid of keywords and invented vectors. `test_elastic.py` runs it against real Elasticsearch and OpenSearch servers with a filter on a shared index; see the [last results](https://github.com/CristianCCW/VaultSearch/actions/workflows/rankleak.yml). It has not been tried on Postgres extensions or hosted services yet. Reports with an adapter are very welcome.
 
-[elastic.py](elastic.py) is an adapter to copy. Lucene keeps counting deleted pages until it merges its files, so `remove` has to force a merge. If it does not, rankleak notices and says INCONCLUSIVE.
+[elastic.py](elastic.py) is an adapter to copy. Lucene keeps counting deleted pages for a while. One run is not affected, because it uses each word once, but start the next run with a new index. rankleak tells you when this applies.
 
 Sharded engines may count words per shard, which can hide a leak or make the probe inconclusive.
 

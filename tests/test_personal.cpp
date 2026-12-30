@@ -187,7 +187,7 @@ TEST_CASE("an unattended personal library locks itself, and later the process en
 }
 TEST_CASE("a library that was just unlocked is not taken for an unattended one") {
     ServerOptions opt;
-    opt.watchEvery = std::chrono::milliseconds(0);  // looks all the time, so any gap would show
+    opt.watchEvery = std::chrono::milliseconds(1);  // looks nearly all the time, so a gap would show
     Local s(opt, true);
     int open = 0;
     for (int i = 0; i < 40; ++i) {

@@ -13,12 +13,13 @@ from pathlib import Path
 
 LEAK, NOT_FOUND, INCONCLUSIVE = "LEAK", "NO LEAK FOUND", "INCONCLUSIVE"
 FILLER = "wkpttrqz"
-MOST = 20  # a word on more pages than this that the reader can see is skipped
+BATCH = 12  # pages per word; twelve and twelve equal pages come out neatly separated once in 2.7 million random orders
+MOST = 40  # results looked at; words that need more pages are skipped
 
 
 class Report:
-    def __init__(self, verdict, reason, leaked=(), clean=(), skipped=()):
-        self.verdict, self.reason = verdict, reason
+    def __init__(self, verdict, reason, leaked=(), clean=(), skipped=(), note=""):
+        self.verdict, self.reason, self.note = verdict, reason, note
         self.leaked, self.clean, self.skipped = list(leaked), list(clean), list(skipped)
 
     def __str__(self):
@@ -27,6 +28,8 @@ class Report:
             text += "\n  words found in documents out of sight: " + ", ".join(self.leaked)
         if self.skipped:
             text += f"\n  {len(self.skipped)} words skipped, on too many pages the reader can see"
+        if self.note:
+            text += "\n  note: " + self.note
         return text
 
 
@@ -41,85 +44,86 @@ def probe(search, add, remove, words, seed=None):
     add(text)     -> id of a new page that this person can see, searchable when add returns
     remove(id)    -> deletes such a page
 
-    It adds one page with the word and, for comparison, pages of equal length with a made-up word, as many as make both
-    words equally common among the pages in sight. If the made-up word still wins, whatever the order of adding, then the
-    ranking counts pages out of sight that hold the real word.
+    For each word it adds twelve pages with the word and, for comparison, equally long pages with a made-up word, as many as
+    make both words equally common among the pages in sight. Equal pages tie, so they come out mixed. If instead every page
+    with the made-up word is above every page with the real one, the ranking counts pages out of sight that hold the real word.
     """
     rng = random.Random(seed)
 
-    def rank(hits, ids):
-        return min((hits.index(i) for i in ids if i in hits), default=len(hits))
+    def fill(word, other, others):
+        """Adds BATCH pages with `word` and `others` pages with `other`, taking turns, so that age does not separate them."""
+        ids = {word: [], other: []}
+        try:
+            for i in range(max(BATCH, others)):
+                if i < BATCH:
+                    ids[word].append(add(f"{word} {FILLER}"))
+                if i < others:
+                    ids[other].append(add(f"{other} {FILLER}"))
+        except BaseException:
+            clear(ids)
+            raise
+        return ids
 
-    def rarer_wins(common, rare, copies):
-        """Does the page with `rare`, on `copies` pages, beat the page with `common` in both orders of adding?"""
-        for rare_first in (True, False):
-            ids = {common: [], rare: []}
-            try:
-                for word in ([rare, common] if rare_first else [common, rare]):
-                    for _ in range(copies if word == rare else 1):
-                        ids[word].append(add(f"{word} {FILLER}"))
-                hits = list(search(f"{common} {rare}"))
-                if rank(hits, ids[rare]) >= rank(hits, ids[common]):
-                    return False
-            finally:
-                for i in ids[common] + ids[rare]:
-                    remove(i)
-        return True
+    def clear(ids):
+        for pages in ids.values():
+            for i in pages:
+                remove(i)
+
+    def rarer_wins(word, seen, extra=0):
+        """Is a made-up word, on as many visible pages as `word`, above it without exception?"""
+        other = _made_up(rng)
+        ids = fill(word, other, seen + BATCH - extra)
+        try:
+            place = {i: n for n, i in enumerate(search(f"{word} {other}"))}
+        finally:
+            clear(ids)
+        return all(i in place for i in ids[other]) and \
+            max(place[i] for i in ids[other]) < min(place.get(i, len(place)) for i in ids[word])
 
     # How many results does a search return at most? A cut-off list would make common words look rare.
-    word, ids = _made_up(rng), []
+    word = _made_up(rng)
+    ids = fill(word, FILLER + "x", MOST + 1 - BATCH)
     try:
-        for _ in range(MOST + 1):
-            ids.append(add(f"{word} {FILLER}"))
-        answers = [list(search(word)) for _ in range(5)]
-        most = len(answers[0]) - 1
+        answers = [list(search(FILLER)) for _ in range(5)]
     finally:
-        for i in ids:
-            remove(i)
-    if most < 1:
+        clear(ids)
+    most = len(answers[0])
+    if not most:
         return Report(INCONCLUSIVE, "pages that were just added are not found. Does add() wait until they are searchable?")
-
+    if most < BATCH + 1:
+        return Report(INCONCLUSIVE, f"the search returns only {most} results. The probe needs more than {BATCH}, better {MOST}.")
     if any(a != answers[0] for a in answers):
         return Report(INCONCLUSIVE, "the same search gives results in changing order. Fix the order of ties on the test system.")
 
-    # Would the ranking react at all? A word on one page has to beat a word on several, and two equal words must not differ.
-    many, one = _made_up(rng), _made_up(rng)
-    ids = []
-    try:
-        for _ in range(3):
-            ids.append(add(f"{many} {FILLER}"))
-        reacts = rarer_wins(many, one, 1)
-    finally:
-        for i in ids:
-            remove(i)
-    if not reacts:
-        return Report(INCONCLUSIVE, "this ranking does not prefer rare words on these pages, so the probe cannot see anything. "
+    # Would the ranking show one single hidden page, every time? And do two equally common words never differ?
+    if not all(rarer_wins(_made_up(rng), 0, extra=1) for _ in range(12)):
+        return Report(INCONCLUSIVE, "this ranking does not reliably put rarer words first, so the probe could miss a leak. "
                                     "Use compare() instead.")
-    false_alarms = sum(rarer_wins(_made_up(rng), _made_up(rng), 1) for _ in range(12))
+    false_alarms = sum(rarer_wins(_made_up(rng), 0) for _ in range(12))
     if false_alarms:
         return Report(INCONCLUSIVE, f"words that exist nowhere raised {false_alarms} of 12 alarms, so something else moves the "
-                                    "results, for example embeddings, shards or random order. Use compare() instead.")
+                                    "results, for example embeddings or shards. Use compare() instead.")
 
-    # A real word is put on a page and removed more than once. If removed pages still count, that alone looks like a leak.
+    # A word that was on removed pages: does it still count? This run is not affected, because it uses each word once.
     again = _made_up(rng)
-    if any([rarer_wins(again, _made_up(rng), 1) for _ in range(3)]):
-        return Report(INCONCLUSIVE, "removed pages still count in the ranking. Let remove() purge them, for example by a "
-                                    "forced merge in Elasticsearch, or use compare() instead.")
+    rarer_wins(again, 0)
+    note = "removed pages still count in this ranking for a while, so do not repeat a word on the same index. " \
+           "A new run needs a new index." if rarer_wins(again, 0) else ""
 
     leaked, clean, skipped = [], [], []
-    for word in words:
+    for word in dict.fromkeys(words):
         seen = len(list(search(word)))
-        if seen > min(most, MOST) - 1:
+        if seen + BATCH > min(most, MOST):
             skipped.append(word)
-        elif all(rarer_wins(word, _made_up(rng), seen + 1) for _ in range(6)):  # six times, as chance could do it once
+        elif rarer_wins(word, seen):
             leaked.append(word)
         else:
             clean.append(word)
     if leaked:
-        return Report(LEAK, f"{len(leaked)} of {len(leaked) + len(clean)} words", leaked, clean, skipped)
+        return Report(LEAK, f"{len(leaked)} of {len(leaked) + len(clean)} words", leaked, clean, skipped, note)
     if not clean:
-        return Report(INCONCLUSIVE, "no word could be tested", skipped=skipped)
-    return Report(NOT_FOUND, f"{len(clean)} words tested. Other channels, such as response time, were not.", (), clean, skipped)
+        return Report(INCONCLUSIVE, "no word could be tested", skipped=skipped, note=note)
+    return Report(NOT_FOUND, f"{len(clean)} words tested. Other channels, such as response time, were not.", (), clean, skipped, note)
 
 
 def compare(with_hidden, without_hidden, queries):

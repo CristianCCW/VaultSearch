@@ -78,33 +78,44 @@ class Probe(unittest.TestCase):
         self.assertEqual(report.leaked, [])
 
     def test_ties_in_any_fixed_order(self):
-        for ties in ("oldest", "newest"):
+        for ties in ("oldest", "newest", "by id"):
             self.check(Toy(ties=ties), LEAK)
             self.check(Toy(ties=ties, stats="visible"), NOT_FOUND)
 
     def test_random_ties_never_count_as_a_leak(self):
         for ties in ("random", "by id"):  # changing with every search, or fixed for each page as with random ids
-            for seed in range(150):
+            for seed in range(100):
                 s = Toy(hidden=[], ties=ties, stats="visible")
                 s.rng.seed(seed)
                 s.next += seed * 1000
-                self.assertNotEqual(probe(s.search, s.add, s.remove, ["acquisition", "gate"], seed=seed).verdict, LEAK)
+                self.assertNotEqual(probe(s.search, s.add, s.remove, ["acquisition", "gate", "badges"], seed=seed).verdict, LEAK)
 
     def test_short_result_lists_raise_no_false_alarm(self):
-        report, _ = self.check(Toy(limit=5, stats="visible"), NOT_FOUND)
+        report, _ = self.check(Toy(limit=16, stats="visible"), NOT_FOUND)
         self.assertTrue(report.skipped)
-        report, _ = self.check(Toy(limit=5), LEAK)
+        report, _ = self.check(Toy(limit=16), LEAK)
         self.assertTrue(all(SECRET[w] for w in report.leaked))
+        self.check(Toy(limit=10), INCONCLUSIVE)
 
     def test_ranking_without_rarity_is_inconclusive(self):
         self.check(Toy(idf=False), INCONCLUSIVE)
 
     def test_hybrid_is_inconclusive_for_the_probe(self):
-        self.check(Toy(vectors=True), INCONCLUSIVE)
+        for seed in range(60):
+            for stats in ("all", "visible"):
+                s = Toy(vectors=True, stats=stats)
+                self.assertEqual(probe(s.search, s.add, s.remove, ["reno", "gate"], seed=seed).verdict, INCONCLUSIVE)
 
-    def test_removed_pages_that_still_count_are_not_taken_for_a_leak(self):
-        for ties in ("oldest", "newest"):  # Lucene counts deleted pages until it merges its files
-            self.check(Toy(ties=ties, stats="visible", ghosts=True), INCONCLUSIVE)
+    def test_removed_pages_that_still_count(self):
+        for ties in ("oldest", "newest", "by id"):  # Lucene counts deleted pages until it merges its files
+            report, _ = self.check(Toy(ties=ties, stats="visible", ghosts=True), NOT_FOUND)
+            self.assertIn("removed pages still count", str(report))
+            report, _ = self.check(Toy(ties=ties, ghosts=True), LEAK)
+            self.assertTrue(all(SECRET[w] for w in report.leaked))
+        self.assertEqual(probe(*self.parts(Toy()), ["reno"]).note, "")
+
+    def parts(self, s):
+        return s.search, s.add, s.remove
 
     def test_pages_that_are_not_searchable_yet(self):
         s = Toy()

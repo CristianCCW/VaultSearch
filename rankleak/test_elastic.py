@@ -8,8 +8,8 @@ from test_rankleak import HIDDEN, SECRET, SEEN, VISIBLE
 
 @unittest.skipUnless(os.environ.get("RANKLEAK_URL"), "RANKLEAK_URL is not set")
 class Elastic(unittest.TestCase):
-    def start(self, hidden, kind=ElasticSearch):
-        s = kind(os.environ["RANKLEAK_URL"], "rankleak-test-" + uuid.uuid4().hex[:8], VISIBLE, hidden)
+    def start(self, hidden):
+        s = ElasticSearch(os.environ["RANKLEAK_URL"], "rankleak-test-" + uuid.uuid4().hex[:8], VISIBLE, hidden)
         self.addCleanup(s.close)
         return s
 
@@ -27,15 +27,6 @@ class Elastic(unittest.TestCase):
         report = probe(s.search, s.add, s.remove, self.chosen, seed=1)
         print("\nseparate index:", report)
         self.assertEqual(report.verdict, NOT_FOUND)
-
-    def test_deleted_pages_without_a_merge(self):
-        class Lazy(ElasticSearch):
-            def remove(self, i):
-                self.call("DELETE", f"/{self.index}/_doc/{i}?refresh=true")
-        s = self.start([], Lazy)
-        report = probe(s.search, s.add, s.remove, self.chosen, seed=1)
-        print("\nseparate index, deleted pages not merged:", report)
-        self.assertNotEqual(report.verdict, LEAK)
 
     def test_compare(self):
         full, alone = self.start(HIDDEN), self.start([])

@@ -58,5 +58,6 @@ files = [{"path": f, "size": len(b := Path(f).read_bytes()), "sha256": hashlib.s
 (out / "files.json").write_text(json.dumps({"from": FROM, "source": state.hexdigest(), "list": files}, indent=1) + "\n", newline="\n")
 for name in ("vaultsearch.js", "vaultsearch.wasm", "files.json"):
     made = (out / name).read_bytes()
+    if name.endswith(".js"): made = made.replace(b"\r\n", b"\n")
     print(name, f"{len(made):,} bytes")
     Path("docs", "demo", name).write_bytes(made)

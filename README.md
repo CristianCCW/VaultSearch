@@ -30,7 +30,7 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 
 Or [download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest) for Windows or Linux, unpack it and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer.
 
-Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 135 MB, mostly language models.
+Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 105 MB, mostly language models.
 
 ```sh
 cmake -S . -B build

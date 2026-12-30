@@ -6,6 +6,16 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import os, secrets, tempfile, sys, time
 
+def pages(*texts):
+    """A PDF with a page for each text."""
+    first=[10+2*i for i in range(len(texts))]
+    out='%PDF-1.4\n1 0 obj <</Type/Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages /Kids['+' '.join('%d 0 R'%n for n in first)+'] /Count %d /MediaBox [0 0 612 792] /Resources <</Font <</F1 5 0 R>>>> >> endobj\n'%len(texts)
+    out+='5 0 obj <</Type/Font /Subtype/Type1 /BaseFont/Helvetica /Encoding/WinAnsiEncoding>> endobj\n'
+    for n,text in zip(first,texts):
+        draw='BT /F1 12 Tf 60 700 Td (%s) Tj ET'%text
+        out+='%d 0 obj <</Type/Page /Parent 2 0 R /Contents %d 0 R>> endobj\n%d 0 obj <</Length %d>> stream\n%s\nendstream endobj\n'%(n,n+1,n+1,len(draw),draw)
+    return (out+'trailer <</Root 1 0 R>>\n').encode()
+
 def pdf(image=False, content=None):
     stream = b'q 80 0 0 80 60 600 cm /Scan Do Q' if image else b'BT /F1 12 Tf 60 700 Td (Quasar review every six months) Tj ET'
     if content is not None: stream=content
@@ -39,7 +49,7 @@ def fixture(folder):
     put('East/Policy.txt','Amber workshop. Badge rotation every Tuesday.')
     put('West/Policy.txt','Blue workshop. Badge rotation every Friday.')
     put('West/Archive/Quarterly.HTML','<html><body><p>Juniper evidence review every quarter.</p></body></html>')
-    put('Evidence.pdf',pdf())
+    put('Evidence.pdf',pages('Example Ridge evidence binder','','Quasar review every six months'))
     put('Scanned.pdf',pdf(True))
     put('Damaged.pdf',b'fictional malformed data')
     put('Travel.csv','item,total')
@@ -71,9 +81,11 @@ def test():
         for name,term in [('Evidence.pdf','Quasar'),('Emergency.docx','Marigold'),('West/Archive/Quarterly.HTML','Juniper'),('East/Policy.txt','Amber'),('West/Policy.txt','Blue'),('Access/Offboarding.md','four hours')]:
             check=lib('verify',name)
             assert term in check['original'] and check['state']=='matched'
-            if name.endswith('.pdf'): assert check['page'] is None
+            assert check['original'].count('\f')==(3 if name.endswith('.pdf') else 0)
             assert term in req('/api/document',{'id':name})['text']
-        print('PASS mixed extraction, duplicate names, 25 outcomes, PDF page unavailable')
+            hit=req('/api/search',{'query':term})['results']
+            assert [h.get('pages') for h in hit if h['id']==name]==[[3,3] if name.endswith('.pdf') else None],hit
+        print('PASS mixed extraction, duplicate names, 25 outcomes, page of the PDF result')
         before=lib('list')['items']
         (folder/'East/Policy.txt').write_bytes(b'Updated policy.')
         (folder/'West/Policy.txt').rename(base/'Moved.txt')

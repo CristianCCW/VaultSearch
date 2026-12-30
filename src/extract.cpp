@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 #include <optional>
+#include <utility>
 
 #include "text.hpp"
 
@@ -366,9 +367,11 @@ Extracted fromHtml(std::string_view html) {
     return out;
 }
 
-// Drops control characters and invisible marks, takes ligatures apart, squeezes blanks.
-std::string tidy(std::string_view s) {
+// Drops control characters and invisible marks, takes ligatures apart, squeezes blanks. Keeps the ends
+// of pages, as "\n\f\n" between two pages and "\f" after the last one, if the format has any.
+std::string tidy(std::string_view s, bool paged = false) {
     std::string out;
+    size_t pages = 0;
     int blanks = 0, breaks = 0;
     for (size_t i = 0; i < s.size();) {
         const char32_t c = uni::next(s, i);
@@ -376,18 +379,24 @@ std::string tidy(std::string_view s) {
             ++breaks;
             continue;
         }
+        if (c == '\f' && paged) {
+            ++pages;
+            continue;
+        }
         if (uni::isSpace(c)) {
             ++blanks;
             continue;
         }
         if (uni::isControl(c) || c == 0xAD || c == 0xFEFF || c == 0xFFFD || (c >= 0xE000 && c < 0xF900)) continue;
-        if (!out.empty() && breaks) out += breaks > 1 ? "\n\n" : "\n";
+        if (pages) out += (out.empty() ? "" : "\n") + std::string(std::exchange(pages, 0), '\f') + "\n";
+        else if (!out.empty() && breaks) out += breaks > 1 ? "\n\n" : "\n";
         else if (!out.empty() && blanks) out += ' ';
         blanks = breaks = 0;
         static constexpr const char* kLigatures[] = {"ff", "fi", "fl", "ffi", "ffl"};
         if (c >= 0xFB00 && c <= 0xFB04) out += kLigatures[c - 0xFB00];
         else uni::append(out, c == 0x2010 || c == 0x2011 ? U'-' : c);
     }
+    if (!out.empty()) out.append(pages, '\f');
     return out;
 }
 
@@ -443,7 +452,7 @@ Extracted extract(std::span<const uint8_t> file, std::string_view extension) {
     else throw Error("this kind of file cannot be read");
     out.title = tidy(out.title);
     std::replace(out.title.begin(), out.title.end(), '\n', ' ');
-    out.text = tidy(out.text);
+    out.text = tidy(out.text, extension == ".pdf");
     if (out.text.empty()) throw Error("the file contains no text");
     return out;
 }

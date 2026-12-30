@@ -28,7 +28,13 @@ std::string onePage(const std::string& content, const std::string& more = "") {
            "trailer <</Root 1 0 R>>\n";
 }
 
-std::string pdf(const std::string& data) { return extract(bytes(data), ".pdf").text; }
+// The text of a PDF of one page, without the mark at its end.
+std::string pdf(const std::string& data) {
+    std::string text = extract(bytes(data), ".pdf").text;
+    REQUIRE(text.ends_with('\f'));
+    text.pop_back();
+    return text;
+}
 
 }  // namespace
 
@@ -74,7 +80,33 @@ TEST_CASE("reads files made by Word, LibreOffice, Chromium and ReportLab") {
     CHECK(fromFile("page.html").title == "Travel policy");
     // Lines are joined, and so is a word divided at the end of one.
     CHECK(fromFile("columns.pdf").text ==
-          "Backups are encrypted and kept in two buildings. A restoration test takes place every quarter.");
+          "Backups are encrypted and kept in two buildings. A restoration test takes place every quarter.\f");
+}
+
+TEST_CASE("the text of a PDF says where each page ends") {
+    const auto text = [](const std::vector<std::string>& pages) { return extract(bytes(pdfOf(pages)), ".pdf").text; };
+    CHECK(text({"One."}) == "One.\f");
+    CHECK(text({"One.", "", "Three."}) == "One.\n\f\f\nThree.\f");
+    CHECK(text({"", "Two.", ""}) == "\f\nTwo.\f\f");
+    // A letter that claims to be a form feed is not the end of a page. Other formats have no pages.
+    CHECK(pdf(onePage("BT /F1 10 Tf (a) Tj <01> Tj (b) Tj ET", "5 0 obj <</Type/Font /Subtype/Type1 /BaseFont/Helvetica /ToUnicode 6 0 R>> endobj\n"
+                      "6 0 obj <</Length 40>> stream\n1 beginbfchar <01> <000C> endbfchar      \nendstream endobj\n")).find('\f') == std::string::npos);
+    CHECK(extract(bytes("<p>one\ftwo</p>"), ".html").text.find('\f') == std::string::npos);
+
+    const std::string three = "One.\n\f\f\nThree and more.\n\f\nFour.\f";
+    const auto on = [&](std::string_view from, std::string_view to) {
+        const Pages p = pagesOf(three, {static_cast<uint32_t>(three.find(from)), static_cast<uint32_t>(three.find(to) + to.size())});
+        return std::pair{p.first, p.last};
+    };
+    CHECK(on("One.", "One.") == std::pair{1u, 1u});
+    CHECK(on("Three", "more.") == std::pair{3u, 3u});
+    CHECK(on("more.", "Four.") == std::pair{3u, 4u});
+    CHECK(pagesOf("no pages here", {0, 5}).first == 0);
+    CHECK(pagesOf(three, {0, 0}).first == 0);  // a summary
+    for (const Passage& p : splitPassages(three, model()->tokenizer(), 160)) {
+        CHECK(three[p.begin] != '\f');
+        CHECK(three[p.end - 1] != '\f');
+    }
 }
 
 TEST_CASE("reads the page descriptions of a PDF") {

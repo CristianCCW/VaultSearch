@@ -276,6 +276,50 @@ TEST_CASE("file names and text come back as JSON data under a policy that runs n
     CHECK(csp.find("script-src 'self'") != std::string::npos);
     CHECK(csp.find("unsafe") == std::string::npos);
 }
+TEST_CASE("a result in a PDF names its page, and a library from before page numbers gets them with a refresh") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    std::string filler;
+    for (int i = 0; i < 60; ++i) filler += "Visitors sign the register at gate " + std::to_string(i) + ". ";
+    put(s.root / "Handbook.pdf", pdfOf({filler, "", "The violet cabinet holds spare badges.", filler}));
+    put(s.root / "Notes.txt", "Lunch vouchers are in the drawer.");
+    nlohmann::json done, found, doc;
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    const auto page = [&](const char* q) {
+        REQUIRE(s.post("/api/search", {{"query", q}}, &found) == 200);
+        REQUIRE(!found["results"].empty());
+        return found["results"][0].value("pages", nlohmann::json());
+    };
+    CHECK(page("violet cabinet") == nlohmann::json{3, 3});
+    CHECK(page("lunch vouchers").is_null());
+    REQUIRE(s.post("/api/document", {{"id", "Handbook.pdf"}}, &doc) == 200);
+    CHECK(std::ranges::count(doc["text"].get<std::string>(), '\f') == 4);
+    CHECK(s.post("/api/library", {{"action", "verify"}, {"id", "Handbook.pdf"}}, &doc) == 200);
+    CHECK(doc["state"] == "matched");
+
+    // As an earlier version stored it: the same file, but nothing about pages.
+    {
+        Vault other(s.vault, kPass);
+        ThreadPool pool(1);
+        other.updateIndex(pool, [&](const Index& now) {
+            Document d = now.extract("Handbook.pdf")->doc;
+            std::erase(d.text, '\f');
+            auto record = nlohmann::json::parse(d.source);
+            record.erase("reader");
+            d.source = record.dump();
+            std::vector<EmbeddedDocument> put;
+            put.push_back(embedDocument(d, *model()));
+            return now.with(std::move(put), {}, pool);
+        });
+    }
+    CHECK(page("violet cabinet").is_null());
+    REQUIRE(s.post("/api/library", {{"action", "preview"}}, &done) == 200);
+    for (auto& row : done["report"]) CHECK(row["change"] == (row["id"] == "Handbook.pdf" ? "read again" : "unchanged"));
+    REQUIRE(s.post("/api/library", {{"action", "apply"}, {"id", done["preview"]}}, &done) == 200);
+    CHECK(page("violet cabinet") == nlohmann::json{3, 3});
+    REQUIRE(s.post("/api/library", {{"action", "preview"}}, &done) == 200);
+    for (auto& row : done["report"]) CHECK(row["change"] == "unchanged");
+}
 TEST_CASE("other versions of a result are shown with dates, unrelated files are not") {
     Local s({}, true);
     REQUIRE(s.unlock(kPass) == 200);

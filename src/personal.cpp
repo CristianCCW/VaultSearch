@@ -130,6 +130,8 @@ std::string extension(const fs::path& p) {
     for (char& c : ext) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
     return ext == ".markdown" ? ".md" : ext;
 }
+// Raised when a kind of file is read better than before, so that a refresh reads the unchanged ones again.
+int readerOf(const std::string& ext) { return ext == ".pdf" ? 2 : 1; }  // 2: with page numbers
 bool linked(const fs::path& file) {
 #ifdef _WIN32
     auto attributes = GetFileAttributesW(file.c_str());
@@ -235,7 +237,6 @@ json PersonalLibrary::verify(const Document& doc) const {
     const auto now = readOriginal(root, doc.id);
     const bool changed = !now.digest.empty() && meta.at("digest").get<std::string>() != now.digest;
     meta["state"] = changed ? "changed" : now.state == "ok" ? "matched" : now.state;
-    if (extension(u8path(doc.id)) == ".pdf") meta["page"] = nullptr;
     meta["checked"] = utcNow();
     if (now.state == "ok") meta["original"] = now.text;
     return meta;
@@ -341,9 +342,11 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
         ++seen;
         auto original = readOriginal(root,key);
         auto old = view.find(key);
-        const bool same = old && record(*old).at("digest") == original.digest;
+        const int reader = readerOf(extension(u8path(key)));
+        const bool intact = old && record(*old).at("digest") == original.digest;
+        const bool same = intact && record(*old).value("reader", 1) >= reader;
         signature.push_back({key,original.digest,original.state});
-        json row{{"id",key},{"change",!old ? "new" : same ? "unchanged" : "changed"}};
+        json row{{"id",key},{"change",!old ? "new" : same ? "unchanged" : intact ? "read again" : "changed"}};
         if (original.state != "ok") reject(row,original.state,!!old);
         else if (same) row["status"] = "unchanged";
         else if (staged + original.text.size() > (64u << 20)) reject(row,"batch exceeds 64 MiB of new text, try a smaller folder",!!old);
@@ -355,7 +358,7 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
                 doc.title = doc.id = key;
                 doc.text = std::move(original.text);
                 doc.acl = {Level::Public, {"*"}, {}};
-                doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()},{"modified",original.modified}}.dump();
+                doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()},{"modified",original.modified},{"reader",reader}}.dump();
                 waiting += doc.text.size();
                 todo.push_back({std::move(doc),report.size(),!!old});
             }

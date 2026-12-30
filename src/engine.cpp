@@ -233,15 +233,21 @@ void makeSnippet(const Document& d, const Passage& p, const std::set<std::string
     }
     const std::string lead = begin > 0 ? "… " : "";
     hit.snippet = lead + std::string(text.substr(begin, end - begin)) + (end < text.size() ? " …" : "");
-    std::replace(hit.snippet.begin(), hit.snippet.end(), '\n', ' ');
+    std::replace_if(hit.snippet.begin(), hit.snippet.end(), [](char c) { return c == '\n' || c == '\f'; }, ' ');
+    // The page of the marked words, or of the whole snippet if there are none.
+    size_t from = end, to = begin;
     for (auto& t : found) {
         if (t.begin < begin || t.end > end) continue;
+        from = std::min<size_t>(from, t.begin);
+        to = std::max<size_t>(to, t.end);
         auto b = static_cast<uint32_t>(t.begin - begin + lead.size()), e = static_cast<uint32_t>(t.end - begin + lead.size());
         if (!hit.highlights.empty() && b < hit.highlights.back().end)
             hit.highlights.back().end = std::max(hit.highlights.back().end, e);
         else
             hit.highlights.push_back({b, e});
     }
+    if (from >= to) from = begin, to = end;
+    hit.pages = pagesOf(d.text, {p.begin + static_cast<uint32_t>(from), p.begin + static_cast<uint32_t>(to)});
 }
 
 }  // namespace

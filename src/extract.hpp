@@ -11,7 +11,7 @@ namespace vs {
 
 struct Extracted {
     std::string title;  // empty if the file names none
-    std::string text;   // UTF-8, paragraphs separated by line breaks
+    std::string text;   // UTF-8, paragraphs separated by line breaks; a form feed ends each page of a PDF
 };
 
 // The kinds of file that `extract` reads, by lower-case extension: .txt .md .html .htm .docx .pdf

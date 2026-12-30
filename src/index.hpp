@@ -35,6 +35,12 @@ struct EmbeddedDocument {
     std::vector<float> vectors;  // passages.size() * dim, unit length
 };
 
+// The pages a passage is on, counted from 1. Both are 0 if the text does not say where its pages end.
+struct Pages {
+    uint32_t first = 0, last = 0;
+};
+Pages pagesOf(std::string_view text, const Passage& passage);
+
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens);
 
 // Precomputed passage vectors, looked up by a digest of the exact model input. Ships with the

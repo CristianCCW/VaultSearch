@@ -50,6 +50,21 @@ inline const std::vector<EmbeddedDocument>& corpus() {
     return docs;
 }
 
+// A PDF with one page for each text. An empty text makes an empty page.
+inline std::string pdfOf(const std::vector<std::string>& pages) {
+    std::string kids, parts;
+    for (size_t i = 0; i < pages.size(); ++i) {
+        const std::string page = std::to_string(10 + 2 * i), content = std::to_string(11 + 2 * i),
+                          drawn = pages[i].empty() ? "" : "BT /F1 10 Tf 50 700 Td (" + pages[i] + ") Tj ET";
+        kids += page + " 0 R ";
+        parts += page + " 0 obj <</Type/Page /Parent 2 0 R /Contents " + content + " 0 R>> endobj\n" + content + " 0 obj <</Length " +
+                 std::to_string(drawn.size()) + ">> stream\n" + drawn + "\nendstream endobj\n";
+    }
+    return "%PDF-1.4\n1 0 obj <</Type/Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type/Pages /Kids[" + kids +
+           "] /Resources <</Font <</F1 5 0 R>>>> >> endobj\n5 0 obj <</Type/Font /Subtype/Type1 /BaseFont/Helvetica "
+           "/Encoding/WinAnsiEncoding>> endobj\n" + parts + "trailer <</Root 1 0 R>>\n";
+}
+
 inline Policy demoPolicy() {
     Policy p(kFastKdf);
     addDemoPolicy(p);

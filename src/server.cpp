@@ -568,6 +568,7 @@ private:
                            {"semantic", h.semantic},
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
+            if (h.pages.first) out.back()["pages"] = {h.pages.first, h.pages.last};
             if (personal()) {
                 out.back()["modified"] = modified(h.id);
                 out.back()["versions"] = versions(h.id);

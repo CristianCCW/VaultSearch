@@ -36,6 +36,7 @@ struct Hit {
     double coverage = 0;  // BM25 as a share of what a perfect keyword match would score, 0..1
     double semantic = 0;  // similarity of the best passage, 0 (unrelated) to 1
     uint32_t begin = 0, end = 0;  // the matching passage, as a byte range of the document's text
+    Pages pages = {};             // of the marked words, in a PDF
     std::string snippet;
     std::vector<Highlight> highlights;
 };

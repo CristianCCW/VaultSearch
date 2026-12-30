@@ -19,7 +19,7 @@ constexpr uint32_t kIndexVersion = 2;  // 1 had no summaries
 // Splits after line breaks and sentence punctuation; ranges cover all non-blank text.
 std::vector<Passage> splitSentences(const std::string& t) {
     std::vector<Passage> out;
-    auto blank = [&](size_t i) { return t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t'; };
+    auto blank = [&](size_t i) { return t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t' || t[i] == '\f'; };
     auto add = [&](size_t b, size_t e) {
         while (b < e && blank(b)) ++b;
         while (e > b && blank(e - 1)) --e;
@@ -27,7 +27,7 @@ std::vector<Passage> splitSentences(const std::string& t) {
     };
     size_t start = 0;
     for (size_t i = 0; i < t.size(); ++i) {
-        bool stop = t[i] == '\n' || ((t[i] == '.' || t[i] == '!' || t[i] == '?' || t[i] == ';') && i + 1 < t.size() &&
+        bool stop = t[i] == '\n' || t[i] == '\f' || ((t[i] == '.' || t[i] == '!' || t[i] == '?' || t[i] == ';') && i + 1 < t.size() &&
                                      blank(i + 1) && i > start + 3);
         if (stop) {
             add(start, i + 1);
@@ -53,6 +53,15 @@ std::string passageInput(const Document& d, const Passage& p, const WordPiece& t
 }
 
 }  // namespace
+
+Pages pagesOf(std::string_view text, const Passage& passage) {
+    if (passage.end == 0 || passage.end > text.size() || text.find('\f') == std::string_view::npos) return {};
+    const auto ends = [&](size_t from, size_t to) {
+        return static_cast<uint32_t>(std::count(text.begin() + static_cast<ptrdiff_t>(from), text.begin() + static_cast<ptrdiff_t>(to), '\f'));
+    };
+    const uint32_t first = 1 + ends(0, passage.begin);
+    return {first, first + ends(passage.begin, passage.end)};
+}
 
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens) {
     std::vector<std::pair<Passage, size_t>> units;  // pieces with their token counts, each within the limit

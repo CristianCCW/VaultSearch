@@ -700,7 +700,7 @@ private:
         hasLast_ = false;
         run(content, resources, {}, 0);
         fields(page, resources);
-        out_ += "\n\n";
+        out_ += "\n\f\n";  // a form feed ends each page, also one without text
     }
 
     struct State {
@@ -871,7 +871,8 @@ private:
                     out_ += ' ';
                 }
             }
-            for (char32_t c : g.text) uni::append(out_, c);
+            for (char32_t c : g.text)
+                if (c != '\f') uni::append(out_, c);
         } else if (!g.text.empty() && hasLast_) {
             out_ += ' ';
         }

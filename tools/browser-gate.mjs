@@ -200,7 +200,8 @@ try {
      await click('#file-count');
      const openFile=name=>js('Array.from(document.querySelectorAll("#files button")).find(b=>b.dataset.path.startsWith('+JSON.stringify(name)+')).click()');
      await openFile('Evidence.pdf');
-     await wait('document.querySelector("#source-state").textContent.includes("Page unavailable")');
+     await wait('document.querySelector("#original").textContent.includes("Quasar")');
+     assert.equal(await js('[...document.querySelectorAll("#original .page-mark")].map(p=>p.textContent).join()'),'Page 1,Page 2,Page 3');
      await capture('11-pdf');
      await click('#doc-close');
      renameSync(join(folder,'East','Policy.txt'),join(run,'Moved.txt'));

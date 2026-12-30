@@ -177,6 +177,18 @@ function displayText(id, text) {
   return /\.(md|markdown)$/i.test(id) ? text.replace(/^ {0,3}#{1,6}[ \t]+/gm,"") : text;
 }
 
+// A form feed ends each page of a PDF.
+const pageName = ([first, last]) => first === last ? `Page ${first}` : `Pages ${first}–${last}`;
+function withPages(text, page = 1, isEnd = true) {
+  const parts = text.split("\f"), out = [];
+  if (parts.length === 1) return [text];
+  parts.forEach((part, i) => {
+    if (i && !(isEnd && i === parts.length - 1 && !part.trim())) out.push(el("span", `Page ${page + i}`, "page-mark"));
+    out.push(i ? part.replace(/^\n/, "") : part);
+  });
+  return out;
+}
+
 const percent = (x) => Math.round(Math.min(1, x) * 100) + "%";
 
 function row(hit) {
@@ -190,12 +202,13 @@ function row(hit) {
     open.textContent = "Verify original";
     open.className = "quiet verify-result";
     open.setAttribute("aria-label","Verify original for " + hit.id);
-    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",/\.pdf$/i.test(hit.id) ? "PDF · Page unavailable" : "Indexed copy"));
+    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",hit.pages ? "PDF · " + pageName(hit.pages) : /\.pdf$/i.test(hit.id) ? "PDF · Refresh the library for page numbers" : "Indexed copy"));
     if (hit.modified) meta.append(el("span","File dated " + localDate(hit.modified)));
   }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
   if (hit.coverage > 0) why.push(`keywords ${percent(hit.coverage)}`);
+  if (!personal && hit.pages) meta.append(el("span", pageName(hit.pages)));
   if (!personal) meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) {
@@ -224,7 +237,7 @@ function row(hit) {
   return li;
 }
 
-async function view({ id, passage }) {
+async function view({ id, passage, pages }) {
   const mine = latest;
   try {
     const d = await call("/api/document", { id });
@@ -235,12 +248,15 @@ async function view({ id, passage }) {
     // The passage is given in bytes of UTF-8, JavaScript counts differently.
     const bytes = new TextEncoder().encode(d.text), part = (a, b) => new TextDecoder().decode(bytes.subarray(a, b));
     const shownPart = (a,b) => personal ? displayText(id,part(a,b)) : part(a,b);
-    const match = el("span", shownPart(...passage), "match"), whole = passage[1] - passage[0] >= bytes.length;
-    $("doc-text").replaceChildren(...(whole ? [shownPart(0)] : [shownPart(0, passage[0]), match, shownPart(passage[1])]));
+    const match = el("span", undefined, "match"), whole = passage[1] - passage[0] >= bytes.length;
+    const page = (at) => part(0, at).split("\f").length;
+    match.append(...withPages(shownPart(...passage), page(passage[0]), false));
+    $("doc-text").replaceChildren(...(d.text.includes("\f") ? [el("span", "Page 1", "page-mark")] : []),
+      ...(whole ? withPages(shownPart(0)) : [...withPages(shownPart(0, passage[0]), 1, false), match, ...withPages(shownPart(passage[1]), page(passage[1]))]));
     if (personal) {
       selected = id;
       $("doc-title").textContent = titleOf(id);
-      $("doc-meta").textContent = folderOf(id) + " · " + id.split("/").pop();
+      $("doc-meta").textContent = folderOf(id) + " · " + id.split("/").pop() + (pages ? " · " + pageName(pages) : "");
       $("verification").hidden = false;
       checkSource();
     }
@@ -329,9 +345,9 @@ async function checkSource() {
     const notice = same ? "Matched when checked" : "Source " + result.state + ". Do not rely on this indexed copy.";
     $("source-state").className = same ? "verified" : "error";
     $("source-state").textContent = notice + " · " + localTime(result.checked) + " · Indexed " + localTime(result.indexed);
-    if (result.page === null) $("source-state").textContent += " · Page unavailable";
     $("open-original").disabled = $("reveal").disabled = !same;
-    $("original").textContent = displayText(id,result.original ?? "No readable original available.");
+    const original = displayText(id,result.original ?? "No readable original available.");
+    $("original").replaceChildren(...(original.includes("\f") ? [el("span", "Page 1", "page-mark")] : []), ...withPages(original));
   } catch (e) {
     if (selected === id) $("source-state").textContent = "Could not verify this file. " + e.message;
   } finally { $("check-source").disabled = false; }
@@ -387,7 +403,7 @@ async function libraryAction(action, id = "") {
     $("apply").onclick = () => libraryAction("apply",data.preview);
     const counts = {};
     const label = f => data.preview ? (f.change === "new" && f.reason ? "skipped" : f.change) : f.state;
-    const order = data.preview ? ["changed","new","missing","skipped","unchanged"] :
+    const order = data.preview ? ["changed","read again","new","missing","skipped","unchanged"] :
       ["failed","no extractable text","too large","unsupported","indexed"];
     data.report.sort((a,b) => order.indexOf(label(a)) - order.indexOf(label(b)));
     for (const f of data.report) {

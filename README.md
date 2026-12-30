@@ -1,6 +1,7 @@
 # VaultSearch
 
 [![CI](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml)
+[![macOS](https://github.com/CristianCCW/VaultSearch/actions/workflows/macos.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/macos.yml)
 [![Quality](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml)
 
 **Search that hides a forbidden document can still tell you what is in it.** With one shared index, the order of the visible results is enough to find out which words hidden documents contain, and how many of them. [Try the attack in your browser.](https://cristianccw.github.io/VaultSearch/)

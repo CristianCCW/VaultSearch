@@ -19,7 +19,6 @@ jobs:
           - { name: Address and UB sanitizers, os: ubuntu-24.04, args: "-DCMAKE_BUILD_TYPE=RelWithDebInfo -DVS_SANITIZE=address,undefined" }
           - { name: Thread sanitizer, os: ubuntu-24.04, args: "-DCMAKE_BUILD_TYPE=RelWithDebInfo -DVS_SANITIZE=thread" }
           - { name: Linux ARM, os: ubuntu-24.04-arm, args: "" }
-          - { name: macOS ARM, os: macos-15, args: "" }
           - { name: Windows MSVC, os: windows-latest, args: "" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

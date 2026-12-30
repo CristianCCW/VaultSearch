@@ -9,6 +9,7 @@ from rankleak import LEAK, NOT_FOUND, compare
 from test_rankleak import HIDDEN, VISIBLE
 
 URL = os.environ.get("RANKLEAK_URL", "").rstrip("/")
+ROUNDS = 3
 QUERIES = [" ".join(t.split()[a:a + 5]) for t in VISIBLE + HIDDEN for a in (3, 12)]
 
 
@@ -22,13 +23,14 @@ def call(method, path, body=None, lines=None):
 @unittest.skipUnless(URL, "RANKLEAK_URL is not set")
 class Designs(unittest.TestCase):
     def index(self, pages, similarity="BM25", shards=1):
+        """pages: (number, text, visible). The number is the same in every copy and decides ties."""
         name = "designs-" + uuid.uuid4().hex[:10]
         call("PUT", f"/{name}", {"settings": {"number_of_shards": shards, "number_of_replicas": 0}, "mappings": {"properties": {
             "body": {"type": "text", "similarity": similarity}, "mine": {"type": "boolean"}, "n": {"type": "integer"}}}})
         self.addCleanup(call, "DELETE", f"/{name}")
         if pages:
             call("POST", f"/{name}/_bulk?refresh=true", lines="".join(
-                json.dumps({"index": {}}) + "\n" + json.dumps({"body": t, "mine": mine, "n": n}) + "\n" for n, (t, mine) in enumerate(pages)))
+                json.dumps({"index": {}}) + "\n" + json.dumps({"body": t, "mine": mine, "n": n}) + "\n" for n, t, mine in pages))
         return name
 
     def searcher(self, where, scores=True, dfs=False, filtered=True):
@@ -43,15 +45,19 @@ class Designs(unittest.TestCase):
         return search
 
     def judge(self, name, build, expected, **how):
-        order = compare(build(True, scores=False), build(False, scores=False), QUERIES)
-        score = compare(build(True, scores=True), build(False, scores=True), QUERIES)
-        changed = [len(getattr(r, "changed", [])) for r in (order, score)]
-        print(f"\ndesign: {name}: {score.verdict}, {changed[0]} of {len(QUERIES)} answers in another order, {changed[1]} with another score")
-        self.assertEqual(score.verdict, expected, score)
-        return changed
+        count = lambda full, scores: len(getattr(compare(build(full, scores), build(False, scores), QUERIES), "changed", []))
+        # Three times with new indexes. The control compares two systems that are alike: what differs there is noise.
+        order, score = [count(True, False) for _ in range(ROUNDS)], [count(True, True) for _ in range(ROUNDS)]
+        noise = [count(False, scores) for scores in (False, True) for _ in range(ROUNDS)]
+        verdict = LEAK if min(score) > max(noise) else NOT_FOUND if not any(order + score) else "UNCLEAR"
+        print(f"\ndesign: {name}: {verdict}. Of {len(QUERIES)} answers, order changed in {order}, scores in {score}, control {noise}")
+        self.assertFalse(any(noise), "two equal systems gave different answers")
+        self.assertEqual(verdict, expected)
+        return min(order), min(score)
 
-    mine = [(t, True) for t in VISIBLE]
-    all = mine + [(t, False) for t in HIDDEN]
+    mine = [(n, t, True) for n, t in enumerate(VISIBLE)]
+    secret = [(1000 + n, t, False) for n, t in enumerate(HIDDEN)]
+    all = mine + secret
 
     def test_1_filter(self):
         order, _ = self.judge("shared index, filter in the query", lambda full, scores: self.searcher(
@@ -71,9 +77,9 @@ class Designs(unittest.TestCase):
 
     def test_4_index_per_rule(self):
         def build(full, scores):
-            names = [self.index(self.mine[::2]), self.index([(t, m) for t, m in self.mine[1::2]])]
+            names = [self.index(self.mine[::2]), self.index(self.mine[1::2])]
             if full:
-                self.index([(t, False) for t in HIDDEN])  # on the same server, never named in this person's search
+                self.index(self.secret)  # on the same server, never named in this person's search
             return self.searcher(",".join(names), scores, filtered=False)
         self.judge("one index per access rule, search only the permitted ones", build, NOT_FOUND)
 
@@ -81,7 +87,7 @@ class Designs(unittest.TestCase):
         def build(full, scores):
             names = [self.index(self.mine[::2]), self.index(self.mine[1::2])]
             if full:
-                self.index([(t, False) for t in HIDDEN])
+                self.index(self.secret)
             return self.searcher(",".join(names), scores, dfs=True, filtered=False)
         self.judge("the same with dfs_query_then_fetch", build, NOT_FOUND)
 

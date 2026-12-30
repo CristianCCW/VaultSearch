@@ -13,6 +13,7 @@ namespace vs {
 namespace {
 
 constexpr const char* kSecondLookFile = "second-look.pair";
+constexpr const char* kAnswerFile = "answer.span";
 
 std::vector<float> readFloats(ByteReader& r, size_t n) {
     std::vector<float> v(n);
@@ -87,15 +88,18 @@ void WordPiece::addWord(const std::string& w, std::vector<int32_t>& out) const {
     }
 }
 
-std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
+std::vector<int32_t> WordPiece::tokenize(std::string_view text, std::vector<Place>* places) const {
     std::vector<int32_t> out;
     std::string word;
     std::u32string folded;
+    size_t begin = 0, end = 0;  // of the word, in the text
     auto flush = [&] {
         if (!word.empty()) addWord(word, out);
         word.clear();
+        if (places) places->resize(out.size(), {static_cast<uint32_t>(begin), static_cast<uint32_t>(end)});
     };
     for (size_t i = 0; i < text.size();) {
+        const size_t at = i;
         char32_t c = uni::next(text, i);
         if (c == 0 || c == 0xFFFD || uni::isControl(c)) continue;
         if (uni::isSpace(c)) {
@@ -107,13 +111,11 @@ std::vector<int32_t> WordPiece::tokenize(std::string_view text) const {
         folded.clear();
         uni::fold(c, folded);
         for (char32_t f : folded) {
-            if (uni::isPunct(f)) {
-                flush();
-                uni::append(word, f);
-                flush();
-            } else {
-                uni::append(word, f);
-            }
+            if (uni::isPunct(f)) flush();
+            if (word.empty()) begin = at;
+            uni::append(word, f);
+            end = i;
+            if (uni::isPunct(f)) flush();
         }
         if (alone) flush();
     }
@@ -184,6 +186,22 @@ void Bert::normalize(const Norm& n, float* x, size_t rows) const {
     for (size_t t = 0; t < rows; ++t) simd::layerNorm(x + t * hidden_, n.scale.data(), n.shift.data(), hidden_);
 }
 
+namespace {
+
+// Working memory of one step, kept by each thread. In a process that holds a large vault, asking
+// the system for it anew every time took as long as the work itself.
+struct Scratch {
+    simd::QuantizedRows in;
+    simd::PackedMatrix keys, values;
+    std::vector<float> turned, att, y, up;
+};
+Scratch& scratch() {
+    thread_local Scratch s;
+    return s;
+}
+
+}  // namespace
+
 // Only attention mixes tokens, and only those of one text. Everything else works on the rows of
 // all texts together, in blocks that are small enough for the cache and spread evenly over threads.
 std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, ThreadPool* pool) const {
@@ -210,7 +228,7 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
     const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
     for (const Layer& l : layers_) {
         forRows([&](size_t r, size_t n) {
-            simd::QuantizedRows in;
+            simd::QuantizedRows& in = scratch().in;
             in.assign(&x[r * H], n, H);
             apply(l.q, in, &q[r * H]);
             apply(l.k, in, &k[r * H]);
@@ -221,8 +239,9 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
         forEach(pool, texts.size() * heads_, [&](size_t i) {
             const size_t text = i / heads_, h = i % heads_, T = texts[text].ids.size(), at = start[text] * H + h * dh;
             const size_t wanted = shorten ? 1 : T;
-            std::vector<float> kt(T * dh), att(wanted * T);
-            simd::PackedMatrix pk, pv;
+            auto& [in, pk, pv, kt, att, y, up] = scratch();
+            kt.resize(T * dh);
+            att.resize(wanted * T);
             for (size_t t = 0; t < T; ++t)
                 for (size_t j = 0; j < dh; ++j) kt[j * T + t] = scale * k[at + t * H + j];
             pk.pack(kt.data(), dh, T, T);
@@ -240,8 +259,9 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
             x.resize(rows * H);
         }
         forRows([&](size_t r, size_t n) {
-            simd::QuantizedRows in;
-            std::vector<float> y(n * H), up(n * ffn_);
+            auto& [in, pk, pv, kt, att, y, up] = scratch();
+            y.resize(n * H);
+            up.resize(n * ffn_);
             float* const to = &x[r * H];
             in.assign(&ctx[r * H], n, H);
             apply(l.attnOut, in, y.data());
@@ -336,6 +356,64 @@ std::vector<double> PairModel::answers(std::string_view question, const std::vec
     return out;
 }
 
+AnswerModel::AnswerModel(const std::filesystem::path& file) {
+    const Bytes raw = readParts(file);
+    ByteReader r(raw);
+    if (std::memcmp(r.need(8), "VSSPAN01", 8) != 0) throw Error("not a VaultSearch answer model: " + file.string());
+    load(r, 2, [] {});
+    startHead_ = readFloats(r, hidden_);
+    startShift_ = readFloats(r, 1)[0];
+    endHead_ = readFloats(r, hidden_);
+    endShift_ = readFloats(r, 1)[0];
+    if (r.remaining()) throw Error("model file has trailing data");
+}
+
+std::vector<AnswerModel::Answer> AnswerModel::find(std::string_view question, const std::vector<std::string>& texts,
+                                                   const std::vector<size_t>& skip, ThreadPool* pool) const {
+    constexpr size_t kQuestion = 64, kLongest = 30;  // tokens, as in the model's training
+    std::vector<int32_t> start = tok_.tokenize(question);
+    start.resize(std::min(start.size(), kQuestion));
+    start.insert(start.begin(), tok_.cls());
+    start.push_back(tok_.sep());
+    std::vector<Input> pairs;
+    std::vector<std::vector<WordPiece::Place>> places(texts.size());
+    for (size_t p = 0; p < texts.size(); ++p) {
+        std::vector<int32_t> ids = start, more = tok_.tokenize(texts[p], &places[p]);
+        more.resize(std::min(more.size(), maxSeq_ - 1 - start.size()));
+        places[p].resize(more.size());
+        ids.insert(ids.end(), more.begin(), more.end());
+        ids.push_back(tok_.sep());
+        pairs.push_back({std::move(ids), start.size()});
+    }
+
+    const std::vector<float> x = run(pairs, false, pool);
+    std::vector<Answer> out;
+    size_t row = 0;
+    for (size_t p = 0; p < pairs.size(); ++p) {
+        const size_t n = pairs[p].ids.size(), first = start.size();
+        std::vector<float> from(n), to(n);
+        for (size_t t = 0; t < n; ++t) {
+            from[t] = simd::dot(&x[(row + t) * hidden_], startHead_.data(), hidden_) + startShift_;
+            to[t] = simd::dot(&x[(row + t) * hidden_], endHead_.data(), hidden_) + endShift_;
+        }
+        row += n;
+        Answer best;
+        float top = -INFINITY;
+        for (size_t i = 0; i < places[p].size(); ++i) {
+            if (places[p][i].begin < skip[p]) continue;
+            for (size_t j = i; j < places[p].size() && j < i + kLongest; ++j) {
+                const float score = from[first + i] + to[first + j];
+                if (score <= top) continue;
+                top = score;
+                best = {places[p][i].begin, places[p][j].end, 0};
+            }
+        }
+        best.margin = static_cast<double>(top) - from[0] - to[0];
+        out.push_back(best);
+    }
+    return out;
+}
+
 Embedder::Embedder(const std::filesystem::path& source) {
     std::vector<std::filesystem::path> files;
     if (std::filesystem::is_directory(source)) {
@@ -359,7 +437,15 @@ Embedder::Embedder(const std::filesystem::path& source) {
     // The digest leaves the glossary out: it affects questions only, so stored vectors stay valid.
     // So does the second look, for the same reason.
     if (std::filesystem::exists(source / kSecondLookFile)) secondLook_ = std::make_unique<const PairModel>(source / kSecondLookFile);
+    if (std::filesystem::exists(source / kAnswerFile)) answerFile_ = source / kAnswerFile;
     if (std::filesystem::exists(source / kGlossaryFile)) glossary_.emplace(source / kGlossaryFile, *this);
+}
+
+const AnswerModel* Embedder::answers() const {
+    std::call_once(answersLoaded_, [&] {
+        if (!answerFile_.empty()) answers_ = std::make_unique<const AnswerModel>(answerFile_);
+    });
+    return answers_.get();
 }
 
 std::vector<float> Embedder::embed(std::string_view text) const {

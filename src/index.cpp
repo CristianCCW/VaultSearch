@@ -1,6 +1,7 @@
 #include "index.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <map>
 #include <unordered_map>
@@ -19,7 +20,7 @@ constexpr uint32_t kIndexVersion = 2;  // 1 had no summaries
 // Splits after line breaks and sentence punctuation; ranges cover all non-blank text.
 std::vector<Passage> splitSentences(const std::string& t) {
     std::vector<Passage> out;
-    auto blank = [&](size_t i) { return t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t'; };
+    auto blank = [&](size_t i) { return t[i] == ' ' || t[i] == '\n' || t[i] == '\r' || t[i] == '\t' || t[i] == '\f'; };
     auto add = [&](size_t b, size_t e) {
         while (b < e && blank(b)) ++b;
         while (e > b && blank(e - 1)) --e;
@@ -27,7 +28,7 @@ std::vector<Passage> splitSentences(const std::string& t) {
     };
     size_t start = 0;
     for (size_t i = 0; i < t.size(); ++i) {
-        bool stop = t[i] == '\n' || ((t[i] == '.' || t[i] == '!' || t[i] == '?' || t[i] == ';') && i + 1 < t.size() &&
+        bool stop = t[i] == '\n' || t[i] == '\f' || ((t[i] == '.' || t[i] == '!' || t[i] == '?' || t[i] == ';') && i + 1 < t.size() &&
                                      blank(i + 1) && i > start + 3);
         if (stop) {
             add(start, i + 1);
@@ -53,6 +54,35 @@ std::string passageInput(const Document& d, const Passage& p, const WordPiece& t
 }
 
 }  // namespace
+
+Pages pagesOf(std::string_view text, const Passage& passage) {
+    if (passage.end == 0 || passage.end > text.size() || text.find('\f') == std::string_view::npos) return {};
+    const auto ends = [&](size_t from, size_t to) {
+        return static_cast<uint32_t>(std::count(text.begin() + static_cast<ptrdiff_t>(from), text.begin() + static_cast<ptrdiff_t>(to), '\f'));
+    };
+    const uint32_t first = 1 + ends(0, passage.begin);
+    return {first, first + ends(passage.begin, passage.end)};
+}
+
+std::string placeName(std::string_view id, std::string_view text, const Pages& pages) {
+    if (pages.first == 0) return "";
+    const std::string_view kind = id.substr(std::min(id.rfind('.'), id.size()));
+    const auto is = [&](std::string_view wanted) {
+        return kind.size() == 5 && std::equal(wanted.begin(), wanted.end(), kind.begin(), [](char a, char b) { return a == (b | 0x20) || a == b; });
+    };
+    const bool several = pages.last > pages.first;
+    if (!is(".xls")) {
+        const std::string first = std::to_string(pages.first);
+        return std::string(is(".ppt") ? "Slide" : "Page") + (several ? "s " + first + " to " + std::to_string(pages.last) : " " + first);
+    }
+    const auto sheet = [&](uint32_t number) {  // the first line of a sheet is its name
+        size_t at = 0;
+        for (uint32_t i = 1; i < number && at < text.size(); ++i) at = std::min(text.find('\f', at), text.size() - 1) + 1;
+        at = std::min(text.find_first_not_of('\n', at), text.size());
+        return std::string(text.substr(at, std::min(text.find('\n', at), text.size()) - at));
+    };
+    return several ? "Sheets " + sheet(pages.first) + " to " + sheet(pages.last) : "Sheet " + sheet(pages.first);
+}
 
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens) {
     std::vector<std::pair<Passage, size_t>> units;  // pieces with their token counts, each within the limit
@@ -227,13 +257,27 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim, ThreadPool& 
         postings_.insert(postings_.end(), p.begin(), p.end());  // already in document order
     }
     termStart_.push_back(postings_.size());
+    slots_.resize(std::bit_ceil(terms_.size() + terms_.size() / 2 + 1));
+    for (uint32_t i = 0; i < terms_.size(); ++i) {
+        size_t at = hash(terms_[i]) & (slots_.size() - 1);
+        while (slots_[at]) at = (at + 1) & (slots_.size() - 1);
+        slots_[at] = i + 1;
+    }
 }
 
-std::span<const Posting> Shard::postings(std::string_view term) const {
-    auto it = std::lower_bound(terms_.begin(), terms_.end(), term);
-    if (it == terms_.end() || *it != term) return {};
-    auto i = static_cast<size_t>(it - terms_.begin());
-    return std::span(postings_).subspan(termStart_[i], termStart_[i + 1] - termStart_[i]);
+std::span<const Posting> Shard::postings(std::string_view term, uint64_t hash) const {
+    for (size_t at = hash & (slots_.size() - 1); slots_[at]; at = (at + 1) & (slots_.size() - 1)) {
+        const uint32_t i = slots_[at] - 1;
+        if (terms_[i] == term) return std::span(postings_).subspan(termStart_[i], termStart_[i + 1] - termStart_[i]);
+    }
+    return {};
+}
+
+size_t Shard::keywordBytes() const {
+    size_t n = postings_.capacity() * sizeof(Posting) + termStart_.capacity() * sizeof(size_t) + slots_.capacity() * sizeof(uint32_t) + terms_.capacity() * sizeof(std::string);
+    for (auto& t : terms_)
+        if (t.capacity() > 15) n += t.capacity() + 1;  // longer ones are stored outside
+    return n;
 }
 
 const Document* Shard::find(std::string_view id) const {
@@ -278,6 +322,14 @@ void Index::addShards(std::vector<EmbeddedDocument> docs, ThreadPool& pool) {
     });
     // Always in the same order, however the index came about.
     std::sort(shards_.begin(), shards_.end(), [](auto& a, auto& b) { return a->acl() < b->acl(); });
+    listRoles();
+}
+
+void Index::listRoles() {
+    std::map<std::string, std::vector<uint32_t>> found;
+    for (uint32_t s = 0; s < shards_.size(); ++s)
+        for (auto& role : shards_[s]->acl().roles) found[role].push_back(s);
+    byRole_.assign(std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
 }
 
 std::shared_ptr<const Index> Index::with(std::vector<EmbeddedDocument> put, const std::set<std::string>& gone,
@@ -310,6 +362,11 @@ std::shared_ptr<const Index> Index::with(std::vector<EmbeddedDocument> put, cons
 size_t Index::docCount() const {
     size_t n = 0;
     for (auto& s : shards_) n += s->docCount();
+    return n;
+}
+size_t Index::keywordBytes() const {
+    size_t n = 0;
+    for (auto& s : shards_) n += s->keywordBytes();
     return n;
 }
 size_t Index::passageCount() const {
@@ -391,8 +448,18 @@ std::shared_ptr<const Index> Index::deserialize(std::span<const uint8_t> data, T
 }
 
 AuthorizedView::AuthorizedView(const Index& index, const AccessContext& who) {
-    for (auto& s : index.shards_) {
-        if (!who.canRead(s->acl())) continue;
+    std::vector<uint32_t> named;
+    const auto add = [&](const std::string& role) {
+        const auto it = std::lower_bound(index.byRole_.begin(), index.byRole_.end(), role, [](auto& a, auto& r) { return a.first < r; });
+        if (it != index.byRole_.end() && it->first == role) named.insert(named.end(), it->second.begin(), it->second.end());
+    };
+    add("*");
+    for (auto& role : who.roles()) add(role);
+    std::sort(named.begin(), named.end());
+    named.erase(std::unique(named.begin(), named.end()), named.end());
+    for (const uint32_t i : named) {
+        auto& s = index.shards_[i];
+        if (!who.canRead(s->acl())) continue;  // the decision; the list above only saves asking about the rest
         shards_.push_back(s);
         docCount_ += s->docCount();
         totalLength_ += s->totalLength();

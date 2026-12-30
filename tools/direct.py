@@ -48,7 +48,7 @@ def compile_one(f):
         args+=['-isystem','third_party/'+part]
     if f in core: args+=['-Wall','-Wextra','-Wpedantic','-Wshadow','-Wconversion','-Wno-restrict']
     if f in tests: args+=['-DVS_SOURCE_DIR="'+root.as_posix()+'"']
-    if f=='src/main.cpp': args+=['-DVS_VERSION="'+version+'"']
+    if f in ('src/main.cpp','src/mcp.cpp'): args+=['-DVS_VERSION="'+version+'"']
     run(args+flags+['-c',f,'-o',str(obj(f))])
 with ThreadPoolExecutor(8) as pool:
     list(pool.map(compile_one,common+['src/main.cpp','desktop']+tests))

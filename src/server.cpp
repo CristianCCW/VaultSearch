@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
+#include <ctime>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -10,7 +12,10 @@
 
 #include "app.hpp"
 #include "evidence.hpp"
+#include "mcp.hpp"
 #include "personal.hpp"
+#include "shared.hpp"
+#include "text.hpp"
 #include "httplib.h"
 #include "json.hpp"
 #include "web_assets.hpp"
@@ -26,6 +31,17 @@ namespace {
 constexpr size_t kMaxSessionsPerUser = 10;
 constexpr int kFreeFailures = 5;
 constexpr size_t kMaxResults = 50;
+
+// Whether two answers differ only in marks, capitals or detail, as "14 days" and "up to 14 days."
+bool sameWords(std::string_view a, std::string_view b) {
+    const auto plain = [](std::string_view s) {
+        std::string out = " ";
+        for (const Term& t : analyze(s)) out += t.text + " ";
+        return out;
+    };
+    const std::string x = plain(a), y = plain(b);
+    return x.find(y) != std::string::npos || y.find(x) != std::string::npos;
+}
 
 class Sessions {
 public:
@@ -153,6 +169,26 @@ public:
         watchWake_.notify_all();
         if (watch_.joinable()) watch_.join();
     }
+    // Reads a changed vault as soon as it changes, so that the next person who searches need not wait for it.
+    void follow() {
+        watch_ = std::thread([this] {
+            std::string seen;
+            std::unique_lock lk(watchMutex_);
+            while (!closing_) {
+                lk.unlock();
+                try {
+                    const auto v = vault();
+                    if (const std::string now = v->policyVersion() + v->indexVersion(); now != seen) {
+                        seen = now;  // tried once; if it cannot be read, the next request says why
+                        (void)snapshot();
+                    }
+                } catch (const std::exception&) {
+                }
+                lk.lock();
+                watchWake_.wait_for(lk, opt_.watchEvery, [&] { return closing_; });
+            }
+        });
+    }
     void onQuit(std::function<void()> stop) {
         std::lock_guard lk(watchMutex_);
         stop_ = std::move(stop);
@@ -232,6 +268,7 @@ public:
                 progress_.cancel = false;
             });
         }
+        if (opt_.demo) s.Post("/api/demo/compare", [this](const httplib::Request& q, httplib::Response& r) { compare(q, r); });
         s.Post("/api/login", [this](const httplib::Request& q, httplib::Response& r) { login(q, r); });
         s.Post("/api/logout", [this](const httplib::Request& q, httplib::Response& r) {
             if (auto who = user(q); who && isOpen()) vault()->audit().append(who->user(), "logout");
@@ -250,6 +287,10 @@ public:
         });
         s.Post("/api/search", [this](const httplib::Request& q, httplib::Response& r) { search(q, r); });
         s.Post("/api/document", [this](const httplib::Request& q, httplib::Response& r) { document(q, r); });
+        if (!personal()) {
+            s.Post("/mcp", [this](const httplib::Request& q, httplib::Response& r) { assistant(q, r); });
+            s.Get("/mcp", [](const httplib::Request&, httplib::Response& r) { fail(r, 405, "Send messages with POST."); });
+        }
         s.Get("/api/audit", [this](const httplib::Request& q, httplib::Response& r) { audit(q, r); });
     }
 
@@ -502,6 +543,7 @@ private:
         const auto snap = snapshot();
         const size_t asked = opt.limit;
         if (personal()) opt.limit = kMaxResults;  // other versions of a result may rank below it
+        opt.read = personal();
         auto hits = snap->engine->search(*who, *query, opt, &match);
         const auto nearby = personal() ? hits : std::vector<Hit>{};
         if (hits.size() > asked) hits.resize(asked);
@@ -518,7 +560,7 @@ private:
         const AuthorizedView readable(snap->engine->index(), *who);
         const auto missing = [&](const Hit& h) -> std::string {  // what the best passage visibly lacks
             const Document* d = personal() ? readable.find(h.id) : nullptr;
-            return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id) : "";
+            return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id, h.margin > 8) : "";
         };
         std::string reason;
         std::vector<std::vector<uint64_t>> outlines;
@@ -547,12 +589,13 @@ private:
             ids.push_back(h.id);
             json parts = json::array();
             size_t at = 0;
-            auto add = [&](size_t b, size_t e, bool mark) {
+            auto add = [&](size_t b, size_t e, bool mark, bool answer = false) {
                 if (b < e) parts.push_back({{"text", h.snippet.substr(b, e - b)}, {"mark", mark}});
+                if (b < e && answer) parts.back()["answer"] = true;
             };
             for (auto& m : h.highlights) {
                 add(at, m.begin, false);
-                add(m.begin, m.end, true);
+                add(m.begin, m.end, true, m.answer);
                 at = m.end;
             }
             add(at, h.snippet.size(), false);
@@ -566,6 +609,9 @@ private:
                            {"semantic", h.semantic},
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
+            if (h.read) out.back()["margin"] = std::round(h.margin * 100) / 100;
+            if (h.answered()) out.back()["answer"] = {h.answerBegin, h.answerEnd};
+            if (h.pages.first) out.back()["pages"] = {h.pages.first, h.pages.last}, out.back()["place"] = h.place;
             if (personal()) {
                 out.back()["modified"] = modified(h.id);
                 out.back()["versions"] = versions(h.id);
@@ -577,13 +623,102 @@ private:
         }
         if (!personal()) vault()->audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
-        const bool weak = isWeakMatch(hits, match);
+        // A row that the question names, with a value that fits, is a match however little else the two have in common.
+        const bool fits = personal() && !hits.empty() && hits[0].answered() && hits[0].fromRow && reason.empty();
+        const bool weak = !fits && isWeakMatch(hits, match);
         json answer = {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}};
         if (personal()) {
+            if (!hits.empty() && hits[0].read && !hits[0].answered() && reason.empty()) reason = "No clear answer stands out in the closest passages.";
             answer["state"] = hits.empty() || weak ? "none" : reason.empty() ? "strong" : "related";
             answer["reason"] = reason;
+            if (answer["state"] == "strong" && hits[0].answered()) {
+                const auto said = [&](const Hit& h) { return readable.find(h.id)->text.substr(h.answerBegin, h.answerEnd - h.answerBegin); };
+                const std::string first = said(hits[0]);
+                answer["answer"] = first;
+                for (auto& v : out[0]["versions"])  // another version of the file may say something else
+                    for (auto& h : hits)
+                        if (v["id"].get<std::string>() == h.id && h.answered() && !sameWords(first, said(h))) answer["others"].push_back({{"id", h.id}, {"answer", said(h)}});
+            }
         }
         send(r, answer);
+    }
+
+    // Search for AI assistants. A token stands for the person; the page's cookie does not count here.
+    void assistant(const httplib::Request& q, httplib::Response& r) {
+        const auto caller = [this, all = q.get_header_value("Authorization")]() -> std::optional<Mcp::Caller> {
+            std::string scheme = all.substr(0, 7);
+            for (char& c : scheme)
+                if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+            if (scheme != "bearer ") return std::nullopt;
+            const auto snap = snapshot();
+            auto who = snap->policy->authenticateToken(std::string_view(all).substr(scheme.size()), std::time(nullptr));
+            if (!who) return std::nullopt;
+            return Mcp::Caller{std::move(*who), snap->engine};
+        };
+        if (!caller()) {
+            r.set_header("WWW-Authenticate", "Bearer");
+            return fail(r, 401, "This needs a valid token. Ask for one: vaultsearch user token NAME");
+        }
+        const Mcp::Headers headers{q.get_header_value("MCP-Protocol-Version"), q.get_header_value("Mcp-Method"), q.get_header_value("Mcp-Name")};
+        const auto answer = mcp_.answer(q.body, [&] {
+            auto now = caller();
+            if (!now) throw Error("This access has ended.");
+            return std::move(*now);
+        }, [this](const AccessContext& who, const char* action, const json& detail) { vault()->audit().append(who.user(), action, detail.dump()); }, &headers);
+        r.status = answer.status;
+        if (!answer.message.empty()) r.set_content(answer.message, "application/json");
+    }
+
+    // Demo only: one question for two demo people, here and in a design that filters afterwards. It needs no
+    // sign-in, because the page already shows the password of these accounts, but it checks that this still works.
+    void compare(const httplib::Request& q, httplib::Response& r) {
+        auto j = body(q);
+        const auto query = j ? text(*j, "query") : std::nullopt;
+        if (!query) return fail(r, 400, "Enter a question.");
+        if (query->size() > SearchOptions::kMaxQueryBytes) return fail(r, 400, "The question is too long.");
+        const std::optional<std::string> names[] = {text(*j, "left"), text(*j, "right")};
+        const auto snap = snapshot();
+        std::vector<AccessContext> people;
+        std::shared_ptr<const SharedIndex> shared;
+        {
+            std::lock_guard lk(compareMutex_);
+            if (demoPolicy_ != snap->policyVersion) {
+                demoPeople_.clear();
+                for (auto& u : demoUsers())
+                    if (auto who = snap->policy->authenticate(u.name, kDemoPassword)) demoPeople_.push_back(*who);
+                demoPolicy_ = snap->policyVersion;
+            }
+            for (auto& name : names)
+                for (auto& who : demoPeople_)
+                    if (name && who.user() == *name) people.push_back(who);
+            if (people.size() != 2) return fail(r, 400, "Choose two demo people.");
+            if (!shared_ || sharedVersion_ != snap->indexVersion) {
+                shared_ = std::make_shared<const SharedIndex>(model_, snap->engine->index(), pool_);
+                sharedVersion_ = snap->indexVersion;
+            }
+            shared = shared_;
+        }
+        const auto list = [](const std::vector<Hit>& hits) {
+            json out = json::array();
+            for (auto& h : hits)
+                out.push_back({{"id", h.id}, {"title", h.title}, {"summary", h.summary}, {"classification", levelName(h.level)}, {"score", h.score}});
+            return out;
+        };
+        json out = json::array();
+        for (auto& who : people) {
+            Glossary::Match match;
+            const auto ours = snap->engine->search(who, *query, {}, &match);
+            json ids = json::array();
+            for (auto& h : ours) ids.push_back(h.id);
+            vault()->audit().append(who.user(), "compare", json{{"query", *query}, {"results", ids}}.dump());
+            out.push_back({{"user", who.user()},
+                           {"clearance", levelName(who.clearance())},
+                           {"readable", AuthorizedView(snap->engine->index(), who).docCount()},
+                           {"weak", isWeakMatch(ours, match)},
+                           {"results", list(ours)},
+                           {"filtered", list(shared->search(who, *query))}});
+        }
+        send(r, {{"documents", snap->engine->index().docCount()}, {"people", out}});
     }
 
     void document(const httplib::Request& q, httplib::Response& r) {
@@ -648,8 +783,13 @@ private:
     std::vector<std::string> hosts_;
     Sessions sessions_{opt_.idleLimit, opt_.sessionLimit};
     LoginThrottle throttle_;
+    Mcp mcp_;
     std::mutex loginMutex_, snapMutex_;
     std::shared_ptr<const Snapshot> snap_;
+    std::mutex compareMutex_;  // guards the rest, for compare()
+    std::string demoPolicy_, sharedVersion_;
+    std::vector<AccessContext> demoPeople_;
+    std::shared_ptr<const SharedIndex> shared_;
 };
 
 }  // namespace
@@ -665,6 +805,7 @@ static void run(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> mo
     s.set_keep_alive_timeout(1);
     s.new_task_queue = [] { return new httplib::ThreadPool(8, 256); };
     app.routes(s);
+    if (opt.personalRoot.empty()) app.follow();
     // The library would let a second program listen on the same port and take half of the requests.
     s.set_socket_options([](socket_t sock) {
         const int on = 1;
@@ -703,10 +844,53 @@ static void run(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> mo
     s.listen_after_bind();
 }
 
+struct LocalServer::Impl {
+    struct Pipe final : httplib::Stream {
+        std::string in, out;
+        size_t at = 0;
+        bool is_readable() const override { return at < in.size(); }
+        bool wait_readable() const override { return true; }
+        bool wait_writable() const override { return true; }
+        ssize_t read(char* to, size_t size) override {
+            const size_t n = in.copy(to, size, at);
+            at += n;
+            return static_cast<ssize_t>(n);
+        }
+        ssize_t write(const char* from, size_t size) override {
+            out.append(from, size);
+            return static_cast<ssize_t>(size);
+        }
+        void get_remote_ip_and_port(std::string& ip, int& port) const override { ip = "127.0.0.1", port = 0; }
+        void get_local_ip_and_port(std::string& ip, int& port) const override { ip = "127.0.0.1", port = 0; }
+        socket_t socket() const override { return 0; }
+        time_t duration() const override { return 0; }
+    };
+    struct Server : httplib::Server {
+        std::string answer(std::string request) {
+            Pipe pipe;
+            pipe.in = std::move(request);
+            bool closed = false;
+            process_request(pipe, "127.0.0.1", 0, "127.0.0.1", 0, true, closed, {});
+            return std::move(pipe.out);
+        }
+    };
+    App app;
+    Server server;
+};
+LocalServer::LocalServer(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt)
+    : impl_(new Impl{App(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt), {}}) {
+    impl_->server.set_payload_max_length(64 * 1024);
+    impl_->app.routes(impl_->server);
+    impl_->app.setPort(opt.port);
+}
+LocalServer::~LocalServer() = default;
+std::string LocalServer::answer(std::string request) { return impl_->server.answer(std::move(request)); }
+
 void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
     run(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt);
 }
 void servePersonal(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
+    (void)model->answers();  // now, rather than during the first search
     if (opt.personalRoot.empty() || opt.personalVault.empty()) throw Error("a personal library needs a folder");
     run(std::move(vault), std::move(model), pool, opt);
 }

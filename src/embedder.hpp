@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,7 +24,11 @@ class ByteReader;
 class WordPiece {
 public:
     void setVocab(std::vector<std::string> words);
-    std::vector<int32_t> tokenize(std::string_view text) const;  // without [CLS]/[SEP]
+    struct Place {
+        uint32_t begin, end;
+    };
+    // Without [CLS]/[SEP]. `places` receives for each token the bytes of the word it belongs to.
+    std::vector<int32_t> tokenize(std::string_view text, std::vector<Place>* places = nullptr) const;
     int32_t cls() const { return cls_; }
     int32_t sep() const { return sep_; }
 
@@ -130,6 +135,24 @@ private:
     float headShift_ = 0;
 };
 
+// Finds the words in a text that answer a question, or notices that there are none.
+class AnswerModel : public Bert {
+public:
+    explicit AnswerModel(const std::filesystem::path& modelFile);
+    struct Answer {
+        uint32_t begin = 0, end = 0;  // the words in the text, as a byte range
+        double margin = 0;            // how much better they fit than "there is no answer"; negative if worse
+    };
+    // For each text the best answer in it, which may be a bad one. `skip` bytes at the start of a text, such as a
+    // title, are read but give no answer. A result does not depend on the other texts. Thread-safe.
+    std::vector<Answer> find(std::string_view question, const std::vector<std::string>& texts, const std::vector<size_t>& skip,
+                             ThreadPool* pool = nullptr) const;
+
+private:
+    std::vector<float> startHead_, endHead_;
+    float startShift_ = 0, endShift_ = 0;
+};
+
 // Several encoders used together. Small models make different mistakes, and their average is
 // more reliable than either (see README). A passage vector is the encoders' unit vectors side by
 // side; a query vector is weighted so that one dot product yields the averaged similarity.
@@ -149,6 +172,7 @@ public:
     std::vector<float> embedQuestion(std::string_view question, ThreadPool* pool = nullptr) const;  // each part unit length
     void weigh(std::vector<float>& question) const;  // so that one dot product averages the encoders
     const PairModel* secondLook() const { return secondLook_.get(); }  // may be null
+    const AnswerModel* answers() const;                                // may be null; loaded when first asked for
     const Glossary* glossary() const { return glossary_ ? &*glossary_ : nullptr; }
     // Similarity on a 0..1 scale, where 0 means unrelated, from a query-passage dot product.
     double relevance(float dot) const { return std::max(0.0, static_cast<double>(dot) - offset_); }
@@ -160,6 +184,9 @@ private:
     double offset_ = 0;
     std::optional<Glossary> glossary_;
     std::unique_ptr<const PairModel> secondLook_;
+    std::filesystem::path answerFile_;
+    mutable std::once_flag answersLoaded_;
+    mutable std::unique_ptr<const AnswerModel> answers_;
     Digest digest_{};
 };
 

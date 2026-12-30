@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
-#include <optional>
+#include <utility>
 
+#include "markup.hpp"
 #include "text.hpp"
 
 namespace vs {
@@ -155,40 +155,6 @@ void inflateInto(std::span<const uint8_t> data, Bytes& out, size_t maxOut) {
     }
 }
 
-// --- ZIP ---------------------------------------------------------------------------------
-
-std::optional<std::string> fromZip(std::span<const uint8_t> zip, std::string_view wanted) {
-    const auto number = [&](size_t at, int bytes) {
-        if (at > zip.size() || zip.size() - at < static_cast<size_t>(bytes)) throw Error("the file is damaged");
-        size_t v = 0;
-        for (int i = 0; i < bytes; ++i) v |= static_cast<size_t>(zip[at + static_cast<size_t>(i)]) << (8 * i);
-        return v;
-    };
-    if (zip.size() < 22) throw Error("this is not a Word document");
-    size_t end = zip.size() - 22;
-    while (number(end, 4) != 0x06054b50) {
-        if (end == 0 || zip.size() - end > 70000) throw Error("this is not a Word document, or it is protected with a password");
-        --end;
-    }
-    size_t at = number(end + 16, 4);
-    for (size_t i = 0, n = number(end + 10, 2); i < n; ++i) {
-        if (number(at, 4) != 0x02014b50) throw Error("the file is damaged");
-        const size_t method = number(at + 10, 2), size = number(at + 20, 4), nameLength = number(at + 28, 2);
-        const size_t skip = nameLength + number(at + 30, 2) + number(at + 32, 2), local = number(at + 42, 4);
-        number(at + 46 + nameLength, 0);
-        if (std::string_view(reinterpret_cast<const char*>(zip.data()) + at + 46, nameLength) == wanted) {
-            const size_t begin = local + 30 + number(local + 26, 2) + number(local + 28, 2);
-            if (begin > zip.size() || size > zip.size() - begin) throw Error("the file is damaged");
-            const auto data = zip.subspan(begin, size);
-            if (method != 0 && method != 8) throw Error("the file uses an unknown compression");
-            const Bytes plain = method == 0 ? Bytes(data.begin(), data.end()) : inflate(data, kMaxUnpacked);
-            return std::string(plain.begin(), plain.end());
-        }
-        at += 46 + skip;
-    }
-    return std::nullopt;
-}
-
 // --- Markup ------------------------------------------------------------------------------
 
 struct Entity {
@@ -215,6 +181,8 @@ static_assert(std::size(kLatin1) == 96);
 // Capital and small letters, from U+0391 and U+03B1.
 constexpr std::string_view kGreek[] = {"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu",
                                        "xi", "omicron", "pi", "rho", "sigmaf", "sigma", "tau", "upsilon", "phi", "chi", "psi", "omega"};
+
+}  // namespace
 
 std::string decodeEntities(std::string_view s) {
     std::string out;
@@ -258,77 +226,7 @@ std::string decodeEntities(std::string_view s) {
     return out;
 }
 
-// Calls `text` for runs between tags and `tag` for each tag: its lower-case name (with a
-// leading slash when it closes) and whether it closes itself.
-template <class Text, class Tag>
-void walkMarkup(std::string_view s, const Text& text, const Tag& tag) {
-    for (size_t i = 0; i < s.size();) {
-        const size_t lt = std::min(s.find('<', i), s.size());
-        if (lt > i) text(s.substr(i, lt - i));
-        if (lt == s.size()) return;
-        if (s.substr(lt).starts_with("<!--")) {
-            const size_t end = s.find("-->", lt);
-            i = end == std::string_view::npos ? s.size() : end + 3;
-            continue;
-        }
-        if (lt + 1 < s.size() && !(std::isalpha(static_cast<unsigned char>(s[lt + 1])) || s[lt + 1] == '/' || s[lt + 1] == '!' ||
-                                   s[lt + 1] == '?')) {
-            text(s.substr(lt, 1));  // a bare "<" in running text
-            i = lt + 1;
-            continue;
-        }
-        size_t gt = lt + 1;
-        char last = 0;  // a quote counts only after "="; a stray one must not swallow the text behind it
-        for (char quote = 0; gt < s.size() && (quote || s[gt] != '>'); ++gt) {
-            if (quote ? s[gt] == quote : last == '=' && (s[gt] == '"' || s[gt] == '\'')) quote = quote ? '\0' : s[gt];
-            if (!uni::isSpace(static_cast<uint8_t>(s[gt]))) last = s[gt];
-        }
-        const std::string_view inside = s.substr(lt + 1, gt - lt - 1);
-        std::string name(inside.substr(0, inside.find_first_of(" \t\r\n/", 1)));
-        std::transform(name.begin(), name.end(), name.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c | 0x20) : c; });
-        i = std::min(gt + 1, s.size());
-        i = std::max(i, tag(name, inside.ends_with('/'), i));
-    }
-}
-
-Extracted fromWord(std::span<const uint8_t> file) {
-    // The main part nearly always has this name; if not, the list of relations tells it.
-    auto xml = fromZip(file, "word/document.xml");
-    if (!xml) {
-        const std::string relations = fromZip(file, "_rels/.rels").value_or("");
-        bool found = false;
-        walkMarkup(relations, [](std::string_view) {}, [&](const std::string&, bool, size_t next) {
-            const size_t begin = relations.rfind('<', next - 1);
-            const std::string_view tag = std::string_view(relations).substr(begin, next - begin);
-            const size_t name = tag.find("Target=\"");
-            if (!found && tag.find("/officeDocument\"") != std::string_view::npos && name != std::string_view::npos) {
-                found = true;
-                std::string_view part = tag.substr(name + 8);
-                part = part.substr(0, part.find('"'));
-                xml = fromZip(file, part.starts_with('/') ? part.substr(1) : part);
-            }
-            return next;
-        });
-    }
-    if (!xml) throw Error("this is not a Word document");
-    Extracted out;
-    bool inText = false;
-    int repeated = 0;  // text boxes are stored twice, the second time for old programs, and so is moved text
-    walkMarkup(
-        *xml, [&](std::string_view s) { if (inText && !repeated) out.text += decodeEntities(s); },
-        [&](const std::string& name, bool empty, size_t next) {
-            if (name == "mc:fallback" || name == "w:movefrom") repeated += empty ? 0 : 1;
-            else if (name == "/mc:fallback" || name == "/w:movefrom") repeated = std::max(0, repeated - 1);
-            else if (repeated) return next;
-            else if (name == "w:t") inText = !empty;  // deleted text and field codes have other names
-            else if (name == "/w:t") inText = false;
-            else if (name == "/w:p" || name == "w:br" || name == "w:cr") out.text += '\n';
-            else if (name == "w:nobreakhyphen") out.text += '-';
-            else if (name == "w:tab" || name == "/w:tc") out.text += ' ';
-            return next;
-        });
-    return out;
-}
+namespace {
 
 Extracted fromHtml(std::string_view html) {
     static constexpr std::string_view kInline[] = {"a",    "abbr", "b",   "bdi",  "bdo",   "cite",  "code", "data", "dfn", "em",   "font", "i",
@@ -343,8 +241,8 @@ Extracted fromHtml(std::string_view html) {
             std::replace_if(t.begin(), t.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
             (inTitle ? out.title : out.text) += t;
         },
-        [&](const std::string& name, bool empty, size_t next) {
-            if (name == "svg" && empty) return next;
+        [&](const std::string& name, std::string_view inside, size_t next) {
+            if (name == "svg" && inside.ends_with('/')) return next;
             for (std::string_view skip : {"script", "style", "template", "noscript", "svg"}) {
                 if (name != skip) continue;
                 const std::string close = "</" + name;
@@ -366,9 +264,11 @@ Extracted fromHtml(std::string_view html) {
     return out;
 }
 
-// Drops control characters and invisible marks, takes ligatures apart, squeezes blanks.
-std::string tidy(std::string_view s) {
+// Drops control characters and invisible marks, takes ligatures apart, squeezes blanks. Keeps the ends
+// of pages, as "\n\f\n" between two pages and "\f" after the last one, if the format has any.
+std::string tidy(std::string_view s, bool paged = false) {
     std::string out;
+    size_t pages = 0;
     int blanks = 0, breaks = 0;
     for (size_t i = 0; i < s.size();) {
         const char32_t c = uni::next(s, i);
@@ -376,22 +276,32 @@ std::string tidy(std::string_view s) {
             ++breaks;
             continue;
         }
+        if (c == '\f' && paged) {
+            ++pages;
+            continue;
+        }
         if (uni::isSpace(c)) {
             ++blanks;
             continue;
         }
         if (uni::isControl(c) || c == 0xAD || c == 0xFEFF || c == 0xFFFD || (c >= 0xE000 && c < 0xF900)) continue;
-        if (!out.empty() && breaks) out += breaks > 1 ? "\n\n" : "\n";
+        if (pages) out += (out.empty() ? "" : "\n") + std::string(std::exchange(pages, 0), '\f') + "\n";
+        else if (!out.empty() && breaks) out += breaks > 1 ? "\n\n" : "\n";
         else if (!out.empty() && blanks) out += ' ';
         blanks = breaks = 0;
         static constexpr const char* kLigatures[] = {"ff", "fi", "fl", "ffi", "ffl"};
         if (c >= 0xFB00 && c <= 0xFB04) out += kLigatures[c - 0xFB00];
         else uni::append(out, c == 0x2010 || c == 0x2011 ? U'-' : c);
     }
+    if (!out.empty()) out.append(pages, '\f');
     return out;
 }
 
-// Text files from Windows programs may be UTF-16; anything else must be UTF-8.
+// Text files from Windows programs may be UTF-16, and older ones are in Windows-1252. The latter cannot be told from other
+// old encodings, so it is only taken for that if nearly all of the text is plain ASCII, as in English.
+constexpr std::u16string_view kWindows1252 =
+    u"\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F"
+    u"\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178";
 std::string decodeText(std::span<const uint8_t> b) {
     if (b.size() >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF))) {
         const size_t low = b[0] == 0xFF ? 0 : 1;
@@ -412,8 +322,18 @@ std::string decodeText(std::span<const uint8_t> b) {
     }
     if (b.size() >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) b = b.subspan(3);
     std::string out(b.begin(), b.end());
-    if (!uni::isValidUtf8(out)) throw Error("the text is neither UTF-8 nor UTF-16");
-    return out;
+    if (uni::isValidUtf8(out)) return out;
+    size_t high = 0;
+    bool text = true;
+    std::string western;
+    for (uint8_t c : b) {
+        high += c >= 0x80;
+        const char32_t code = c >= 0x80 && c < 0xA0 ? kWindows1252[c - 0x80u] : c;
+        text &= !uni::isControl(code) || uni::isSpace(code);
+        uni::append(western, code);
+    }
+    if (!text || high * 20 > b.size()) throw Error("the text is neither UTF-8 nor UTF-16");
+    return western;
 }
 
 }  // namespace
@@ -431,19 +351,20 @@ Bytes inflate(std::span<const uint8_t> in, size_t maxOut, bool lenient) {
 }
 
 bool canExtract(std::string_view e) {
-    return e == ".txt" || e == ".md" || e == ".html" || e == ".htm" || e == ".docx" || e == ".pdf";
+    return e == ".txt" || e == ".md" || e == ".html" || e == ".htm" || e == ".pdf" || e == ".csv" || isOffice(e);
 }
 
 Extracted extract(std::span<const uint8_t> file, std::string_view extension) {
     if (extension == ".txt" || extension == ".md") return {"", decodeText(file)};
     Extracted out;
-    if (extension == ".docx") out = fromWord(file);
+    if (isOffice(extension)) out = fromOffice(file, extension);
+    else if (extension == ".csv") out.text = fromCsv(decodeText(file));
     else if (extension == ".pdf") out.text = pdfText(file);
     else if (extension == ".html" || extension == ".htm") out = fromHtml(decodeText(file));
     else throw Error("this kind of file cannot be read");
     out.title = tidy(out.title);
     std::replace(out.title.begin(), out.title.end(), '\n', ' ');
-    out.text = tidy(out.text);
+    out.text = tidy(out.text, extension == ".pdf" || extension.starts_with(".ppt") || extension.starts_with(".xls"));
     if (out.text.empty()) throw Error("the file contains no text");
     return out;
 }

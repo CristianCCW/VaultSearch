@@ -13,6 +13,7 @@ START
    With the example files, which are invented, try:
      How long can former employees retain access?
      How much is visitor parking?
+     What is the notice period for Clearwater?
      How much does a replacement laptop cost?   (the files do not say, and VaultSearch points that out)
      EV-0412
 Use Quit in the page when you are done. After 15 minutes without use the library locks itself.
@@ -23,8 +24,9 @@ This program is not code-signed yet, so Windows can say "Windows protected your 
 of the zip with the one published where you got it before you decide to run it.
 
 WHAT IT READS
-TXT, Markdown, HTML, Word (.docx) and PDFs that contain text. English works best.
-Not supported: scanned pages (no OCR), Excel, PowerPoint, e-mail, old .doc files, network folders.
+PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown and HTML. English works best. Hidden sheets, rows, slides and
+text are left out.
+Not supported: scanned pages (no OCR), e-mail, Office files from before 2007 (.doc, .xls, .ppt), network folders.
 Limits: 16 MB per file, 2 MB of text per file, 64 MB of new text per import.
 
 YOUR DATA

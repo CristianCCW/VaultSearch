@@ -164,6 +164,40 @@ TEST_CASE("a new library is set up only from the launched page, then locks and u
     CHECK(found["results"][0]["id"] == "a.txt");
     CHECK(found["results"][0]["modified"].get<std::string>().size() == 20);
 }
+TEST_CASE("a damaged library, or one put back to an older state, stays closed and says so") {
+    Local s;
+    REQUIRE(s.start() == 200);
+    REQUIRE(s.unlock(kPass) == 200);
+    const auto lock = [&] { return s.post("/api/personal/lock", nlohmann::json::object()); };
+    const auto import = [&] { return s.post("/api/library", {{"action", "import"}}); };
+    put(s.root / "a.txt", "Copper lighthouse opens in May.");
+    REQUIRE(import() == 200);
+    const Bytes older = readFile(s.vault / "index.vault");
+    put(s.root / "b.txt", "The silver bridge closes in June.");
+    REQUIRE(import() == 200);
+    REQUIRE(lock() == 200);
+    const auto refused = [&](const char* name, Bytes changed) {
+        const Bytes good = readFile(s.vault / name);
+        put(s.vault / name, std::string(changed.begin(), changed.end()));
+        nlohmann::json said;
+        CHECK(s.post("/api/personal/unlock", {{"passphrase", kPass}}, &said) == 409);
+        CHECK(said["error"].get<std::string>().starts_with("This library cannot be opened."));
+        CHECK(s.me()["state"] == "locked");
+        CHECK(s.post("/api/search", {{"query", "lighthouse"}}) != 200);
+        put(s.vault / name, std::string(good.begin(), good.end()));
+    };
+    for (const char* name : {"policy.vault", "index.vault"}) {
+        Bytes b = readFile(s.vault / name);
+        b[b.size() / 2] ^= 1;
+        refused(name, b);
+        refused(name, {});
+    }
+    refused("index.vault", older);
+    CHECK(s.unlock(kPass) == 200);  // damage is not a wrong passphrase, so nobody has to wait
+    nlohmann::json found;
+    CHECK(s.post("/api/search", {{"query", "silver bridge"}}, &found) == 200);
+    CHECK(found["results"][0]["id"] == "b.txt");
+}
 TEST_CASE("guessing a personal passphrase is slowed down") {
     Local s({}, true);
     int refused = 0;
@@ -275,6 +309,108 @@ TEST_CASE("file names and text come back as JSON data under a policy that runs n
     const auto csp = c.Get("/")->get_header_value("Content-Security-Policy");
     CHECK(csp.find("script-src 'self'") != std::string::npos);
     CHECK(csp.find("unsafe") == std::string::npos);
+}
+TEST_CASE("a result in a PDF names its page, and a library from before page numbers gets them with a refresh") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    std::string filler;
+    for (int i = 0; i < 60; ++i) filler += "Visitors sign the register at gate " + std::to_string(i) + ". ";
+    put(s.root / "Handbook.pdf", pdfOf({filler, "", "The violet cabinet holds spare badges.", filler}));
+    put(s.root / "Notes.txt", "Lunch vouchers are in the drawer.");
+    nlohmann::json done, found, doc;
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    const auto page = [&](const char* q) {
+        REQUIRE(s.post("/api/search", {{"query", q}}, &found) == 200);
+        REQUIRE(!found["results"].empty());
+        return found["results"][0].value("pages", nlohmann::json());
+    };
+    CHECK(page("violet cabinet") == nlohmann::json{3, 3});
+    CHECK(page("lunch vouchers").is_null());
+    REQUIRE(s.post("/api/document", {{"id", "Handbook.pdf"}}, &doc) == 200);
+    CHECK(std::ranges::count(doc["text"].get<std::string>(), '\f') == 4);
+    CHECK(s.post("/api/library", {{"action", "verify"}, {"id", "Handbook.pdf"}}, &doc) == 200);
+    CHECK(doc["state"] == "matched");
+
+    // As an earlier version stored it: the same file, but nothing about pages.
+    {
+        Vault other(s.vault, kPass);
+        ThreadPool pool(1);
+        other.updateIndex(pool, [&](const Index& now) {
+            Document d = now.extract("Handbook.pdf")->doc;
+            std::erase(d.text, '\f');
+            auto record = nlohmann::json::parse(d.source);
+            record.erase("reader");
+            d.source = record.dump();
+            std::vector<EmbeddedDocument> put;
+            put.push_back(embedDocument(d, *model()));
+            return now.with(std::move(put), {}, pool);
+        });
+    }
+    CHECK(page("violet cabinet").is_null());
+    REQUIRE(s.post("/api/library", {{"action", "preview"}}, &done) == 200);
+    for (auto& row : done["report"]) CHECK(row["change"] == (row["id"] == "Handbook.pdf" ? "read again" : "unchanged"));
+    REQUIRE(s.post("/api/library", {{"action", "apply"}, {"id", done["preview"]}}, &done) == 200);
+    CHECK(page("violet cabinet") == nlohmann::json{3, 3});
+    REQUIRE(s.post("/api/library", {{"action", "preview"}}, &done) == 200);
+    for (auto& row : done["report"]) CHECK(row["change"] == "unchanged");
+}
+TEST_CASE("the words that answer a question are named and marked, and a passage without an answer is not called strong") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    std::string filler;
+    for (int i = 0; i < 25; ++i) filler += "Visitors sign the register at gate " + std::to_string(i) + ". ";
+    const std::string sentence = "The boiler is serviced by Hartwell Heating every October.";
+    put(s.root / "Building.txt", filler + sentence + " " + filler);
+    put(s.root / "Boiler_room.txt", "The boiler room is locked. The boiler is loud. Ask before you enter the boiler room.");
+    put(s.root / "Plan.pdf", pdfOf({filler, "The violet cabinet was bought in March 2021."}));
+    nlohmann::json done, found, doc;
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    const auto ask = [&](const char* q) {
+        REQUIRE(s.post("/api/search", {{"query", q}}, &found) == 200);
+        REQUIRE(!found["results"].empty());
+        std::string marked;
+        for (auto& part : found["results"][0]["snippet"])
+            if (part.value("answer", false)) marked += part["text"];
+        CHECK(marked == (found.contains("answer") ? found["answer"].get<std::string>() : std::string()));
+        return found["state"].get<std::string>();
+    };
+    CHECK(ask("Which company services the boiler?") == "strong");
+    CHECK(found["results"][0]["id"] == "Building.txt");
+    CHECK(found["answer"] == "Hartwell Heating");
+    REQUIRE(s.post("/api/document", {{"id", "Building.txt"}}, &doc) == 200);
+    const auto range = found["results"][0]["answer"].get<std::vector<size_t>>();
+    CHECK(doc["text"].get<std::string>().substr(range[0], range[1] - range[0]) == "Hartwell Heating");
+    CHECK(ask("When was the violet cabinet bought?") == "strong");
+    CHECK(found["answer"] == "March 2021");
+    CHECK(found["results"][0]["pages"] == nlohmann::json{2, 2});
+    CHECK(ask("Who painted the violet cabinet?") == "related");
+    CHECK(!found["reason"].get<std::string>().empty());
+    // Two versions of one file with different answers: both are given.
+    const std::string rest = " The key is kept at the desk. The ladder is returned to the store room after use and signed off by the warden.";
+    put(s.root / "Ladder v1.txt", "The ladder may be borrowed for 14 days." + rest);
+    put(s.root / "Ladder v2.txt", "The ladder may be borrowed for 7 days." + rest);
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    CHECK(ask("How many days may the ladder be borrowed?") == "strong");
+    REQUIRE(found.contains("others"));
+    REQUIRE(found["others"].size() == 1);
+    CHECK(found["others"][0]["id"] != found["results"][0]["id"]);
+    CHECK(found["others"][0]["answer"] != found["answer"]);
+    put(s.root / "Ladder v2.txt", "The ladder may be borrowed for up to 14 days!" + rest);
+    REQUIRE(s.post("/api/library", {{"action", "reindex"}, {"id", "Ladder v2.txt"}}, &done) == 200);
+    CHECK(ask("How many days may the ladder be borrowed?") == "strong");
+    CHECK_FALSE(found.contains("others"));
+    // A value comes from the row that the question names, not from the rows around it.
+    put(s.root / "Suppliers.csv", "Supplier,Service,Notice period,Owner\nHalden Office,Furniture,5 months,Mira Lund\nClearwater,Window cleaning,6 months,Joel Park\n"
+                                  "Redfern,Night guards,2 months,Ana Silva\nTellmark,Phone lines,4 months,Mira Lund\nPolar Data,Backup,3 months,Ivo Brandt\n");
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    for (auto& [supplier, months] : {std::pair{"Clearwater", "6 months"}, {"Tellmark", "4 months"}, {"Polar Data", "3 months"}}) {
+        CHECK(ask(("What is the notice period for " + std::string(supplier) + "?").c_str()) == "strong");
+        CHECK(found["results"][0]["id"] == "Suppliers.csv");
+        CHECK(found["answer"] == months);
+    }
+    // A few keywords are no question. They are judged as before.
+    CHECK(ask("violet cabinet") == "strong");
+    CHECK(!found["results"][0].contains("margin"));
 }
 TEST_CASE("other versions of a result are shown with dates, unrelated files are not") {
     Local s({}, true);

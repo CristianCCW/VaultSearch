@@ -109,6 +109,38 @@ TEST_CASE("a rare number in the question finds the document that states it") {
     CHECK(r.top("sam.okafor", q) != "MD-LEG-070");  // may not read it
 }
 
+TEST_CASE("a name in the middle of a long document is found and shown") {
+    ThreadPool pool(4);
+    const std::vector<Document> controls = loadJsonl(kRoot / "data/nist/nist.jsonl");
+    std::vector<Document> docs(6);
+    size_t next = 0;
+    for (size_t i = 0; i < docs.size(); ++i) {
+        docs[i].id = docs[i].title = "file " + std::to_string(i);
+        docs[i].acl = {Level::Public, {"*"}, {}};
+        for (size_t k = 0; k < 10; ++next)
+            if (const Document& d = controls.at(next); d.text.size() > 200) {
+                docs[i].text += d.text + "\n\n";
+                if (++k == 5 && i == 5) docs[i].text += "The glass flowers in the hall were made by Leopold Blaschka and his son.\n\n";
+                if (k == 9 && i == 2) docs[i].text += "Ask Marta Quintero about the north gate.\n\nThe north gate closes at nine.\n\n";
+            }
+    }
+    auto index = Index::build(embedAll(std::move(docs), *model(), pool), model()->dim(), model()->digest(), pool);
+    SearchEngine engine(model(), index, pool);
+    const auto who = demoPolicy().actAs("sam.okafor");
+    for (auto& [query, file, shown] : {std::tuple{"Blaschka", "file 5", "Blaschka"}, {"leopold blaschka", "file 5", "Blaschka"}, {"Marta Quintero", "file 2", "Quintero"},
+                                       {"Who is Marta Quintero?", "file 2", "Quintero"}, {"Which glass flowers are in the hall?", "file 5", "Blaschka"}}) {
+        CAPTURE(query);
+        Glossary::Match match;
+        const auto hits = engine.search(who, query, {}, &match);
+        REQUIRE(!hits.empty());
+        CHECK(hits[0].id == file);
+        CHECK(hits[0].snippet.find(shown) != std::string::npos);
+        CHECK_FALSE(isWeakMatch(hits, match));
+    }
+    CHECK(engine.search(who, "Marta Quintero")[0].words == doctest::Approx(1));
+    CHECK(engine.search(who, "Marta Zzyzx")[0].words < 0.9);
+}
+
 TEST_CASE("a summary is searched by meaning, shown and stored") {
     ThreadPool pool(2);
     std::vector<EmbeddedDocument> docs;
@@ -142,7 +174,6 @@ TEST_CASE("results are ordered, limited, highlighted and well formed") {
                 REQUIRE((d && h[i].begin < h[i].end && h[i].end <= d->text.size()));
                 // The snippet comes from the passage that the result points to.
                 std::string passage = d->text.substr(h[i].begin, h[i].end - h[i].begin), part = h[i].snippet;
-                std::replace(passage.begin(), passage.end(), '\n', ' ');
                 if (part.starts_with("… ")) part.erase(0, std::string("… ").size());
                 if (part.ends_with(" …")) part.erase(part.size() - std::string(" …").size());
                 CHECK(passage.find(part) != std::string::npos);
@@ -377,6 +408,9 @@ TEST_CASE("weak results are recognised") {
     CHECK(isWeakMatch({unrelated}));
     CHECK_FALSE(isWeakMatch({unrelated, close}));
     CHECK_FALSE(isWeakMatch({unrelated, literal}));
+    Hit named = unrelated;
+    named.words = 1;  // every word of the query, once in a long passage
+    CHECK_FALSE(isWeakMatch({unrelated, named}));
     Glossary::Match match;
     match.own = 0.05;  // only a glossary entry brought the question close to a document
     CHECK(isWeakMatch({close}, match));

@@ -3,8 +3,11 @@
 *.vsm.* binary
 *.vectors binary
 *.pair binary
+*.wasm binary
 *.pdf binary
 *.docx binary
+*.pptx binary
+*.xlsx binary
 *.bat text eol=crlf
 *.png binary
 *.ico binary

@@ -1,9 +1,11 @@
-// Reading PDF, Word and web pages, including damaged and hostile ones.
+// Reading PDF, Office files and web pages, including damaged and hostile ones.
 #include <fstream>
 
 #include "extract.hpp"
 #include "helpers.hpp"
 #include "text.hpp"
+
+using namespace std::string_view_literals;
 
 TEST_SUITE_BEGIN("extract");
 
@@ -28,7 +30,65 @@ std::string onePage(const std::string& content, const std::string& more = "") {
            "trailer <</Root 1 0 R>>\n";
 }
 
-std::string pdf(const std::string& data) { return extract(bytes(data), ".pdf").text; }
+// The text of a PDF of one page, without the mark at its end.
+std::string pdf(const std::string& data) {
+    std::string text = extract(bytes(data), ".pdf").text;
+    REQUIRE(text.ends_with('\f'));
+    text.pop_back();
+    return text;
+}
+
+// An archive of parts, not compressed. With `again`, that many more entries refer to the data of the first part.
+std::string archive(const std::vector<std::pair<std::string, std::string>>& parts, size_t again = 0) {
+    std::string out, directory;
+    const auto number = [](std::string& s, size_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i) s += static_cast<char>(v >> (8 * i));
+    };
+    const auto entry = [&](const std::string& name, size_t size, size_t at) {
+        directory += std::string("PK\1\2") + std::string(16, '\0');
+        for (size_t v : {size, size}) number(directory, v, 4);
+        number(directory, name.size(), 2);
+        directory += std::string(12, '\0');
+        number(directory, at, 4);
+        directory += name;
+    };
+    size_t entries = parts.size() + again;
+    for (auto& [name, data] : parts) {
+        entry(name, data.size(), out.size());
+        out += std::string("PK\3\4") + std::string(14, '\0');
+        for (size_t v : {data.size(), data.size()}) number(out, v, 4);
+        number(out, name.size(), 2);
+        out += std::string(2, '\0') + name + data;
+    }
+    for (size_t i = 0; i < again; ++i) entry("copy" + std::to_string(i), parts[0].second.size(), 0);
+    const size_t start = out.size();
+    out += directory + "PK\5\6" + std::string(4, '\0');
+    number(out, entries, 2);
+    number(out, entries, 2);
+    number(out, directory.size(), 4);
+    number(out, start, 4);
+    return out + std::string(2, '\0');
+}
+std::string relation(const std::string& id, const std::string& type, const std::string& target) {
+    return "<Relationship Id=\"" + id + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/" + type + "\" Target=\"" + target + "\"/>";
+}
+// The text of a workbook with one sheet. `formats` are number formats, used by the cell styles 1, 2 and so on.
+std::string sheet(const std::string& content, const std::vector<std::string>& formats = {}, const std::string& strings = "", const std::string& book = "") {
+    std::string own, styles = "<xf numFmtId=\"0\"/>";
+    for (size_t i = 0; i < formats.size(); ++i) {
+        own += "<numFmt numFmtId=\"" + std::to_string(200 + i) + "\" formatCode=\"" + formats[i] + "\"/>";
+        styles += "<xf numFmtId=\"" + std::to_string(200 + i) + "\"/>";
+    }
+    std::string text = extract(bytes(archive({
+        {"xl/workbook.xml", "<workbook>" + book + "<sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"a\"/></sheets></workbook>"},
+        {"xl/_rels/workbook.xml.rels", relation("a", "worksheet", "worksheets/one.xml") + relation("b", "styles", "/xl/styles.xml") + relation("c", "sharedStrings", "strings.xml")},
+        {"xl/styles.xml", "<numFmts>" + own + "</numFmts><cellStyleXfs><xf numFmtId=\"9\"/></cellStyleXfs><cellXfs>" + styles + "</cellXfs>"},
+        {"xl/strings.xml", strings},
+        {"xl/worksheets/one.xml", content}})), ".xlsx").text;
+    REQUIRE(text.starts_with("S\n\n"));
+    REQUIRE(text.ends_with('\f'));
+    return text.substr(3, text.size() - 4);
+}
 
 }  // namespace
 
@@ -58,8 +118,8 @@ TEST_CASE("a small file cannot unpack to unlimited data") {
     CHECK_THROWS_AS(inflate(zeros, 99999, true), Error);
 }
 
-TEST_CASE("reads files made by Word, LibreOffice, Chromium and ReportLab") {
-    for (const char* name : {"word.docx", "office.pdf", "browser.pdf", "page.html"}) {
+TEST_CASE("reads files made by Word, LibreOffice, Chromium, ReportLab, python-pptx and XlsxWriter") {
+    for (const char* name : {"word.docx", "office.pdf", "browser.pdf", "page.html", "slides.pptx", "tables.xlsx"}) {
         CAPTURE(name);
         const std::string text = fromFile(name).text;
         CHECK(text.starts_with("Travel policy\n"));
@@ -67,14 +127,140 @@ TEST_CASE("reads files made by Word, LibreOffice, Chromium and ReportLab") {
         CHECK(contains(text, "The daily meal allowance is 58 euros."));
         CHECK(contains(text, "Hotel limit"));
         CHECK(contains(text, "140 euros"));
-        CHECK_FALSE(contains(text, "never index this"));  // a script in the web page
+        CHECK_FALSE(contains(text, "never index this"));  // a script in the web page, a hidden slide, a hidden sheet
     }
     CHECK(fromFile("boxes.docx").text == "Rule SC-13 applies.\nOnly once.");  // a box stored twice, and an unusual main part
-    CHECK_FALSE(contains(fromFile("word.docx").text, "40 euros."));  // text deleted with "track changes"
+    CHECK_FALSE(contains(fromFile("word.docx").text, " 40 euros"));  // text deleted with "track changes"
     CHECK(fromFile("page.html").title == "Travel policy");
     // Lines are joined, and so is a word divided at the end of one.
     CHECK(fromFile("columns.pdf").text ==
-          "Backups are encrypted and kept in two buildings. A restoration test takes place every quarter.");
+          "Backups are encrypted and kept in two buildings. A restoration test takes place every quarter.\f");
+}
+
+TEST_CASE("a row of a table makes sense without the others") {
+    CHECK(contains(fromFile("tables.xlsx").text, "City, Hotel limit, Since\nLisbon: Hotel limit: 140 euros, Since: January 1, 2026.\nOslo: Hotel limit: 190 euros"));
+    CHECK(contains(fromFile("slides.pptx").text, "City, Hotel limit, Taxi\nLisbon: Hotel limit: 140 euros, Taxi: no.\n"));
+    const auto csv = [](const char* s) { return extract(bytes(s), ".csv").text; };
+    CHECK(csv("Item,Price\r\nLaptop,\"1,200\"\r\n\"Desk, \"\"tall\"\"\",450\r\n") == "Item, Price\nLaptop: Price: 1,200.\nDesk, \"tall\": Price: 450.");
+    CHECK(csv("sep=;\nItem;Price;Note\nLaptop;1,5;\n;2;x\n") == "Item, Price, Note\nLaptop: Price: 1,5.\nPrice: 2, Note: x.");
+    // A list of properties has no names above its columns, and years can be such names.
+    CHECK(csv("Tenant,Jones\nRent,2400\nCity,Oslo\n") == "Tenant: Jones.\nRent: 2400.\nCity: Oslo.");
+    CHECK(csv("Region,2025,2026\nNorth,10,12\n") == "Region, 2025, 2026\nNorth: 2025: 10, 2026: 12.");
+    // After an empty row the names still hold, until others stand above values.
+    CHECK(csv("Name,Team,Desk\nAna,IT,4\n\nBob,HR,5\n\nRoom,Seats,Floor\nBlue,8,2\n") ==
+          "Name, Team, Desk\nAna: Team: IT, Desk: 4.\n\nBob: Team: HR, Desk: 5.\n\nRoom, Seats, Floor\nBlue: Seats: 8, Floor: 2.");
+    CHECK(csv("only one column\nof text") == "only one column\nof text");
+}
+
+TEST_CASE("shows numbers the way Excel does") {
+    const auto shown = [](const std::string& format, const std::string& value, const std::string& book = "") {
+        return sheet("<row r=\"1\"><c r=\"A1\" s=\"1\"><v>" + value + "</v></c></row>", {format}, "", book);
+    };
+    CHECK(shown("General", "0.30000000000000004") == "0.3");
+    CHECK(shown("#,##0.00", "-1234567.891") == "-1,234,567.89");
+    CHECK(shown("&quot;$&quot;#,##0", "1200") == "$1,200");
+    CHECK(shown("#,##0.00 [$\u20AC-407]", "1234.5") == "1,234.50 \u20AC");
+    CHECK(shown("_($* #,##0.00_);_($* (#,##0.00);_($* &quot;-&quot;??_);_(@_)", "-99.5") == "$(99.50)");
+    CHECK(shown("_($* #,##0.00_);_($* (#,##0.00);_($* &quot;-&quot;??_);_(@_)", "0") == "$-");
+    CHECK(shown("0.0%", "0.075") == "7.5%");
+    CHECK(shown("0.0", "2.55") == "2.6");
+    CHECK(shown("00000", "412") == "00412");
+    CHECK(shown("0.0,,&quot;M&quot;", "12500000") == "12.5M");
+    CHECK(shown("0&quot; days&quot;", "12") == "12 days");
+    CHECK(shown("yyyy\\-mm\\-dd", "46095") == "March 14, 2026");
+    CHECK(shown("[$-409]d\\-mmm\\-yy;@", "46095.75") == "March 14, 2026");
+    CHECK(shown("dd.mm.yyyy hh:mm", "46095.645833333") == "March 14, 2026 15:30");
+    CHECK(shown("mmm\\-yy", "46095") == "March 2026");
+    CHECK(shown("h:mm AM/PM", "0.75") == "18:00");
+    CHECK(shown("[h]:mm", "1.75") == "42:00");
+    CHECK(shown("yyyy-mm-dd", "59") == "February 28, 1900");
+    CHECK(shown("yyyy-mm-dd", "61") == "March 1, 1900");
+    CHECK(shown("yyyy-mm-dd", "44633", "<workbookPr date1904=\"1\"/>") == "March 14, 2026");
+    CHECK(shown("yyyy-mm-dd", "-5") == "-5");
+    CHECK(shown("0.00", "1e300") == "1e+300");
+}
+
+TEST_CASE("reads the cells of a workbook, whichever program wrote it") {
+    const std::string strings = "<si><t>Name</t></si><si><r><t>Mi</t></r><r><t>ra</t></r><rPh><t>x</t></rPh></si><si><t>a_x000D_\nb</t></si>";
+    CHECK(sheet("<x:row><x:c t=\"s\"><x:v>0</x:v></x:c><x:c t=\"s\"><x:v>1</x:v></x:c></x:row>", {}, strings) == "Name: Mira.");
+    CHECK(sheet("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>one &amp; two</t></is></c><c r=\"C1\" t=\"b\"><v>1</v></c>"
+                "<c r=\"D1\" t=\"e\"><v>#N/A</v></c><c r=\"E1\" t=\"str\"><f>A1&amp;B1</f><v>sum</v></c><c t=\"s\"><v>2</v></c><c t=\"s\"><v>77</v></c></row>", {}, strings) ==
+          "one & two: yes, sum, a b.");
+    CHECK(sheet("<cols><col min=\"2\" max=\"3\" hidden=\"1\"/></cols><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>2</v></c><c r=\"D1\"><v>4</v></c></row>"
+                "<row r=\"2\" hidden=\"1\"><c r=\"A2\"><v>5</v></c></row><row r=\"3\"><c r=\"A3\"><v>6</v></c></row>") == "1: 4.\n\n6");
+}
+
+TEST_CASE("reads slides in their order, with notes, and leaves out what is hidden") {
+    const auto text = [](const std::string& s) { return "<a:p><a:r><a:t>" + s + "</a:t></a:r></a:p>"; };
+    const auto shape = [&](const std::string& s, const std::string& type) { return "<p:sp><p:nvSpPr><p:cNvPr id=\"2\"/><p:nvPr><p:ph type=\"" + type + "\"/></p:nvPr></p:nvSpPr>" + text(s) + "</p:sp>"; };
+    const std::string deck = extract(bytes(archive({
+        {"_rels/.rels", relation("r", "officeDocument", "/ppt/show.xml")},
+        {"ppt/show.xml", "<p:sldIdLst><p:sldId id=\"256\" r:id=\"r2\"/><p:sldId id=\"257\" r:id=\"r3\"/><p:sldId id=\"258\" r:id=\"r1\"/></p:sldIdLst>"},
+        {"ppt/_rels/show.xml.rels", relation("r1", "slide", "slides/a.xml") + relation("r2", "slide", "slides/b.xml") + relation("r3", "slide", "slides/c.xml")},
+        {"ppt/slides/a.xml", "<p:sld>" + shape("Last", "title") + "</p:sld>"},
+        {"ppt/slides/b.xml", "<p:sld><p:cSld>" + shape("First", "title") + shape("7", "sldNum") + shape("Acme", "ftr") + "<p:sp><p:cNvPr hidden=\"1\"/>" + text("unseen") + "</p:sp></p:cSld></p:sld>"},
+        {"ppt/slides/c.xml", "<p:sld show=\"0\">" + shape("Hidden", "title") + "</p:sld>"},
+        {"ppt/slides/_rels/b.xml.rels", relation("n", "notesSlide", "../notes/n.xml") + relation("d", "diagramData", "../d.xml")},
+        {"ppt/notes/n.xml", "<p:notes>" + shape("Say hello", "body") + shape("1", "sldNum") + "</p:notes>"},
+        {"ppt/d.xml", "<dgm:pt><dgm:t>" + text("Plan") + "</dgm:t></dgm:pt>"}})), ".pptx").text;
+    CHECK(deck == "First\n\nNotes: Say hello\n\nPlan\n\f\f\nLast\f");
+    const auto place = [&](const char* id, const std::string& whole, const char* word) {
+        const auto at = static_cast<uint32_t>(whole.find(word));
+        return placeName(id, whole, pagesOf(whole, {at, at + 1}));
+    };
+    CHECK(place("a/Deck.PPTX", deck, "Last") == "Slide 3");
+    CHECK(place("a/deck.pdf", deck, "Last") == "Page 3");
+    CHECK(placeName("deck.pptx", deck, {1, 3}) == "Slides 1 to 3");
+    const std::string book = "Prices\n\nLaptop: 5.\n\f\nStaff list\n\nAna\f";
+    CHECK(place("b.xlsx", book, "Laptop") == "Sheet Prices");
+    CHECK(place("b.xlsm", book, "Ana") == "Sheet Staff list");
+    CHECK(placeName("b.xlsx", book, {1, 2}) == "Sheets Prices to Staff list");
+    CHECK(placeName("b.xlsx", book, {9, 9}) == "Sheet ");
+    CHECK(placeName("b.txt", "none", {}).empty());
+}
+
+TEST_CASE("reads tables, notes and headers of a Word file") {
+    const auto p = [](const std::string& s) { return "<w:p><w:r><w:t>" + s + "</w:t></w:r></w:p>"; };
+    const auto row = [&](std::initializer_list<std::string> cells) {
+        std::string out = "<w:tr>";
+        for (auto& c : cells) out += "<w:tc>" + (c.starts_with('<') ? c : p(c)) + "</w:tc>";
+        return out + "</w:tr>";
+    };
+    const std::string inner = "<w:tbl>" + row({"in", "ner"}) + "</w:tbl>";
+    const std::string body = p("Before") + "<w:tbl>" + row({"Role", "Approves", "Limit"}) + row({"Manager", p("Travel") + p("Training"), "$500"}) + row({"Director", inner, "$5,000"}) +
+        "</w:tbl>" + p("After") + "<w:p><w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr><w:r><w:t>seen</w:t></w:r><w:r><w:rPr><w:vanish/></w:rPr><w:t>unseen</w:t></w:r>"
+        "<w:r><w:rPr><w:vanish w:val=\"0\"/></w:rPr><w:t xml:space=\"preserve\"> too</w:t></w:r></w:p>";
+    CHECK(extract(bytes(archive({
+        {"word/document.xml", body},
+        {"word/_rels/document.xml.rels", relation("1", "header", "h1.xml") + relation("2", "header", "h2.xml") + relation("3", "footer", "f.xml") + relation("4", "footnotes", "n.xml")},
+        {"word/h1.xml", p("Contract 4711")}, {"word/h2.xml", p("Contract 4711")}, {"word/f.xml", p("Page 3 of 9") + p("Draft")}, {"word/n.xml", p("Except in May.")}})), ".docx").text ==
+        "Before\n\nRole, Approves, Limit\nManager: Approves: Travel Training, Limit: $500.\nDirector: Approves: in: ner., Limit: $5,000.\n\nAfter\nseen too\n\nExcept in May.\n\nContract 4711\nDraft");
+}
+
+TEST_CASE("the text of a PDF says where each page ends") {
+    const auto text = [](const std::vector<std::string>& pages) { return extract(bytes(pdfOf(pages)), ".pdf").text; };
+    CHECK(text({"One."}) == "One.\f");
+    CHECK(text({"One.", "", "Three."}) == "One.\n\f\f\nThree.\f");
+    CHECK(text({"", "Two.", ""}) == "\f\nTwo.\f\f");
+    // A letter that claims to be a form feed is not the end of a page. Other formats have no pages.
+    CHECK(pdf(onePage("BT /F1 10 Tf (a) Tj <01> Tj (b) Tj ET", "5 0 obj <</Type/Font /Subtype/Type1 /BaseFont/Helvetica /ToUnicode 6 0 R>> endobj\n"
+                      "6 0 obj <</Length 40>> stream\n1 beginbfchar <01> <000C> endbfchar      \nendstream endobj\n")).find('\f') == std::string::npos);
+    CHECK(extract(bytes("<p>one\ftwo</p>"), ".html").text.find('\f') == std::string::npos);
+
+    const std::string three = "One.\n\f\f\nThree and more.\n\f\nFour.\f";
+    const auto on = [&](std::string_view from, std::string_view to) {
+        const Pages p = pagesOf(three, {static_cast<uint32_t>(three.find(from)), static_cast<uint32_t>(three.find(to) + to.size())});
+        return std::pair{p.first, p.last};
+    };
+    CHECK(on("One.", "One.") == std::pair{1u, 1u});
+    CHECK(on("Three", "more.") == std::pair{3u, 3u});
+    CHECK(on("more.", "Four.") == std::pair{3u, 4u});
+    CHECK(pagesOf("no pages here", {0, 5}).first == 0);
+    CHECK(pagesOf(three, {0, 0}).first == 0);  // a summary
+    for (const Passage& p : splitPassages(three, model()->tokenizer(), 160)) {
+        CHECK(three[p.begin] != '\f');
+        CHECK(three[p.end - 1] != '\f');
+    }
 }
 
 TEST_CASE("reads the page descriptions of a PDF") {
@@ -138,6 +324,32 @@ TEST_CASE("says why a file cannot be read") {
     CHECK(contains(reason(std::string(100, 'x'), ".docx"), "not a Word document"));
     CHECK(contains(reason("\xff\xfe\xff", ".html"), "no text"));
     CHECK(contains(reason("caf\xe9", ".txt"), "UTF-8"));
+    CHECK(contains(reason("\xd0\xcf\x11\xe0 and more", ".xlsx"), "protected with a password"));
+    CHECK(contains(reason(archive({{"word/document.xml", "<w:t>x</w:t>"}}), ".pptx"), "not a PowerPoint file"));
+}
+
+TEST_CASE("reads English text saved in the old Windows encoding") {
+    CHECK(extract(bytes("The caf\xe9 on the ground floor charges \x80 4 for lunch \x96 cash only."), ".txt").text ==
+          "The caf\u00E9 on the ground floor charges \u20AC 4 for lunch \u2013 cash only.");
+    CHECK_THROWS_AS(extract(bytes("a picture or a program, not text \0\xe9 at all, whatever its name says"sv), ".txt"), Error);
+}
+
+TEST_CASE("a small Office file cannot stand for unlimited text") {
+    // One long string in a million cells, a sheet read a thousand times, and a cell far outside of any sheet.
+    std::string cells;
+    for (int i = 0; i < 100'000; ++i) cells += "<c t=\"s\"><v>0</v></c>";
+    CHECK_THROWS_AS(sheet("<row>" + cells + "</row>", {}, "<si><t>" + std::string(100'000, 'x') + "</t></si>"), Error);
+    std::string rows;
+    for (int i = 0; i < 2000; ++i) rows += "<row><c t=\"s\"><v>0</v></c></row>";
+    CHECK_THROWS_AS(sheet(rows, {}, "<si><t>" + std::string(100'000, 'x') + "</t></si>"), Error);
+    CHECK_THROWS_AS(sheet("<row><c r=\"ZZZZZZ1\"><v>1</v></c></row>"), Error);
+    std::string list, relations;
+    for (int i = 0; i < 1000; ++i) {
+        list += "<sheet name=\"s\" r:id=\"r" + std::to_string(i) + "\"/>";
+        relations += relation("r" + std::to_string(i), "worksheet", "../copy" + std::to_string(i));
+    }
+    CHECK_THROWS_AS(extract(bytes(archive({{"big", std::string(1 << 20, ' ')}, {"xl/workbook.xml", list}, {"xl/_rels/workbook.xml.rels", relations}}, 1000)), ".xlsx"), Error);
+    CHECK_THROWS_AS(extract(bytes(archive({{"word/document.xml", std::string(200'000, '<') + "w:tbl>"}})), ".docx"), Error);
 }
 
 TEST_CASE("hostile PDFs end in an answer or an error, not in a crash or an endless loop") {
@@ -149,7 +361,7 @@ TEST_CASE("hostile PDFs end in an answer or an error, not in a crash or an endle
     CHECK_THROWS_AS(pdf("%PDF-1.4\n1 0 obj " + std::string(100000, '[')), Error);
 
     std::mt19937 rng(5);
-    for (const char* name : {"office.pdf", "browser.pdf", "word.docx"}) {
+    for (const char* name : {"office.pdf", "browser.pdf", "word.docx", "slides.pptx", "tables.xlsx"}) {
         const fs::path p = kRoot / "tests/files" / name;
         const Bytes good = readFile(p);
         for (int round = 0; round < 150; ++round) {

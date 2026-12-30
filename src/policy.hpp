@@ -57,6 +57,8 @@ public:
 
     void addUser(const std::string& name, const std::string& display, std::string_view password, Level clearance,
                  std::vector<std::string> roles);
+    void checkNewUser(const std::string& name, const std::vector<std::string>& roles) const;  // throws what addUser would
+    bool hasUser(const std::string& name) const { return users_.contains(name); }
     void setPassword(const std::string& name, std::string_view password);
     void setAccess(const std::string& name, std::optional<Level> clearance, std::optional<std::vector<std::string>> roles);
     void setDisabled(const std::string& name, bool disabled);
@@ -66,6 +68,11 @@ public:
     std::optional<AccessContext> authenticate(std::string_view name, std::string_view password) const;
     // Re-derives a signed-in user's current rights; empty once disabled, removed or re-credentialed.
     std::optional<AccessContext> resume(const std::string& name, uint64_t credentialEpoch) const;
+    // For programs that act for a person, such as an AI assistant: a secret that ends by itself, and with a new
+    // password, when the user is disabled, or on request. `expires` is in seconds since 1970. The policy keeps only a hash.
+    std::string addToken(const std::string& name, const std::string& label, int64_t expires);
+    size_t removeTokens(const std::string& name);  // how many there were
+    std::optional<AccessContext> authenticateToken(std::string_view token, int64_t now) const;
     // For the operator, who already holds the vault key.
     AccessContext actAs(const std::string& name) const;
 
@@ -77,6 +84,7 @@ public:
     static Policy deserialize(std::span<const uint8_t> data);
 
     static bool isValidName(std::string_view s);
+    static constexpr size_t kMaxTokens = 20;    // per user
     static constexpr size_t kMinPassword = 15;  // NIST SP 800-63B-4, single-factor
 
 private:
@@ -88,9 +96,16 @@ private:
         uint64_t epoch = 0;
         Salt salt{};
         Digest hash{};
+        struct Token {
+            std::string label;
+            int64_t expires = 0;
+            Digest hash{};
+        };
+        std::vector<Token> tokens;
     };
     AccessContext contextFor(const std::string& name, const User& u) const;
     User& find(const std::string& name);
+    [[noreturn]] void unknownRole(const std::string& name) const;
     void checkRoles(const std::vector<std::string>& roles) const;
     void setHash(User& u, std::string_view password);
 

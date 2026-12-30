@@ -28,9 +28,11 @@
     <p id="login-error" class="error" role="alert"></p>
   </form>
   <section id="demo" hidden>
-    <h2>Demo people</h2>
-    <p>Sign in as different people and ask the same question to see how the answers change.</p>
+    <button id="compare-open">Compare two people side by side</button>
+    <h2>Or sign in as one of them</h2>
+    <p>The company and its people are invented. Each may open a different part of the documents.</p>
     <ul id="demo-list"></ul>
+    <h2 id="own-name">Or type a name and password</h2>
   </section>
 </main>
 
@@ -69,7 +71,7 @@
     <div id="library-body">
     <div class="eyebrow">Personal library · Local folder</div>
     <h1 id="folder">Opening your library…</h1>
-    <p id="welcome">Import this folder and its subfolders to find a passage and check it against the original. TXT, Markdown, HTML, DOCX and text PDFs are supported. No OCR.</p>
+    <p id="welcome">Import this folder and its subfolders to find a passage and check it against the original. PDF, Word, Excel, PowerPoint, CSV, text, Markdown and HTML are read. Scanned pages are not.</p>
     <div class="actions">
       <button id="import-files">Import folder</button>
       <button id="refresh">Refresh library</button>
@@ -95,6 +97,23 @@
   <button id="more" class="quiet" hidden>Show more results</button>
 </main>
 
+<main id="compare" hidden>
+  <button id="compare-close" class="quiet">Back</button>
+  <h1 id="compare-title" tabindex="-1">One question, two people</h1>
+  <p class="lede">Nobody sees a document they may not open. Most searches manage that. But in many of them the hidden documents still change the order of the others, and that order <a href="https://cristianccw.github.io/VaultSearch/" target="_blank" rel="noopener noreferrer">gives away what is in them</a>. Here they change nothing.</p>
+  <form id="compare-form" role="search">
+    <label for="compare-query" class="visually-hidden">Question</label>
+    <input id="compare-query" type="search" maxlength="500" autocomplete="off">
+    <button type="submit">Ask both</button>
+  </form>
+  <div id="compare-examples"></div>
+  <p id="compare-status" role="status"></p>
+  <div class="sides">
+    <section class="side" aria-label="First person"></section>
+    <section class="side" aria-label="Second person"></section>
+  </div>
+</main>
+
 <main id="audit" hidden>
   <button id="audit-close" class="quiet">Back to search</button>
   <h1 id="audit-title" tabindex="-1">Audit log</h1>
@@ -112,14 +131,16 @@
   </div>
   <section id="verification" hidden>
     <p id="source-state" role="status"></p>
-    <button id="check-source">Check original again</button>
-    <button id="open-original" class="quiet">Open original</button>
+    <button id="open-original">Open original</button>
+    <button id="reindex" hidden>Reindex</button>
     <button id="reveal" class="quiet">Show in folder</button>
-    <button id="reindex" class="quiet">Reindex</button>
+    <button id="check-source" class="quiet">Check again</button>
     <button id="remove" class="quiet">Remove from index</button>
-    <h3>Text extracted from disk</h3>
-    <pre id="original" tabindex="0"></pre>
-    <h3>Indexed text · may be outdated</h3>
+    <div id="difference" hidden>
+      <h3>The file as it is now</h3>
+      <pre id="original" tabindex="0"></pre>
+      <h3>The indexed copy, outdated</h3>
+    </div>
   </section>
   <div id="doc-text" tabindex="0"></div>
 </dialog>

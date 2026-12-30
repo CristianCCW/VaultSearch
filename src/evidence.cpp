@@ -173,16 +173,23 @@ Need needOf(std::string_view question) {
     return Need::Anything;
 }
 
-std::string missingEvidence(std::string_view question, std::string_view passage, std::string_view name) {
+bool asksForFact(std::string_view question) {
+    static const Words kAsking = {"who", "whom", "whose", "what", "when", "where", "which", "why", "how"};
+    const auto w = split(question);
+    return std::any_of(w.begin(), w.end(), [](const Word& x) { return kAsking.contains(std::string_view(x.low).substr(0, x.low.find('\''))); });
+}
+
+std::string missingEvidence(std::string_view question, std::string_view passage, std::string_view name, bool certain) {
     const auto asked = split(question), found = split(passage);
     // "How much is Marlow parking?" A passage that never mentions Marlow is about something else.
     std::set<std::string> terms;
     for (auto text : {passage, name})
         for (Term& t : analyze(text)) terms.insert(std::move(t.text));
-    for (size_t i = 1; i < asked.size(); ++i) {
+    for (size_t i = 1; i < asked.size() && !certain; ++i) {
         if (!asked[i].title || asked[i].starts) continue;
         for (const Term& t : analyze(asked[i].raw))
-            if (!terms.contains(t.text)) return "\xE2\x80\x9C" + std::string(asked[i].raw) + "\xE2\x80\x9D does not appear in this passage.";
+            if (t.text != "s" && !terms.contains(t.text)) return  // "Marlow's" is Marlow
+                "\xE2\x80\x9C" + std::string(asked[i].raw) + "\xE2\x80\x9D does not appear in this passage.";
     }
     std::set<std::string> subject;
     for (auto& w : asked) subject.insert(w.low);

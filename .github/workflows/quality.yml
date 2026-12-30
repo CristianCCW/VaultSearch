@@ -1,4 +1,4 @@
-# Repeats the search-quality and leak measurements of the README on a clean machine.
+# Repeats the search-quality and leak measurements of docs/evaluation.md on a clean machine.
 name: Quality
 on:
   push:
@@ -26,12 +26,20 @@ jobs:
           python3 tools/make_page.py
           git diff --exit-code docs/index.html
           node tools/check_page.mjs
+      - name: The demo inside a web page
+        run: |
+          python3 tools/browser_demo.py --check
+          node tools/check_demo.mjs
       - run: cmake -S . -B build && cmake --build build --parallel 4 --target vaultsearch
       - run: python3 tools/fetch_beir.py scifact nfcorpus
       - name: SciFact
         run: build/vaultsearch beir beir/scifact --min 0.735 2>/dev/null
       - name: NFCorpus
         run: build/vaultsearch beir beir/nfcorpus --min 0.375 2>/dev/null
+      - name: An AI assistant with the official client of the Model Context Protocol
+        run: |
+          python3 -m venv mcp && mcp/bin/pip install --quiet mcp==2.4.1
+          mcp/bin/python tools/check_mcp.py build/vaultsearch
       - name: Influence of hidden documents (fails if there is any)
         run: |
           (timeout 60 build/vaultsearch demo || true)

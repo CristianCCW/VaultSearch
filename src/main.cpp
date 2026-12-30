@@ -7,6 +7,7 @@
 #include <map>
 
 #include "app.hpp"
+#include "mcp.hpp"
 #include "personal.hpp"
 #include "json.hpp"
 
@@ -18,7 +19,7 @@ namespace {
 constexpr const char* kUsage = R"(VaultSearch - offline, permission-aware semantic search
 
 Try it:
-  vaultsearch personal [FOLDER] [--open]   personal UTF-8 .txt library (Windows picker if omitted)
+  vaultsearch personal [FOLDER] [--open]   search one folder of your own files (asks for it on Windows)
   vaultsearch demo [--port N] [--open]     sample documents and people; --open starts your browser
 
 Set up a vault (operator):
@@ -27,10 +28,12 @@ Set up a vault (operator):
   vaultsearch user add NAME --clearance LEVEL --roles a,b [--display "Full Name"]
   vaultsearch user set NAME [--clearance LEVEL] [--roles a,b]
   vaultsearch user passwd|disable|enable|remove NAME
+  vaultsearch user token NAME [--days N] [--label TEXT]    lets an AI assistant search as this person
+  vaultsearch user revoke NAME                             ends all tokens of this person
   vaultsearch policy
   vaultsearch ingest FILE.jsonl...
-  vaultsearch import PATH... --level LEVEL --roles a,b [--deny c,d]    files or folders: PDF, Word (.docx),
-                                           web pages, .txt and .md
+  vaultsearch import PATH... --level LEVEL --roles a,b [--deny c,d]    files or folders: PDF, Word, Excel,
+                                           PowerPoint, CSV, HTML, .txt and .md
   vaultsearch remove DOCUMENT-ID...
   vaultsearch stats
   vaultsearch passphrase                   change the vault passphrase
@@ -39,6 +42,7 @@ Use it:
   vaultsearch serve [--port N] [--open] [--allow-host NAME] [--secure-cookie]
   vaultsearch search --as USER "question" [--mode hybrid|keyword|semantic] [--limit N] [--json]
   vaultsearch show --as USER DOCUMENT-ID
+  vaultsearch mcp --as USER                for an AI assistant on this computer (Model Context Protocol)
 
 Check it:
   vaultsearch audit verify|show
@@ -46,7 +50,10 @@ Check it:
   vaultsearch eval [FILE] [--sweep]        search quality on the demo vault
   vaultsearch leaks [FILE]                 do hidden documents influence answers? Compares with a usual design
   vaultsearch beir DIR... [--runs DIR] [--min X]    search quality on public benchmarks
-  vaultsearch bench [--max-docs N] [--json FILE]
+  vaultsearch squad FILE [--json FILE]     finding answers in a text, and noticing that there is none
+  vaultsearch bench [--rules | --timing] [--max-docs N] [--json FILE]
+                                           --rules: the cost of many access rules
+                                           --timing: does the time tell about hidden documents?
 
 Options for every command:
   --vault DIR      vault directory (default: ./vault)
@@ -62,9 +69,9 @@ struct Args {
     std::map<std::string, std::string> options;
 
     explicit Args(const std::vector<std::string>& argv) {
-        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--help", "--version"};
+        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--rules", "--timing", "--help", "--version"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
-                                                      "--as",    "--mode",    "--limit",   "--roles", "--clearance",
+                                                      "--as",    "--mode",    "--limit",   "--roles", "--clearance", "--days", "--label",
                                                       "--level", "--display", "--deny",    "--includes", "--max-docs", "--runs", "--min"};
         bool raw = false;
         for (size_t i = 1; i < argv.size(); ++i) {
@@ -73,7 +80,7 @@ struct Args {
                 words.push_back(a);
             } else if (a == "--") {
                 raw = true;
-            } else if (kValues.contains(a) || (a == "--json" && !words.empty() && words[0] == "bench")) {
+            } else if (kValues.contains(a) || (a == "--json" && !words.empty() && (words[0] == "bench" || words[0] == "squad"))) {
                 if (i + 1 == argv.size()) throw Error(a + " needs a value");
                 options[a] = argv[++i];
             } else if (kFlags.contains(a)) {
@@ -199,7 +206,9 @@ void printHits(const std::vector<Hit>& hits, bool weak, bool asJson) {
         nlohmann::ordered_json out = nlohmann::ordered_json::array();
         for (auto& h : hits)
             out.push_back({{"id", h.id}, {"title", h.title}, {"source", h.source}, {"classification", levelName(h.level)},
-                           {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"summary", h.summary}, {"snippet", h.snippet}});
+                           {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"summary", h.summary}, {"snippet", h.snippet},
+                           {"pages", h.pages.first ? nlohmann::ordered_json{h.pages.first, h.pages.last} : nlohmann::ordered_json()},
+                           {"place", h.place}});
         std::cout << plainJson(out.dump(2)) << "\n";
         return;
     }
@@ -208,10 +217,13 @@ void printHits(const std::vector<Hit>& hits, bool weak, bool asJson) {
     size_t n = 0;
     for (auto& h : hits) {
         std::printf("%2zu. %s  [%s]\n", ++n, forTerminal(h.title).c_str(), levelName(h.level));
-        std::printf("    %s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(),
+        const std::string page = h.place.empty() ? "" : " | " + forTerminal(h.place);
+        std::printf("    %s%s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(), page.c_str(),
                     forTerminal(h.source).c_str(), h.score, h.coverage, h.semantic);
         if (!h.summary.empty()) std::printf("    In plain words: %s\n", forTerminal(h.summary).c_str());
-        std::printf("    %s\n\n", forTerminal(h.snippet).c_str());
+        std::string text = forTerminal(h.snippet);
+        std::replace(text.begin(), text.end(), '\n', ' ');
+        std::printf("    %s\n\n", text.c_str());
     }
 }
 
@@ -229,6 +241,36 @@ void serveUntilStopped(Vault& vault, const std::shared_ptr<const Embedder>& mode
         if (open) openInBrowser("http://localhost:" + std::to_string(port) + "/");
     };
     serve(vault, model, pool, opt);
+}
+
+// One message in each line of the standard input, and nothing but answers on the standard output.
+void answerAssistant(Vault& vault, const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const std::string& name) {
+    std::string policyVersion, indexVersion;
+    std::shared_ptr<const Policy> policy;
+    std::shared_ptr<const SearchEngine> engine;
+    const auto open = [&] {
+        if (const std::string now = vault.policyVersion(); now != policyVersion) {
+            policy = std::make_shared<const Policy>(vault.loadPolicy());
+            policyVersion = now;
+        }
+        if (const std::string now = vault.indexVersion(); now != indexVersion) {
+            engine = std::make_shared<const SearchEngine>(model, vault.loadIndex(pool), pool);
+            indexVersion = now;
+        }
+        return Mcp::Caller{policy->actAs(name), engine};
+    };
+    const auto log = [&](const AccessContext& who, const char* action, nlohmann::json detail) {
+        detail["as"] = who.user();
+        vault.audit().append("operator", action, detail.dump());
+    };
+    open();  // problems show at once, not at the first question
+    std::cerr << "VaultSearch answers an assistant with the rights of " << name << ".\n";
+    Mcp mcp;
+    for (std::string line; std::getline(std::cin, line);) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        const std::string answer = mcp.answer(line, open, log).message;
+        if (!answer.empty()) std::cout << answer << '\n' << std::flush;
+    }
 }
 
 // False for a demo vault from another version or model. Anything else that is wrong with it,
@@ -256,6 +298,9 @@ int run(const Args& a) {
     const size_t usual = cmd == "personal" && cores > 3 ? cores - 2 : cores;
     ThreadPool pool(static_cast<unsigned>(a.number("--threads", usual, 1, 256)));
 
+    if (cmd == "bench" && a.has("--rules"))
+        return runRulesBench(a.number("--max-docs", 100000, 100, 5000000), u8path(a.get("--json")));
+    if (cmd == "bench" && a.has("--timing")) return runTimingBench(u8path(a.get("--json")));
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
 
@@ -267,6 +312,8 @@ int run(const Args& a) {
             failed |= runBeir(model, pool, u8path(a.words[i]), u8path(a.get("--runs")), std::stod(a.get("--min", "0")), progressLine());
         return failed;
     }
+
+    if (cmd == "squad") return runSquad(*loadModel(a), pool, u8path(a.word(1, "file dev-v2.0.json")), u8path(a.get("--json")));
 
     if (cmd == "pack-glossary") {  // developer tool: refreshes models/glossary.vectors
         const fs::path file = resource("models") / kGlossaryFile;
@@ -353,19 +400,7 @@ int run(const Args& a) {
             if (fs::exists(building)) fs::remove_all(building);
             std::printf("Building the demo vault (first run only)\n");
             std::fflush(stdout);
-            Vault::create(building, kDemoPassphrase, model->digest(), model->dim());
-            Vault v(building, kDemoPassphrase);
-            v.updatePolicy(addDemoPolicy);
-            auto docs = loadJsonl(resource("data/nist/nist.jsonl"));
-            auto internal = loadJsonl(resource("data/internal/internal.jsonl"));
-            docs.insert(docs.end(), std::make_move_iterator(internal.begin()), std::make_move_iterator(internal.end()));
-            // Without matching precomputed vectors this is only slower: the model runs instead.
-            std::optional<VectorCache> cache;
-            try {
-                cache = VectorCache::load(resource("data/demo.vectors"), *model);
-            } catch (const Error&) {
-            }
-            report(ingest(v, *model, pool, std::move(docs), progressLine(), cache ? &*cache : nullptr));
+            report(createDemoVault(building, resource("data"), *model, pool, progressLine()));
             fs::remove(dir, ec);
             fs::rename(building, dir);
         }
@@ -385,11 +420,12 @@ int run(const Args& a) {
     }
 
     static const std::set<std::string> kCommands = {"role",  "user",   "policy", "ingest", "import", "remove", "stats",
-                                                    "serve", "search", "show",   "audit",  "eval",   "leaks",   "passphrase"};
+                                                    "serve", "search", "show",   "audit",  "eval",   "leaks",   "passphrase", "mcp"};
     if (!kCommands.contains(cmd)) throw Error("unknown command \"" + cmd + "\" (see vaultsearch --help)");
-    static const std::map<std::string, size_t> kWords = {{"role", 3}, {"user", 3}, {"policy", 1}, {"stats", 1}, {"serve", 1},
+    static const std::map<std::string, size_t> kWords = {{"role", 3}, {"user", 3}, {"policy", 1}, {"stats", 1}, {"serve", 1}, {"mcp", 1},
                                                          {"show", 2}, {"audit", 2}, {"eval", 2}, {"leaks", 2}, {"passphrase", 1}};
     if (const auto most = kWords.find(cmd); most != kWords.end()) a.atMost(most->second);
+    if (cmd == "mcp" && !envVar("VAULTSEARCH_PASSPHRASE")) throw Error("set VAULTSEARCH_PASSPHRASE; an assistant cannot type it in");
     Vault vault(dir, passphrase());
     if (!vault.audit().hasWitness())
         std::cerr << "note: this computer has not seen this vault before, so it cannot tell whether it is the latest copy.\n";
@@ -412,6 +448,7 @@ int run(const Args& a) {
         if (act == "add") {
             Level level = parseLevel(a.need("--clearance"));
             auto roles = list(a.need("--roles"));
+            vault.loadPolicy().checkNewUser(name, roles);  // before someone types a password twice for nothing
             std::string pw = newPassword(name);
             audited("user.add", {{"user", name}, {"clearance", levelName(level)}, {"roles", roles}},
                     [&](Policy& p) { p.addUser(name, a.get("--display", name), pw, level, roles); });
@@ -425,9 +462,26 @@ int run(const Args& a) {
             if (!level && !roles) throw Error("nothing to change: give --clearance or --roles");
             audited("user.set", detail, [&](Policy& p) { p.setAccess(name, level, roles); });
         } else if (act == "passwd") {
+            if (!vault.loadPolicy().hasUser(name)) throw Error("no such user: " + name);
             std::string pw = newPassword(name);
             audited("user.passwd", {{"user", name}}, [&](Policy& p) { p.setPassword(name, pw); });
             wipe(pw);
+        } else if (act == "token") {
+            const auto days = static_cast<int64_t>(a.number("--days", 90, 1, 366));
+            const std::string label = a.get("--label");
+            const int64_t expires = std::time(nullptr) + days * 24 * 60 * 60;
+            std::string token;
+            vault.updatePolicy([&](Policy& p) {
+                token = p.addToken(name, label, expires);
+                vault.audit().append("operator", "user.token", nlohmann::json{{"user", name}, {"days", days}, {"label", label}}.dump());
+            });
+            std::cout << "For programs that search as " << name << " on /mcp of the server, for " << days << " days. It is shown only now:\n\n"
+                      << token << "\n\nWhoever has it may read what " << name << " may read. To end it: vaultsearch user revoke " << name << "\n";
+            wipe(token);
+        } else if (act == "revoke") {
+            audited("user.revoke", {{"user", name}}, [&](Policy& p) {
+                if (!p.removeTokens(name)) throw Error(name + " has no tokens");
+            });
         } else if (act == "disable" || act == "enable") {
             audited("user." + act, {{"user", name}}, [&](Policy& p) { p.setDisabled(name, act == "disable"); });
         } else if (act == "remove") {
@@ -448,6 +502,7 @@ int run(const Args& a) {
     } else if (cmd == "import") {
         Acl acl{parseLevel(a.need("--level")), list(a.need("--roles")), list(a.get("--deny"))};
         a.word(1, "file or folder");
+        vault.loadPolicy().validate(acl);  // before reading a large folder for nothing
         std::vector<fs::path> paths;
         for (size_t i = 1; i < a.words.size(); ++i) paths.push_back(u8path(a.words[i]));
         FolderImport files = loadFiles(paths, acl);
@@ -492,6 +547,8 @@ int run(const Args& a) {
         if (const std::string also = match.shown(); !weak && !also.empty() && !a.has("--json"))
             std::cout << "Also looked for: " << also << "\n\n";
         printHits(hits, weak, a.has("--json"));
+    } else if (cmd == "mcp") {
+        answerAssistant(vault, loadModel(a), pool, a.need("--as"));
     } else if (cmd == "show") {
         AccessContext who = vault.loadPolicy().actAs(a.need("--as"));
         const std::string& id = a.word(1, "document id");

@@ -8,6 +8,7 @@
 
 #include "app.hpp"
 #include "json.hpp"
+#include "shared.hpp"
 
 namespace vs {
 namespace {
@@ -164,18 +165,8 @@ int runLeakCheck(Vault& vault, const std::shared_ptr<const Embedder>& model, Thr
     const auto build = [&](std::vector<EmbeddedDocument> docs) {
         return SearchEngine(model, Index::build(std::move(docs), model->dim(), model->digest(), pool), pool);
     };
-    // The usual design: one index of everything, whose results are filtered afterwards.
-    std::vector<EmbeddedDocument> everything = stored->exportAll();
-    std::map<std::string, Acl> rules;
-    for (auto& e : everything) {
-        rules[e.doc.id] = e.doc.acl;
-        e.doc.acl = {Level::Public, {"*"}, {}};
-    }
-    const SearchEngine shared = build(std::move(everything)), split(model, stored, pool);
-    Policy open(KdfParams{8, 1});
-    open.addRole("reader");
-    open.addUser("reader", "", "evaluation only", Level::Public, {"reader"});
-    const AccessContext anyone = open.actAs("reader");
+    const SharedIndex shared(model, *stored, pool);
+    const SearchEngine split(model, stored, pool);
 
     struct Count {
         size_t changed = 0, reordered = 0, missing = 0;
@@ -205,12 +196,8 @@ int runLeakCheck(Vault& vault, const std::shared_ptr<const Embedder>& model, Thr
         std::mutex m;
         Count f, o;
         pool.parallelFor(questions.size(), [&](size_t i) {
-            SearchOptions wide;
-            wide.limit = SearchOptions::kMaxLimit;
-            std::vector<Hit> late;
-            for (Hit& h : shared.search(anyone, questions[i], wide))
-                if (late.size() < SearchOptions{}.limit && who.canRead(rules.at(h.id))) late.push_back(std::move(h));
-            const auto wanted = reference.search(who, questions[i]), got = split.search(who, questions[i]);
+            const auto wanted = reference.search(who, questions[i]), got = split.search(who, questions[i]),
+                       late = shared.search(who, questions[i]);
             std::lock_guard lk(m);
             f.add(late, wanted);
             o.add(got, wanted);

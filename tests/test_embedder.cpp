@@ -56,6 +56,49 @@ TEST_CASE("the second-look model matches the reference implementation") {
     CHECK_THROWS_AS(PairModel(kRoot / "models/leaf-ir.vsm"), Error);
 }
 
+TEST_CASE("the answer model matches the reference implementation") {
+    REQUIRE(model()->answers());
+    ThreadPool pool(3);
+    for (auto& c : golden("models/answer.span")) {
+        CAPTURE(c.dump().substr(0, 80));
+        const std::string question = c["question"], text = c["text"];
+        const auto got = model()->answers()->find(question, {text}, {0})[0];
+        CHECK(text.substr(got.begin, got.end - got.begin) == c["answer"].get<std::string>());
+        const double wanted = c["margin"];
+        // Over 400 questions, rounding alone moved the margin by 0.6 (standard deviation) from one instruction set to another.
+        CHECK(std::abs(got.margin - wanted) < 1.5 + 0.1 * std::abs(wanted));
+        // Neither the texts read at the same time nor the number of threads changes a bit.
+        for (ThreadPool* p : {static_cast<ThreadPool*>(nullptr), &pool}) {
+            const auto many = model()->answers()->find(question, {"", "Another text.", text, question + text}, {0, 0, 0, 0}, p);
+            REQUIRE(many.size() == 4);
+            CHECK(many[0].end == 0);
+            CHECK(std::tie(many[2].begin, many[2].end, many[2].margin) == std::tie(got.begin, got.end, got.margin));
+        }
+    }
+    // A title is read, but it is not the answer.
+    const std::string title = "Laptops: 14 days. ", text = "They are returned after two weeks at the latest.";
+    const auto all = model()->answers()->find("When are laptops returned?", {title + text}, {title.size()})[0];
+    CHECK(all.begin >= title.size());
+    CHECK(all.margin > 0);
+    TempDir t;
+    Bytes b = readFile(kRoot / "models/answer.span");
+    writeFileAtomic(t.path / "short", std::span(b).first(b.size() - 1));
+    CHECK_THROWS_AS(AnswerModel(t.path / "short"), Error);
+    CHECK_THROWS_AS(AnswerModel(kRoot / "models/second-look.pair"), Error);
+}
+
+TEST_CASE("each token knows the bytes of its word") {
+    const std::string text = " Caf\u00e9 AC-2(1), \u6f22\u5b57 supercalifragilistic\n1,250 \u20ac";
+    std::vector<WordPiece::Place> places;
+    const auto ids = model()->tokenizer().tokenize(text, &places);
+    CHECK(ids == model()->tokenizer().tokenize(text));
+    REQUIRE(ids.size() == places.size());
+    std::vector<std::string> words;
+    for (auto& p : places)
+        if (const std::string w = text.substr(p.begin, p.end - p.begin); words.empty() || words.back() != w) words.push_back(w);
+    CHECK(words == std::vector<std::string>{"Caf\u00e9", "AC", "-", "2", "(", "1", ")", ",", "\u6f22", "\u5b57", "supercalifragilistic", "1", ",", "250", "\u20ac"});
+}
+
 TEST_CASE("one dot product gives the average of the encoders' similarities") {
     const char *q = "who can see my salary", *p = "Payroll data is limited to the finance team.";
     double want = 0;

@@ -104,6 +104,9 @@ TEST_CASE("bad administrative input is refused") {
     CHECK_THROWS_AS(p.addUser("Bad Name", "", "a long enough password", Level::Public, {}), Error);
     CHECK_THROWS_AS(p.addUser("x", "", "too short", Level::Public, {}), Error);
     CHECK_THROWS_AS(p.addUser("x", "", "a long enough password", Level::Public, {"nosuchrole"}), Error);
+    CHECK_THROWS_WITH(p.checkNewUser("x", {"nosuchrole"}), doctest::Contains("this vault has: auditor, "));
+    CHECK_THROWS_AS(p.checkNewUser("maya.chen", {}), Error);
+    CHECK_NOTHROW(p.checkNewUser("x", {"employee"}));
     CHECK_THROWS_AS(p.addRole("x", {"nosuchrole"}), Error);
     CHECK_THROWS_AS(p.addRole("*"), Error);
     CHECK_THROWS_AS(p.validate({Level::Public, {}, {}}), Error);
@@ -133,6 +136,36 @@ TEST_CASE("an unknown name costs as much time as a wrong password") {
         return best;
     };
     CHECK(time("nobody") * 3 > time("jane"));
+}
+
+TEST_CASE("tokens stand for a person until they end") {
+    Policy p = demoPolicy();
+    const Bytes before = p.serialize();
+    const std::string a = p.addToken("maya.chen", "laptop", 1000), b = p.addToken("sam.okafor", "", 2000);
+    CHECK(a != b);
+    CHECK(p.authenticateToken(a, 999)->user() == "maya.chen");
+    CHECK(p.authenticateToken(a, 999)->clearance() == p.actAs("maya.chen").clearance());
+    CHECK_FALSE(p.authenticateToken(a, 1000));
+    CHECK_FALSE(p.authenticateToken("", 0));
+    CHECK_FALSE(p.authenticateToken(a + "0", 0));
+    CHECK_THROWS_AS(p.addToken("nobody", "", 1000), Error);
+    const Bytes stored = p.serialize();
+    CHECK(std::search(stored.begin(), stored.end(), a.begin() + 4, a.end()) == stored.end());  // only a hash is kept
+    Policy again = Policy::deserialize(stored);
+    CHECK(again.authenticateToken(a, 0)->user() == "maya.chen");
+    CHECK(again.authenticateToken(b, 0)->user() == "sam.okafor");
+    CHECK(again.serialize() == stored);
+    for (size_t n = 1; n < stored.size(); n += 7) CHECK_THROWS_AS(Policy::deserialize(std::span(stored).first(n)), Error);
+    again.setDisabled("maya.chen", true);
+    again.setDisabled("maya.chen", false);
+    CHECK_FALSE(again.authenticateToken(a, 0));
+    CHECK(again.removeTokens("sam.okafor") == 1);
+    CHECK_FALSE(again.authenticateToken(b, 0));
+    CHECK(p.removeTokens("maya.chen") == 1);
+    p.removeTokens("sam.okafor");
+    CHECK(p.serialize() == before);  // without tokens, older programs can read the vault again
+    for (size_t i = 0; i < Policy::kMaxTokens; ++i) p.addToken("maya.chen", "", 1000);
+    CHECK_THROWS_AS(p.addToken("maya.chen", "", 1000), Error);
 }
 
 TEST_SUITE_END();

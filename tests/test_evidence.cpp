@@ -38,6 +38,16 @@ TEST_CASE("a passage is only called lacking when the kind of fact is visibly abs
     CHECK_FALSE(lacks("AC-7", "Unsuccessful logon attempts"));
     CHECK(missingEvidence("Is Marlow open?", "The site is open.", "Sites/Marlow.txt").empty());
 }
+TEST_CASE("a name may take an s or be replaced by a pronoun") {
+    CHECK(missingEvidence("What is Marlow's address?", "Marlow is at 4 Mill Lane.").empty());
+    CHECK_FALSE(missingEvidence("Where is Granite's office?", "Marlow is at 4 Mill Lane.").empty());
+    CHECK(missingEvidence("When does Marlow open?", "The site opens on Monday.", {}, true).empty());
+    CHECK_FALSE(missingEvidence("When does Marlow open?", "The site is large.", {}, true).empty());
+}
+TEST_CASE("questions that ask for a fact are told from others") {
+    for (const char* q : {"Who signs?", "what's the fee", "In which room do we meet?", "Lunch: how long?"}) CHECK(asksForFact(q));
+    for (const char* q : {"Is it open?", "travel rules", "AC-2", "", "somehow", "Can I bring a guest?"}) CHECK_FALSE(asksForFact(q));
+}
 TEST_CASE("evidence checks survive malformed text") {
     std::mt19937 rng(5);
     for (int i = 0; i < 3000; ++i) {

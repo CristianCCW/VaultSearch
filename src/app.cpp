@@ -304,4 +304,21 @@ void addDemoPolicy(Policy& p) {
     for (auto& u : demoUsers()) p.addUser(u.name, u.display, kDemoPassword, u.clearance, u.roles);
 }
 
+IngestResult createDemoVault(const std::filesystem::path& dir, const std::filesystem::path& data, const Embedder& model, ThreadPool& pool,
+                             const Progress& progress, const KdfParams& kdf) {
+    Vault::create(dir, kDemoPassphrase, model.digest(), model.dim(), kdf);
+    Vault v(dir, kDemoPassphrase);
+    v.updatePolicy(addDemoPolicy);
+    auto docs = loadJsonl(data / "nist" / "nist.jsonl");
+    auto internal = loadJsonl(data / "internal" / "internal.jsonl");
+    docs.insert(docs.end(), std::make_move_iterator(internal.begin()), std::make_move_iterator(internal.end()));
+    // Without matching precomputed vectors this is only slower: the model runs instead.
+    std::optional<VectorCache> cache;
+    try {
+        cache = VectorCache::load(data / "demo.vectors", model);
+    } catch (const Error&) {
+    }
+    return ingest(v, model, pool, std::move(docs), progress, cache ? &*cache : nullptr);
+}
+
 }  // namespace vs

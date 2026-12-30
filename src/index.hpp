@@ -4,6 +4,7 @@
 // AuthorizedView, which holds only the shards its user may read, so data the user may not
 // read is never touched: not scored, not counted in term statistics, not timed.
 #pragma once
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -34,6 +35,14 @@ struct EmbeddedDocument {
     std::vector<Passage> passages;
     std::vector<float> vectors;  // passages.size() * dim, unit length
 };
+
+// The pages a passage is on, counted from 1. Both are 0 if the text does not say where its pages end.
+struct Pages {
+    uint32_t first = 0, last = 0;
+};
+Pages pagesOf(std::string_view text, const Passage& passage);
+// "Page 3", "Slides 2 to 3" or "Sheet Prices", after the kind of file in the id. Empty without pages.
+std::string placeName(std::string_view id, std::string_view text, const Pages& pages);
 
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens);
 
@@ -81,7 +90,10 @@ public:
     uint32_t passageDoc(size_t p) const { return passageDoc_[p]; }
     const Passage& passage(size_t p) const { return passages_[p]; }
     size_t firstPassage(uint32_t doc) const { return firstPassage_[doc]; }  // valid for doc == docCount()
-    std::span<const Posting> postings(std::string_view term) const;
+    static uint64_t hash(std::string_view term) { return std::hash<std::string_view>{}(term); }
+    std::span<const Posting> postings(std::string_view term) const { return postings(term, hash(term)); }
+    std::span<const Posting> postings(std::string_view term, uint64_t hash) const;  // to ask many shards for one term
+    size_t keywordBytes() const;  // memory of the inverted index, about
     const Document* find(std::string_view id) const;
     EmbeddedDocument extract(uint32_t doc) const;
 
@@ -96,6 +108,7 @@ private:
     std::vector<int8_t> codes_;
     std::vector<Coarse> coarse_;
     std::vector<std::string> terms_;  // sorted
+    std::vector<uint32_t> slots_;     // a hash table: number of the term + 1, or 0; its size is a power of two
     std::vector<size_t> termStart_;
     std::vector<Posting> postings_;
     std::vector<uint32_t> length_;
@@ -121,6 +134,7 @@ public:
     size_t docCount() const;
     size_t passageCount() const;
     size_t shardCount() const { return shards_.size(); }
+    size_t keywordBytes() const;
 
     // Administrative access to everything; used for ingest and storage, never for search.
     std::vector<EmbeddedDocument> exportAll() const;
@@ -133,13 +147,16 @@ public:
 private:
     friend class AuthorizedView;
     void addShards(std::vector<EmbeddedDocument> docs, ThreadPool& pool);
+    void listRoles();
     size_t dim_;
     Digest model_;
     std::vector<std::shared_ptr<const Shard>> shards_;
+    std::vector<std::pair<std::string, std::vector<uint32_t>>> byRole_;  // sorted; the shards whose rule allows the role
 };
 
 class AuthorizedView {
 public:
+    // Looks only at rules that allow one of the person's roles, so the time says nothing about the others.
     AuthorizedView(const Index& index, const AccessContext& who);
 
     const std::vector<std::shared_ptr<const Shard>>& shards() const { return shards_; }

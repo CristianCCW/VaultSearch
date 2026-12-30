@@ -21,12 +21,43 @@
 #define VS_AVXVNNI __attribute__((target("avx2,fma,avxvnni")))
 #define VS_AVX512 __attribute__((target("avx512f,avx512bw,avx512vnni,avx2,fma")))
 #endif
+#elif defined(VS_NEON) || (defined(__aarch64__) && defined(__ARM_NEON))
+#ifndef VS_NEON
+#define VS_NEON 1
+#endif
+#include <arm_neon.h>
+#elif defined(__wasm_simd128__)
+#define VS_WASM 1
+#include <wasm_simd128.h>
+#endif
+#if defined(VS_NEON) || defined(VS_WASM)
+#define VS_128 1
 #endif
 
 namespace vs::simd {
 namespace {
 
 std::atomic<int> gLimit{static_cast<int>(Level::Avx512)};
+
+// Runs `kernel(rows, first)` over m rows, at most `Most` at a time. The last two groups share
+// what is left, because a group of one or two rows leaves the multipliers mostly idle.
+template <size_t Most, class F>
+void byRows(size_t m, const F& kernel) {
+    for (size_t r = 0; r < m;) {
+        const size_t left = m - r;
+        const size_t now = left <= Most ? left : left < 2 * Most ? (left + 1) / 2 : Most;
+        kernel(now, r);
+        r += now;
+    }
+}
+
+using AddRows = void (*)(const uint8_t*, size_t, const int8_t*, size_t, int32_t*);
+
+int32_t fourCodes(const uint8_t* p) {
+    int32_t v;
+    std::memcpy(&v, p, sizeof v);
+    return v;
+}
 
 #ifdef VS_X64
 void cpuid(int leaf, int subleaf, unsigned (&r)[4]) {
@@ -72,6 +103,8 @@ Level detect(Level most) {
         if (r[0] & (1u << 4)) return Level::AvxVnni;
     }
     return Level::Avx2;
+#elif defined(VS_128)
+    return most < Level::Avx2 ? Level::Scalar : Level::Avx2;  // stands for the 128-bit instructions here
 #else
     (void)most;
     return Level::Scalar;
@@ -213,26 +246,6 @@ VS_AVX512 void kernelAvx512(const float* x, size_t xs, const float* panel, size_
     }
     const auto mask = static_cast<__mmask16>((1u << cols) - 1);
     for (int r = 0; r < R; ++r) _mm512_mask_storeu_ps(out + static_cast<size_t>(r) * os, mask, acc[r]);
-}
-
-// Runs `kernel(rows, first)` over m rows, at most `Most` at a time. The last two groups share
-// what is left, because a group of one or two rows leaves the multipliers mostly idle.
-template <size_t Most, class F>
-void byRows(size_t m, const F& kernel) {
-    for (size_t r = 0; r < m;) {
-        const size_t left = m - r;
-        const size_t now = left <= Most ? left : left < 2 * Most ? (left + 1) / 2 : Most;
-        kernel(now, r);
-        r += now;
-    }
-}
-
-using AddRows = void (*)(const uint8_t*, size_t, const int8_t*, size_t, int32_t*);
-
-int32_t fourCodes(const uint8_t* p) {
-    int32_t v;
-    std::memcpy(&v, p, sizeof v);
-    return v;
 }
 
 // Integer kernels. Each adds R rows of 7-bit codes, taken four at a time, times `groups`
@@ -436,7 +449,9 @@ VS_AVX2 size_t toCodesAvx2(const float* x, size_t n, float inverse, int32_t zero
     }
     return i;
 }
-#endif  // VS_X64
+#elif defined(VS_128)
+#include "simd128.inc"
+#endif
 
 void kernelScalar(const float* x, const float* panel, size_t k, float* out, size_t cols) {
     float acc[kPanel] = {};
@@ -461,7 +476,15 @@ const char* backend() {
     switch (level()) {
         case Level::Avx512: return "AVX-512 VNNI";
         case Level::AvxVnni: return "AVX2 VNNI";
+#if defined(VS_NEON) && defined(__ARM_FEATURE_DOTPROD)
+        case Level::Avx2: return "ARM NEON, dot product";
+#elif defined(VS_NEON)
+        case Level::Avx2: return "ARM NEON";
+#elif defined(VS_WASM)
+        case Level::Avx2: return "WebAssembly SIMD";
+#else
         case Level::Avx2: return "AVX2+FMA";
+#endif
         default: return "portable";
     }
 }
@@ -470,6 +493,8 @@ void limitTo(Level most) { gLimit = static_cast<int>(most); }
 float dot(const float* a, const float* b, size_t n) {
 #ifdef VS_X64
     if (level() >= Level::Avx2) return dotAvx2(a, b, n);
+#elif defined(VS_128)
+    if (level() >= Level::Avx2) return dot128(a, b, n);
 #endif
     float s = 0;
     for (size_t i = 0; i < n; ++i) s += a[i] * b[i];
@@ -494,6 +519,8 @@ void gelu(float* x, size_t n) {
         geluAvx2(x, n);
         i = n / 8 * 8;
     }
+#elif defined(VS_128)
+    if (level() >= Level::Avx2) i = gelu128(x, n);
 #endif
     for (; i < n; ++i) x[i] = 0.5f * x[i] * (1.0f + std::erf(x[i] * 0.70710678118654752f));
 }
@@ -503,6 +530,8 @@ void softmax(float* x, size_t n) {
 #ifdef VS_X64
     if (level() >= Level::Avx512) return softmaxAvx512(x, n);
     if (level() >= Level::Avx2) return softmaxAvx2(x, n);
+#elif defined(VS_128)
+    if (level() >= Level::Avx2) return softmax128(x, n);
 #endif
     float mx = *std::max_element(x, x + n), sum = 0;
     for (size_t i = 0; i < n; ++i) sum += x[i] = std::exp(x[i] - mx);
@@ -512,6 +541,8 @@ void softmax(float* x, size_t n) {
 void layerNorm(float* x, const float* scale, const float* shift, size_t n) {
 #ifdef VS_X64
     if (level() >= Level::Avx2 && n % 8 == 0) return layerNormAvx2(x, scale, shift, n);
+#elif defined(VS_128)
+    if (level() >= Level::Avx2 && n % 4 == 0) return layerNorm128(x, scale, shift, n);
 #endif
     double mean = 0, var = 0;
     for (size_t i = 0; i < n; ++i) mean += x[i];
@@ -558,6 +589,11 @@ void matmulColumns(const float* x, size_t xs, size_t m, const PackedMatrix& b, f
             for (; r + 2 <= m; r += 2) kernelAvx2<2>(x + r * xs, xs, panel, b.k, out + r * os + c0, os, cols);
             for (; r < m; ++r) kernelAvx2<1>(x + r * xs, xs, panel, b.k, out + r * os + c0, os, cols);
         }
+#elif defined(VS_128)
+        if (avx) {
+            for (; r + 3 <= m; r += 3) kernel128<3>(x + r * xs, xs, panel, b.k, out + r * os + c0, os, cols);
+            for (; r < m; ++r) kernel128<1>(x + r * xs, xs, panel, b.k, out + r * os + c0, os, cols);
+        }
 #endif
         for (; r < m; ++r) kernelScalar(x + r * xs, panel, b.k, out + r * os + c0, cols);
     }
@@ -593,6 +629,9 @@ void QuantizedRows::assign(const float* x, size_t count, size_t width) {
         size_t i = 0;
 #ifdef VS_X64
         if (avx) rangeAvx2(x, k, lo, hi);
+        else
+#elif defined(VS_128)
+        if (avx) range128(x, k, lo, hi);
         else
 #endif
             for (size_t j = 0; j < k; ++j) {
@@ -634,6 +673,10 @@ void matmulColumns(const QuantizedRows& x, const QuantizedMatrix& b, const float
                 };
                 if (best >= Level::Avx512) byRows<12>(m, run);
                 else if (best >= Level::Avx2) byRows<6>(m, run);
+                else
+#elif defined(VS_128)
+                if (best >= Level::Avx2)
+                    byRows<kRows128>(m, [&](size_t now, size_t r) { kAdd128[now - 1](codes + r * xs, xs, panel, count, &sums[r * kPanel]); });
                 else
 #endif
                     for (size_t r = 0; r < m; ++r) addScalar(codes + r * xs, panel, count, &sums[r * kPanel]);

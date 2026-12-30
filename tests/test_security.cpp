@@ -155,6 +155,66 @@ TEST_CASE("randomized access rules never leak a document") {
     }
 }
 
+TEST_CASE("thousands of access rules answer like one index of what the person may read") {
+    constexpr size_t kDim = 16;
+    ThreadPool pool(4);
+    std::mt19937 rng(17);
+    std::normal_distribution<float> noise;
+    Policy p(KdfParams{8, 1});
+    std::vector<std::string> roles;
+    for (int i = 0; i < 400; ++i) p.addRole(roles.emplace_back("r" + std::to_string(i)));
+    const auto pick = [&] { return roles[rng() % roles.size()]; };
+    std::vector<EmbeddedDocument> docs;
+    std::set<Acl> rules;
+    for (int i = 0; i < 6000; ++i) {
+        EmbeddedDocument e;
+        e.doc.id = "d" + std::to_string(i);
+        e.doc.title = "note " + std::to_string(rng() % 50);
+        for (int w = 0; w < 12; ++w) e.doc.text += "w" + std::to_string(rng() % (1 + rng() % 300)) + " ";
+        Acl a{static_cast<Level>(rng() % 4), {pick()}, {}};
+        for (int more = static_cast<int>(rng() % 3); more > 0; --more) a.roles.push_back(pick());
+        if (rng() % 6 == 0) a.denyRoles.push_back(pick());
+        if (rng() % 40 == 0) a.roles.push_back("*");
+        a.normalize();
+        rules.insert(a);
+        e.doc.acl = a;
+        e.passages = {{0, static_cast<uint32_t>(e.doc.text.size())}};
+        for (size_t k = 0; k < kDim; ++k) e.vectors.push_back(noise(rng));
+        const float len = std::sqrt(simd::dot(e.vectors.data(), e.vectors.data(), kDim));
+        for (float& f : e.vectors) f /= len;
+        docs.push_back(std::move(e));
+    }
+    const auto full = Index::build(docs, kDim, Digest{}, pool);
+    CHECK(full->shardCount() == rules.size());
+    CHECK(rules.size() > 4000);
+    for (const size_t mine : {size_t{0}, size_t{1}, size_t{30}, size_t{400}}) {
+        CAPTURE(mine);
+        std::vector<std::string> held;
+        for (size_t i = 0; i < mine; ++i) held.push_back(mine == roles.size() ? roles[i] : pick());
+        const std::string name = "u" + std::to_string(mine);
+        p.addUser(name, "", "a long enough password", mine == 30 ? Level::Confidential : Level::Secret, held);
+        const AccessContext who = p.actAs(name);
+        std::vector<EmbeddedDocument> allowed;  // one shard, as if nothing else existed
+        for (auto& d : docs)
+            if (who.canRead(d.doc.acl)) allowed.push_back(d), allowed.back().doc.acl = {Level::Public, {"*"}, {}};
+        const auto alone = Index::build(allowed, kDim, Digest{}, pool);
+        const AuthorizedView view(*full, who), only(*alone, who);
+        REQUIRE(view.docCount() == allowed.size());
+        CHECK(view.averageLength() == only.averageLength());
+        const SearchEngine a(nullptr, full, pool), b(nullptr, alone, pool);
+        for (int q = 0; q < 12; ++q) {
+            const std::string text = "w" + std::to_string(rng() % 300) + " w" + std::to_string(rng() % 20) + " note";
+            std::vector<float> vec;
+            for (size_t k = 0; k < kDim; ++k) vec.push_back(noise(rng));
+            SearchOptions o;
+            o.limit = 50;
+            o.exhaustive = q % 4 == 3;
+            o.mode = q % 3 == 0 ? Mode::Keyword : Mode::Hybrid;
+            checkSameHits(a.search(view, text, vec, o), b.search(only, text, vec, o));
+        }
+    }
+}
+
 TEST_CASE("the check has teeth: corpus-wide statistics would have leaked") {
     // Same visible documents, different hidden ones. A naive index scores them differently.
     ThreadPool pool(1);

@@ -3,7 +3,7 @@ import getpass, hashlib, re, shutil, subprocess, sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from gate import BUILD, ROOT
-from mixed import pdf, word
+from mixed import pdf, word, workbook
 
 version = re.search(r"project\(VaultSearch VERSION ([\d.]+)", (ROOT / "CMakeLists.txt").read_text())[1]
 name = f"VaultSearch-Desktop-{version}-Windows-x64"
@@ -39,6 +39,9 @@ put("Policies/Visitors v2.docx", "Visitor parking costs $12 per day. Visitors si
 put("Policies/Travel.txt", "Staff obtain written authorization from the security director before carrying a company laptop across a national border. Use a clean loan unit where possible.")
 put("Evidence/Restore test.pdf", "Restore exercise EV-0412. On March 3, 2026 the finance archive was recovered to a clean server. Three records were opened and compared with the paper inventory. No differences were found.")
 put("Evidence/Access review.html", "<html><body><h1>Access review EV-0398</h1><p>Entitlements of the warehouse team were compared with their duties in January. Two unused administrator accounts were closed.</p></body></html>")
+workbook(ex / "Evidence/Suppliers.xlsx", {"Contracts": [["Supplier", "Service", "Yearly cost", "Notice period", "Owner"],
+    ["Halden Office", "Furniture rental", 48000, "3 months", "Mira Lund"], ["Clearwater", "Window cleaning", 12500, "6 weeks", "Joel Park"],
+    ["Redfern Security", "Night guards", 86000, "6 months", "Ana Silva"], ["Tellmark", "Phone lines", 9400, "1 month", "Mira Lund"]]})
 put("Notes/Kickoff.txt", "Kickoff call. The client wants evidence collected by the end of the quarter. Ask who approves exceptions for personal phones.")
 
 # Nothing of the person who built it may travel along.

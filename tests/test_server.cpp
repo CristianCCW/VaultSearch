@@ -138,6 +138,94 @@ TEST_CASE("answers contain only what the user may read") {
     CHECK(forbidden->headers.size() == missing->headers.size());
 }
 
+TEST_CASE("the server inside a web page answers like the one on a port") {
+    Running s;
+    ServerOptions opt;
+    opt.port = 8080;
+    LocalServer local(*s.vault, model(), s.pool, opt);
+    std::string cookie;
+    size_t found = 0;
+    const auto ask = [&](const std::string& path, const json& body, const char* host = "127.0.0.1:8080") {
+        const std::string data = body.is_null() ? "" : body.dump();
+        return local.answer((body.is_null() ? "GET " : "POST ") + path + " HTTP/1.1\r\nHost: " + host + "\r\nCookie: " + cookie +
+                            "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(data.size()) + "\r\n\r\n" + data);
+    };
+    const auto bodyOf = [](const std::string& answer) { return json::parse(answer.substr(answer.find("\r\n\r\n") + 4)); };
+    CHECK(ask("/", nullptr).starts_with("HTTP/1.1 200"));
+    CHECK(ask("/", nullptr, "evil.example").starts_with("HTTP/1.1 4"));
+    CHECK(ask("/api/search", {{"query", "password"}}).starts_with("HTTP/1.1 401"));
+    for (const char* name : {"maya.chen", "victoria.reyes"}) {
+        const std::string in = ask("/api/login", {{"user", name}, {"password", kDemoPassword}});
+        const size_t at = in.find("Set-Cookie: ");
+        REQUIRE(at != std::string::npos);
+        cookie = in.substr(at + 12, in.find(';', at) - at - 12);
+        Browser b(s);
+        REQUIRE(b.login(name)->status == 200);
+        for (const char* q : {"password", "salary bands", "merger"}) {
+            const json here = bodyOf(ask("/api/search", {{"query", q}})), there = json::parse(b.post("/api/search", {{"query", q}})->body);
+            CHECK(here["results"] == there["results"]);
+            found += here["results"].size();
+        }
+    }
+    CHECK(found > 0);
+}
+
+TEST_CASE("the demo compares two people without showing either more than they may read") {
+    const auto ask = [](Browser& b, const json& q, const char* left = "sam.okafor", const char* right = "victoria.reyes") {
+        return b.post("/api/demo/compare", {{"query", q}, {"left", left}, {"right", right}});
+    };
+    Running plain;
+    Browser stranger(plain);
+    CHECK(ask(stranger, "salary")->status == 404);  // only in the demo
+
+    ServerOptions opt;
+    opt.demo = true;
+    Running s(opt);
+    Browser b(s);
+    const Policy policy = demoPolicy();
+    size_t influenced = 0;
+    for (const char* q : {"What do engineers earn here?", "Brightwater", "someone pretended to be a vendor to steal money", "salary bands"}) {
+        auto r = ask(b, q);
+        REQUIRE(r->status == 200);
+        const json j = json::parse(r->body);
+        CHECK(j["documents"] == corpus().size());
+        REQUIRE(j["people"].size() == 2);
+        for (auto& p : j["people"]) {
+            const std::string name = p["user"];
+            const AccessContext who = policy.actAs(name);
+            size_t readable = 0;
+            for (auto& d : corpus()) {
+                readable += who.canRead(d.doc.acl);
+                if (who.canRead(d.doc.acl)) continue;
+                CHECK(p.dump().find(d.doc.id + "\"") == std::string::npos);
+                CHECK(p.dump().find(d.doc.title) == std::string::npos);
+            }
+            CHECK(p["readable"] == readable);
+            Browser signedIn(s);
+            REQUIRE(signedIn.login(name)->status == 200);
+            const json own = json::parse(signedIn.post("/api/search", {{"query", q}})->body);
+            CHECK(p["weak"] == own["weak"]);
+            REQUIRE(p["results"].size() == own["results"].size());
+            for (size_t i = 0; i < own["results"].size(); ++i)
+                for (const char* key : {"id", "score"}) CHECK(p["results"][i][key] == own["results"][i][key]);
+            influenced += name == "sam.okafor" && p["filtered"] != p["results"];
+        }
+    }
+    CHECK(influenced > 0);  // the usual design does let hidden documents through, or there would be nothing to show
+
+    CHECK(ask(b, 5)->status == 400);
+    CHECK(ask(b, std::string(3000, 'a'))->status == 400);
+    CHECK(ask(b, "salary", "sam.okafor", "nobody.here")->status == 400);
+    Vault other(s.dir, kPass);
+    other.updatePolicy([](Policy& p) { p.setPassword("victoria.reyes", "no longer the public one"); });
+    CHECK(ask(b, "salary")->status == 400);
+    CHECK(ask(b, "salary", "sam.okafor", "maya.chen")->status == 200);
+    Browser alex(s);
+    alex.login("alex.kim");
+    const json log = json::parse(alex.get("/api/audit")->body)["records"];
+    CHECK(std::any_of(log.begin(), log.end(), [](auto& r) { return r["action"] == "compare" && r["actor"] == "victoria.reyes" && r["detail"]["query"] == "Brightwater"; }));
+}
+
 TEST_CASE("the number of results can be chosen, and each names its passage") {
     Running s;
     Browser b(s);
@@ -183,6 +271,39 @@ TEST_CASE("revoked rights and passwords take effect at once") {
     CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
 }
 
+TEST_CASE("reading a changed vault ahead never shows an old state, and survives damage") {
+    ServerOptions opt;
+    opt.watchEvery = std::chrono::milliseconds(1);  // reads ahead nearly all the time
+    Running s(opt);
+    Browser b(s);
+    REQUIRE(b.login("lena.fischer")->status == 200);
+    const auto status = [&] { return b.post("/api/document", {{"id", "MD-ENG-020"}})->status; };
+    Vault other(s.dir, kPass);  // like the command line in another process
+    ThreadPool pool(1);
+    const auto store = [&](bool with) {
+        other.updateIndex(pool, [&](const Index& o) {
+            auto docs = corpus();
+            if (!with) std::erase_if(docs, [](auto& d) { return d.doc.id == "MD-ENG-020"; });
+            return Index::build(std::move(docs), o.dim(), o.modelDigest(), pool);
+        });
+    };
+    for (int i = 0; i < 25; ++i) {
+        store(i % 2 == 1);
+        CHECK(status() == (i % 2 == 1 ? 200 : 404));
+        other.updatePolicy([&](Policy& p) { p.setDisabled("alex.kim", i % 2 == 1); });
+    }
+    store(true);
+    const Bytes good = readFile(s.dir / "index.vault");
+    Bytes bad = good;
+    bad[bad.size() / 2] ^= 1;
+    bad[0] ^= 1;  // another nonce, so that it counts as a change
+    writeFileAtomic(s.dir / "index.vault", bad);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(status() == 500);
+    writeFileAtomic(s.dir / "index.vault", good);
+    CHECK(status() == 200);
+}
+
 TEST_CASE("sessions end after a while, and cookies can be limited to HTTPS") {
     ServerOptions opt;
     opt.secureCookie = true;
@@ -204,6 +325,18 @@ TEST_CASE("sessions end after a while, and cookies can be limited to HTTPS") {
         c.get("/api/me");
     }
     CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
+}
+
+TEST_CASE("a person has at most ten sessions, and the oldest one ends") {
+    Running s;
+    std::vector<Browser> mine(11, Browser(s));
+    Browser other(s);
+    REQUIRE(other.login("priya.nair")->status == 200);
+    for (auto& b : mine) REQUIRE(b.login("maya.chen")->status == 200);
+    const auto user = [](Browser& b) { return json::parse(b.get("/api/me")->body)["user"]; };
+    CHECK(user(mine[0]) == nullptr);
+    for (size_t i = 1; i < mine.size(); ++i) CHECK(user(mine[i]) != nullptr);
+    CHECK(user(other) != nullptr);
 }
 
 TEST_CASE("idle connections do not hold up others") {

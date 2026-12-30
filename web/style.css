@@ -20,11 +20,13 @@ header { display: flex; align-items: center; gap: 12px; padding: 12px 24px; back
 main { max-width: 820px; margin: 0 auto; padding: 32px 24px 64px; }
 #audit { max-width: 1100px; }
 #login { max-width: 460px; padding-top: 9vh; }
+a { color: var(--accent); }
 h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 8px; }
 h2 { font-size: 1.1rem; line-height: 1.35; margin: 0 0 4px; }
 .lede, #demo p { color: var(--soft); margin: 0 0 24px; }
-#demo { margin-top: 40px; }
 #demo p { margin-bottom: 12px; }
+#compare-open { width: 100%; padding: 14px 18px; margin-bottom: 28px; }
+#own-name { margin: 32px 0 12px; }
 #login-form { display: grid; gap: 6px; }
 #login-form input { margin-bottom: 10px; }
 input:not([type=radio]) { width: 100%; min-width: 0; padding: 11px 13px; font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
@@ -41,6 +43,26 @@ button:disabled { opacity: .6; cursor: wait; }
 #search-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 fieldset { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 20px; border: 0; margin: 0; padding: 0; color: var(--soft); }
 fieldset input { accent-color: var(--accent); }
+#compare { max-width: 1100px; }
+#compare h1 { margin-top: 18px; }
+#compare-title:focus { outline: none; }
+#compare .lede { max-width: 700px; }
+#compare-form { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+#compare-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#compare-examples button { white-space: normal; text-align: left; font-size: .9rem; }
+#compare-status { color: var(--soft); min-height: 1.5em; margin: 12px 0; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.side { min-width: 0; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.side select { width: 100%; padding: 9px 10px; font: inherit; font-weight: 650; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.side .meta { margin: 10px 0 12px; }
+.verdict { font-weight: 600; margin: 0 0 8px; }
+.verdict.usual, .moved { color: var(--confidential); }
+.side ol { margin: 0; padding-left: 26px; }
+.side li { padding: 5px 0; overflow-wrap: anywhere; }
+.moved { display: block; font-size: .875rem; }
+.leak { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.leak p { margin: 0 0 12px; }
+.leak button { margin: 0 8px 8px 0; }
 #suggestions { margin-top: 28px; }
 #suggestions p { margin: 0 0 8px; color: var(--soft); }
 #suggestions button { display: block; padding: 6px 0; font-weight: 500; color: var(--accent); background: none; border: 0; text-align: left; }
@@ -56,6 +78,7 @@ fieldset input { accent-color: var(--accent); }
 .summary { margin: 0 0 4px; overflow-wrap: anywhere; }
 .snippet { margin: 0; overflow-wrap: anywhere; }
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
+mark.answer { font-weight: 700; padding: 1px 3px; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
 .level { font-size: .8125rem; font-weight: 650; }
 .PUBLIC { color: var(--public); } .INTERNAL { color: var(--internal); }
 .CONFIDENTIAL { color: var(--confidential); } .SECRET { color: var(--secret); }
@@ -81,16 +104,20 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
   #audit td:empty { display: none; }
   header { padding: 10px 16px; } main { padding: 20px 16px 48px; }
   .brand { display: none; } .who { margin-left: 0; margin-right: auto; }
-  #search-form { grid-template-columns: 1fr; }
+  #search-form, #compare-form { grid-template-columns: 1fr; }
 }
+@media (max-width: 760px) { .sides { grid-template-columns: 1fr; } }
 .match { background: color-mix(in srgb, var(--mark) 45%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.page-mark { display: block; margin: 6px 0; color: var(--soft); font-size: .8125rem; font-weight: 600; border-top: 1px solid var(--line); padding-top: 6px; }
+.page-mark:first-child { margin-top: 0; border-top: 0; padding-top: 0; }
 #more { display: block; margin: 16px auto 0; }
 #library {padding:20px;margin-bottom:24px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}
 #library summary {cursor:pointer;font-weight:600}
 #library small {display:block;margin-top:14px;color:var(--soft)}
 #files button {display:block;margin:8px 0;white-space:normal;text-align:left}
 #original {white-space:pre-wrap;overflow-wrap:anywhere;max-height:26vh;overflow:auto;padding:14px;background:var(--bg);font:inherit}
-#verification button {margin:3px}
+#verification {margin-bottom:18px}
+#verification button {margin:3px 6px 3px 0;padding:10px 14px}
 #verification h3 {font-size:1rem}
 #source-state {font-weight:600}
 .verified {color:var(--accent)}

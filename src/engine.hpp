@@ -38,13 +38,15 @@ struct Hit {
     double coverage = 0;  // BM25 as a share of what a perfect keyword match would score, 0..1
     double semantic = 0;  // similarity of the best passage, 0 (unrelated) to 1
     uint32_t begin = 0, end = 0;  // the matching passage, as a byte range of the document's text
-    Pages pages = {};             // of the marked words, in a PDF
+    Pages pages = {};             // of the marked words, in a PDF, slides or a workbook
+    std::string place = {};       // the same in words, see placeName
     std::string snippet;
     std::vector<Highlight> highlights;
     bool read = false;                          // whether an answer was looked for
     uint32_t answerBegin = 0, answerEnd = 0;    // the words that fit the question best, in the document's text
     double margin = 0;                          // how much better they fit than "no answer here"
     bool answered() const { return read && margin > 4; }  // chosen on separate questions, see docs/answers.md
+    bool fromRow = false;                       // the answer is in the row of a table that the question names
 };
 
 // True when even the best result is probably not an answer. A question that no document fits in its

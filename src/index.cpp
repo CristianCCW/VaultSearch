@@ -64,6 +64,26 @@ Pages pagesOf(std::string_view text, const Passage& passage) {
     return {first, first + ends(passage.begin, passage.end)};
 }
 
+std::string placeName(std::string_view id, std::string_view text, const Pages& pages) {
+    if (pages.first == 0) return "";
+    const std::string_view kind = id.substr(std::min(id.rfind('.'), id.size()));
+    const auto is = [&](std::string_view wanted) {
+        return kind.size() == 5 && std::equal(wanted.begin(), wanted.end(), kind.begin(), [](char a, char b) { return a == (b | 0x20) || a == b; });
+    };
+    const bool several = pages.last > pages.first;
+    if (!is(".xls")) {
+        const std::string first = std::to_string(pages.first);
+        return std::string(is(".ppt") ? "Slide" : "Page") + (several ? "s " + first + " to " + std::to_string(pages.last) : " " + first);
+    }
+    const auto sheet = [&](uint32_t number) {  // the first line of a sheet is its name
+        size_t at = 0;
+        for (uint32_t i = 1; i < number && at < text.size(); ++i) at = std::min(text.find('\f', at), text.size() - 1) + 1;
+        at = std::min(text.find_first_not_of('\n', at), text.size());
+        return std::string(text.substr(at, std::min(text.find('\n', at), text.size()) - at));
+    };
+    return several ? "Sheets " + sheet(pages.first) + " to " + sheet(pages.last) : "Sheet " + sheet(pages.first);
+}
+
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens) {
     std::vector<std::pair<Passage, size_t>> units;  // pieces with their token counts, each within the limit
     for (const Passage& s : splitSentences(text)) {

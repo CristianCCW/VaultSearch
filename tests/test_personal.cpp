@@ -365,6 +365,15 @@ TEST_CASE("the words that answer a question are named and marked, and a passage 
     REQUIRE(s.post("/api/library", {{"action", "reindex"}, {"id", "Ladder v2.txt"}}, &done) == 200);
     CHECK(ask("How many days may the ladder be borrowed?") == "strong");
     CHECK_FALSE(found.contains("others"));
+    // A value comes from the row that the question names, not from the rows around it.
+    put(s.root / "Suppliers.csv", "Supplier,Service,Notice period,Owner\nHalden Office,Furniture,5 months,Mira Lund\nClearwater,Window cleaning,6 months,Joel Park\n"
+                                  "Redfern,Night guards,2 months,Ana Silva\nTellmark,Phone lines,4 months,Mira Lund\nPolar Data,Backup,3 months,Ivo Brandt\n");
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    for (auto& [supplier, months] : {std::pair{"Clearwater", "6 months"}, {"Tellmark", "4 months"}, {"Polar Data", "3 months"}}) {
+        CHECK(ask(("What is the notice period for " + std::string(supplier) + "?").c_str()) == "strong");
+        CHECK(found["results"][0]["id"] == "Suppliers.csv");
+        CHECK(found["answer"] == months);
+    }
     // A few keywords are no question. They are judged as before.
     CHECK(ask("violet cabinet") == "strong");
     CHECK(!found["results"][0].contains("margin"));

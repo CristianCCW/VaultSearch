@@ -41,6 +41,8 @@ struct Pages {
     uint32_t first = 0, last = 0;
 };
 Pages pagesOf(std::string_view text, const Passage& passage);
+// "Page 3", "Slides 2 to 3" or "Sheet Prices", after the kind of file in the id. Empty without pages.
+std::string placeName(std::string_view id, std::string_view text, const Pages& pages);
 
 std::vector<Passage> splitPassages(const std::string& text, const WordPiece& tok, size_t maxTokens);
 

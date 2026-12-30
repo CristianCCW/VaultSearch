@@ -164,8 +164,8 @@ try {
      await capture('04-cancelled');
      for(let i=0;i<10;i++) renameSync(join(folder,'Controls','Review '+i+'.txt'),join(run,'Review '+i+'.txt'));
      await click('#import-files');
-     await wait('document.querySelector("#file-count").textContent.startsWith("18 indexed")');
-     assert.equal(await js('document.querySelectorAll("#issues li").length'),25);
+     await wait('document.querySelector("#file-count").textContent.startsWith("20 indexed")');
+     assert.equal(await js('document.querySelectorAll("#issues li").length'),27);
      assert.equal(await js('document.querySelector("#library-body").hidden'),true);
      assert(await js('document.querySelector("#query").getBoundingClientRect().top < document.querySelector("#library-toggle").getBoundingClientRect().top'));
      await capture('05-search');
@@ -205,6 +205,11 @@ try {
      assert.equal(await js('[...document.querySelectorAll("#original .page-mark")].map(p=>p.textContent).join()'),'Page 1,Page 2,Page 3');
      await capture('11-pdf');
      await click('#doc-close');
+     await openFile('Suppliers.xlsx');
+     await wait('document.querySelector("#original").textContent.includes("Clearwater: Notice period: 6 months, Owner: Joel Park.")');
+     assert.equal(await js('[...document.querySelectorAll("#original .page-mark")].map(p=>p.textContent).join()'),'Sheet Rooms,Sheet Contracts');
+     await capture('20-sheet');
+     await click('#doc-close');
      renameSync(join(folder,'East','Policy.txt'),join(run,'Moved.txt'));
      await openFile('East/Policy.txt');
      await wait('document.querySelector("#source-state").textContent.includes("Source missing")');
@@ -213,10 +218,10 @@ try {
      writeFileSync(join(folder,'Access','Checklist.txt'),'Fictional induction checklist.');
      await click('#refresh');
      await wait('!document.querySelector("#apply").hidden');
-     assert.match(await js('document.querySelector("#library-status").textContent'),/1 changed · 1 new · 1 missing · 7 skipped · 16 unchanged/);
+     assert.match(await js('document.querySelector("#library-status").textContent'),/1 changed · 1 new · 1 missing · 7 skipped · 18 unchanged/);
      await capture('13-preview');
      await click('#apply');
-     await wait('document.querySelector("#file-count").textContent.startsWith("19 indexed")');
+     await wait('document.querySelector("#file-count").textContent.startsWith("21 indexed")');
      await click('#library-toggle');
      await capture('14-applied');
      renameSync(folder,join(run,'Disconnected'));

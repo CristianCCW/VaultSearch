@@ -39,6 +39,33 @@ def word(path,text):
         z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
         z.writestr('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'+escape(text)+'</w:t></w:r></w:p></w:body></w:document>')
 
+def office(path,main,kind,parts,more=''):
+    """A file of parts: (name, content type, xml). `main` is the part with references rId1, rId2... of `kind` to the others."""
+    types='http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+    head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    rels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">%s</Relationships>'
+    folder,name=main[0].rsplit('/',1)
+    with ZipFile(path,'w',ZIP_DEFLATED) as z:
+        z.writestr('[Content_Types].xml',head+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            +''.join('<Override PartName="/%s" ContentType="application/vnd.openxmlformats-officedocument.%s+xml"/>'%(n,t) for n,t,_ in [main]+parts)+'</Types>')
+        z.writestr('_rels/.rels',head+rels%('<Relationship Id="rId1" Type="%sofficeDocument" Target="%s"/>'%(types,main[0])))
+        z.writestr(folder+'/_rels/'+name+'.rels',head+rels%''.join('<Relationship Id="rId%d" Type="%s%s" Target="%s"/>'%(i,types,kind,n[len(folder)+1:]) for i,(n,_,_) in enumerate(parts,1)))
+        for n,_,xml in [main]+parts: z.writestr(n,head+xml)
+
+def workbook(path,sheets):
+    from html import escape
+    ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    cell=lambda v:'<c><v>%s</v></c>'%v if isinstance(v,(int,float)) else '<c t="inlineStr"><is><t>%s</t></is></c>'%escape(v)
+    office(path,('xl/workbook.xml','spreadsheetml.sheet.main','<workbook %s><sheets>%s</sheets></workbook>'%(ns,''.join('<sheet name="%s" sheetId="%d" r:id="rId%d"/>'%(escape(n),i,i) for i,n in enumerate(sheets,1)))),'worksheet',
+        [('xl/worksheets/sheet%d.xml'%i,'spreadsheetml.worksheet','<worksheet %s><sheetData>%s</sheetData></worksheet>'%(ns,''.join('<row>'+''.join(map(cell,r))+'</row>' for r in rows))) for i,rows in enumerate(sheets.values(),1)])
+
+def slides(path,*texts):
+    """Enough for VaultSearch. PowerPoint would also want a design."""
+    from html import escape
+    ns='xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    office(path,('ppt/presentation.xml','presentationml.presentation.main','<p:presentation %s><p:sldIdLst>%s</p:sldIdLst></p:presentation>'%(ns,''.join('<p:sldId id="%d" r:id="rId%d"/>'%(255+i,i) for i in range(1,len(texts)+1)))),'slide',
+        [('ppt/slides/slide%d.xml'%i,'presentationml.slide','<p:sld %s><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>%s</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>'%(ns,escape(t))) for i,t in enumerate(texts,1)])
+
 def fixture(folder):
     folder.mkdir()
     def put(name, data):
@@ -52,16 +79,18 @@ def fixture(folder):
     put('Evidence.pdf',pages('Example Ridge evidence binder','','Quasar review every six months'))
     put('Scanned.pdf',pdf(True))
     put('Damaged.pdf',b'fictional malformed data')
-    put('Travel.csv','item,total')
+    put('Travel.ods','fictional placeholder')
     put('Logo.png',b'fictional placeholder')
     put('Empty.txt',' \n')
     put('Encoding.txt',b'\xff')
     put('Oversize.txt',b'x'*(16*1024*1024+1))
     word(folder/'Emergency.docx','Marigold recovery drill every October.')
+    workbook(folder/'Suppliers.xlsx',{'Rooms':[['Room','Seats'],['Heron',8],['Osprey',12]],'Contracts':[['Supplier','Notice period','Owner'],['Clearwater','6 months','Joel Park'],['Tellmark','4 months','Mira Lund'],['Redfern','2 months','Ana Silva']]})
+    slides(folder/'Briefing.pptx','Example Ridge briefing','Saffron rehearsal every spring')
     for i in range(12):
         put('Controls/'+['Audit','Backup','Café','Devices','Encryption','Finance','Guests','Hosting','Inventory','Keys','Logs','Media'][i]+'.txt',
             'Example Ridge. Fictional control record %d. Retain evidence for an annual review.'%(i//2))
-    assert sum(p.is_file() for p in folder.rglob('*'))==25
+    assert sum(p.is_file() for p in folder.rglob('*'))==27
 
 def test():
     base=Path(tempfile.mkdtemp(dir=BUILD,prefix='mixed-'))
@@ -75,17 +104,21 @@ def test():
         data=lib('import')
         rows={r['id']:r['state'] for r in data['report']}
         print(Counter(rows.values()))
-        assert len(rows)==25 and len(data['items'])==18,rows
+        assert len(rows)==27 and len(data['items'])==20,rows
         assert rows['Scanned.pdf']=='no extractable text' and rows['Damaged.pdf']=='failed'
         assert rows['Oversize.txt']=='too large' and rows['Logo.png']=='unsupported'
-        for name,term in [('Evidence.pdf','Quasar'),('Emergency.docx','Marigold'),('West/Archive/Quarterly.HTML','Juniper'),('East/Policy.txt','Amber'),('West/Policy.txt','Blue'),('Access/Offboarding.md','four hours')]:
+        paged={'Evidence.pdf':(3,3,'Page 3'),'Briefing.pptx':(2,2,'Slide 2'),'Suppliers.xlsx':(2,2,'Sheet Contracts')}
+        for name,term in [('Evidence.pdf','Quasar'),('Briefing.pptx','Saffron'),('Suppliers.xlsx','Redfern'),('Emergency.docx','Marigold'),('West/Archive/Quarterly.HTML','Juniper'),('East/Policy.txt','Amber'),('West/Policy.txt','Blue'),('Access/Offboarding.md','four hours')]:
             check=lib('verify',name)
             assert term in check['original'] and check['state']=='matched'
-            assert check['original'].count('\f')==(3 if name.endswith('.pdf') else 0)
+            assert check['original'].count('\f')==paged.get(name,[0])[0]
             assert term in req('/api/document',{'id':name})['text']
             hit=req('/api/search',{'query':term})['results']
-            assert [h.get('pages') for h in hit if h['id']==name]==[[3,3] if name.endswith('.pdf') else None],hit
-        print('PASS mixed extraction, duplicate names, 25 outcomes, page of the PDF result')
+            first,last,place=paged.get(name,(None,None,None))
+            assert [(h.get('pages'),h.get('place')) for h in hit if h['id']==name]==[([first,last] if first else None,place)],hit
+        found=req('/api/search',{'query':'What is the notice period for Clearwater?'})
+        assert found['state']=='strong' and found['answer']=='6 months',found
+        print('PASS mixed extraction, duplicate names, 27 outcomes, page, slide and sheet of a result, a value from the right row')
         before=lib('list')['items']
         (folder/'East/Policy.txt').write_bytes(b'Updated policy.')
         (folder/'West/Policy.txt').rename(base/'Moved.txt')
@@ -104,7 +137,7 @@ def test():
         assert lib('list')['items']==before
         (base/'offline').rename(folder)
         applied=lib('apply',token)
-        assert len(applied['items'])==19 and lib('verify','West/Policy.txt')['state']=='missing'
+        assert len(applied['items'])==21 and lib('verify','West/Policy.txt')['state']=='missing'
         assert req('/api/document',{'id':'East/Policy.txt'})['text']=='Updated policy.'
         print('PASS shell guard, read-only preview, stale rejection, disconnect, confirmed refresh and missing retention')
         for i in range(80):

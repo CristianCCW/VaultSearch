@@ -180,13 +180,18 @@ function displayText(id, text) {
   return /\.(md|markdown)$/i.test(id) ? text.replace(/^ {0,3}#{1,6}[ \t]+/gm,"") : text;
 }
 
-// A form feed ends each page of a PDF.
-const pageName = ([first, last]) => first === last ? `Page ${first}` : `Pages ${first}–${last}`;
-function withPages(text, page = 1, isEnd = true) {
+// A form feed ends each page of a PDF, each slide and each sheet. The first line of a sheet is its name.
+function pageNames(id, text) {
+  const parts = text.split("\f");
+  if (/\.xls[xm]$/i.test(id)) return parts.map((p) => "Sheet " + p.trim().split("\n")[0]);
+  return parts.map((_, i) => (/\.ppt[xm]$/i.test(id) ? "Slide " : "Page ") + (i + 1));
+}
+const kindName = (id) => ({ pdf: "PDF", doc: "Word", ppt: "PowerPoint", xls: "Excel" })[id.split(".").pop().toLowerCase().slice(0, 3)] ?? "Indexed copy";
+function withPages(text, names, page = 1, isEnd = true) {
   const parts = text.split("\f"), out = [];
   if (parts.length === 1) return [text];
   parts.forEach((part, i) => {
-    if (i && !(isEnd && i === parts.length - 1 && !part.trim())) out.push(el("span", `Page ${page + i}`, "page-mark"));
+    if (i && !(isEnd && i === parts.length - 1 && !part.trim())) out.push(el("span", names[page + i - 1], "page-mark"));
     out.push(i ? part.replace(/^\n/, "") : part);
   });
   return out;
@@ -205,13 +210,13 @@ function row(hit) {
     open.textContent = "Verify original";
     open.className = "quiet verify-result";
     open.setAttribute("aria-label","Verify original for " + hit.id);
-    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",hit.pages ? "PDF · " + pageName(hit.pages) : /\.pdf$/i.test(hit.id) ? "PDF · Refresh the library for page numbers" : "Indexed copy"));
+    meta.replaceChildren(el("span",folderOf(hit.id)),el("span",kindName(hit.id) + (hit.place ? " · " + hit.place : /\.pdf$/i.test(hit.id) ? " · Refresh the library for page numbers" : "")));
     if (hit.modified) meta.append(el("span","File dated " + localDate(hit.modified)));
   }
   const why = [];
   if (hit.semantic > 0) why.push(`meaning ${percent(hit.semantic)}`);
   if (hit.coverage > 0) why.push(`keywords ${percent(hit.coverage)}`);
-  if (!personal && hit.pages) meta.append(el("span", pageName(hit.pages)));
+  if (!personal && hit.place) meta.append(el("span", hit.place));
   if (!personal) meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) {
@@ -240,7 +245,7 @@ function row(hit) {
   return li;
 }
 
-async function view({ id, passage, pages, answer }) {
+async function view({ id, passage, place, answer }) {
   const mine = latest;
   try {
     const d = await call("/api/document", { id });
@@ -253,16 +258,16 @@ async function view({ id, passage, pages, answer }) {
     const shownPart = (a,b) => personal ? displayText(id,part(a,b)) : part(a,b);
     const match = el("span", undefined, "match"), whole = passage[1] - passage[0] >= bytes.length;
     const page = (at) => part(0, at).split("\f").length;
-    const cut = (a, b, isEnd) => withPages(shownPart(a, b), page(a), isEnd);
+    const names = pageNames(id, d.text), cut = (a, b, isEnd) => withPages(shownPart(a, b), names, page(a), isEnd);
     const inside = (a, b, isEnd) => !answer ? cut(a, b, isEnd)
       : [...cut(a, answer[0], false), el("mark", shownPart(...answer).replaceAll("\f", " "), "answer"), ...cut(answer[1], b, isEnd)];
     match.append(...inside(...passage, false));
-    $("doc-text").replaceChildren(...(d.text.includes("\f") ? [el("span", "Page 1", "page-mark")] : []),
+    $("doc-text").replaceChildren(...(d.text.includes("\f") ? [el("span", names[0], "page-mark")] : []),
       ...(whole ? inside(0, bytes.length, true) : [...cut(0, passage[0], false), match, ...cut(passage[1], bytes.length, true)]));
     if (personal) {
       selected = id;
       $("doc-title").textContent = titleOf(id);
-      $("doc-meta").textContent = folderOf(id) + " · " + id.split("/").pop() + (pages ? " · " + pageName(pages) : "");
+      $("doc-meta").textContent = folderOf(id) + " · " + id.split("/").pop() + (place ? " · " + place : "");
       $("verification").hidden = false;
       checkSource();
     }
@@ -353,7 +358,8 @@ async function checkSource() {
     $("source-state").textContent = notice + " · " + localTime(result.checked) + " · Indexed " + localTime(result.indexed);
     $("open-original").disabled = $("reveal").disabled = !same;
     const original = displayText(id,result.original ?? "No readable original available.");
-    $("original").replaceChildren(...(original.includes("\f") ? [el("span", "Page 1", "page-mark")] : []), ...withPages(original));
+    const names = pageNames(id, original);
+    $("original").replaceChildren(...(original.includes("\f") ? [el("span", names[0], "page-mark")] : []), ...withPages(original, names));
   } catch (e) {
     if (selected === id) $("source-state").textContent = "Could not verify this file. " + e.message;
   } finally { $("check-source").disabled = false; }

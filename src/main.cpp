@@ -29,8 +29,8 @@ Set up a vault (operator):
   vaultsearch user passwd|disable|enable|remove NAME
   vaultsearch policy
   vaultsearch ingest FILE.jsonl...
-  vaultsearch import PATH... --level LEVEL --roles a,b [--deny c,d]    files or folders: PDF, Word (.docx),
-                                           web pages, .txt and .md
+  vaultsearch import PATH... --level LEVEL --roles a,b [--deny c,d]    files or folders: PDF, Word, Excel,
+                                           PowerPoint, CSV, HTML, .txt and .md
   vaultsearch remove DOCUMENT-ID...
   vaultsearch stats
   vaultsearch passphrase                   change the vault passphrase
@@ -201,7 +201,8 @@ void printHits(const std::vector<Hit>& hits, bool weak, bool asJson) {
         for (auto& h : hits)
             out.push_back({{"id", h.id}, {"title", h.title}, {"source", h.source}, {"classification", levelName(h.level)},
                            {"score", h.score}, {"coverage", h.coverage}, {"semantic", h.semantic}, {"summary", h.summary}, {"snippet", h.snippet},
-                           {"pages", h.pages.first ? nlohmann::ordered_json{h.pages.first, h.pages.last} : nlohmann::ordered_json()}});
+                           {"pages", h.pages.first ? nlohmann::ordered_json{h.pages.first, h.pages.last} : nlohmann::ordered_json()},
+                           {"place", h.place}});
         std::cout << plainJson(out.dump(2)) << "\n";
         return;
     }
@@ -210,8 +211,7 @@ void printHits(const std::vector<Hit>& hits, bool weak, bool asJson) {
     size_t n = 0;
     for (auto& h : hits) {
         std::printf("%2zu. %s  [%s]\n", ++n, forTerminal(h.title).c_str(), levelName(h.level));
-        std::string page = h.pages.first ? " | page " + std::to_string(h.pages.first) : "";
-        if (h.pages.last > h.pages.first) page = " | pages " + std::to_string(h.pages.first) + " to " + std::to_string(h.pages.last);
+        const std::string page = h.place.empty() ? "" : " | " + forTerminal(h.place);
         std::printf("    %s%s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(), page.c_str(),
                     forTerminal(h.source).c_str(), h.score, h.coverage, h.semantic);
         if (!h.summary.empty()) std::printf("    In plain words: %s\n", forTerminal(h.summary).c_str());

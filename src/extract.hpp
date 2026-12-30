@@ -1,4 +1,4 @@
-// Reads the text of PDF, Word and web pages. The files are untrusted: everything is
+// Reads the text of PDF, Office files and web pages. The files are untrusted: everything is
 // bounds-checked, and the amount of unpacked data is limited.
 #pragma once
 #include <span>
@@ -11,10 +11,11 @@ namespace vs {
 
 struct Extracted {
     std::string title;  // empty if the file names none
-    std::string text;   // UTF-8, paragraphs separated by line breaks; a form feed ends each page of a PDF
+    std::string text;   // UTF-8, paragraphs separated by line breaks; a form feed ends each page, slide or sheet
 };
 
-// The kinds of file that `extract` reads, by lower-case extension: .txt .md .html .htm .docx .pdf
+// The kinds of file that `extract` reads, by lower-case extension: .txt .md .html .htm .pdf .csv, and .docx .pptx .xlsx
+// with their variants for macros. What such a file hides (sheets, rows, columns, slides, text) is left out.
 bool canExtract(std::string_view extension);
 // Throws Error with a reason fit for the user when a file is damaged, encrypted or without text.
 Extracted extract(std::span<const uint8_t> file, std::string_view extension);

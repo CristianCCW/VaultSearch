@@ -26,6 +26,8 @@ python tools/answers_bench.py test       # downloads 4 MB, takes five minutes
 
 For 381 of the 500 questions with an answer the program names one. 335 of these agree with an annotator (one contains the other).
 
+The test was run again after tables (below) were added, with the same counts.
+
 ### What this does not show
 
 - The model was trained on other SQuAD articles with questions of the same kind. Expect less on your own files.
@@ -45,6 +47,17 @@ The [60 questions about 300 files](personal-reliability.md) were known by now, s
 | Wrong first result shown as a strong match | 6 | 1 |
 | Right result with a needless warning | 1 | 4 |
 | Strong match for a question without an answer (of 20) | 9 | 4 |
+
+## Tables
+
+Language models read sentences better than cells. So each row of a table in Excel, Word, PowerPoint or CSV is stored as one, with the
+names of its columns: `Clearwater: Service: Window cleaning, Notice period: 6 weeks, Owner: Joel Park.`
+
+This form was chosen by trying nine on 17 questions about three invented tables (a price list, contracts, staff; three questions had no
+answer). Plain cells with lines between them gave 2 answers, this form 10, both without a wrong one. In a long table the model still
+took a value from a neighbouring row once. Now, if a question names a row, that row is also read alone, and a value from a row about
+something else no longer counts. That gives 13 of 14 answers from the workbook and all 14 from Word, PowerPoint and CSV, none of them
+wrong. These are the questions it was developed on, so they show that it works, not how often.
 
 ## How it works
 

@@ -585,7 +585,7 @@ private:
                            {"snippet", parts}});
             if (h.read) out.back()["margin"] = std::round(h.margin * 100) / 100;
             if (h.answered()) out.back()["answer"] = {h.answerBegin, h.answerEnd};
-            if (h.pages.first) out.back()["pages"] = {h.pages.first, h.pages.last};
+            if (h.pages.first) out.back()["pages"] = {h.pages.first, h.pages.last}, out.back()["place"] = h.place;
             if (personal()) {
                 out.back()["modified"] = modified(h.id);
                 out.back()["versions"] = versions(h.id);
@@ -597,7 +597,9 @@ private:
         }
         if (!personal()) vault()->audit().append(who->user(), "search",
                               json{{"query", *query}, {"mode", modeName(opt.mode)}, {"results", ids}}.dump());
-        const bool weak = isWeakMatch(hits, match);
+        // A row that the question names, with a value that fits, is a match however little else the two have in common.
+        const bool fits = personal() && !hits.empty() && hits[0].answered() && hits[0].fromRow && reason.empty();
+        const bool weak = !fits && isWeakMatch(hits, match);
         json answer = {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}};
         if (personal()) {
             if (!hits.empty() && hits[0].read && !hits[0].answered() && reason.empty()) reason = "No clear answer stands out in the closest passages.";

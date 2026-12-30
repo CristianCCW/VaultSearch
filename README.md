@@ -51,7 +51,7 @@ Many systems rank everything first and remove forbidden results afterwards. But 
 
 VaultSearch keeps a small index for each access rule. A question only reaches the parts its user may read, and word counts, document counts and lengths are added up over those alone. The tests compare every demo user, and random access rules, with an index that never contained the hidden documents, and require identical bits.
 
-Around that: PDF, Word and web page parsers, tokenizer and transformer inference written for this project, an encrypted vault, users and roles, and an audit log.
+Around that: parsers for PDF, Word, Excel, PowerPoint and web pages, tokenizer and transformer inference written for this project, an encrypted vault, users and roles, and an audit log.
 
 | Read more | |
 | --- | --- |
@@ -62,7 +62,7 @@ Around that: PDF, Word and web page parsers, tokenizer and transformer inference
 
 ## For one person: VaultSearch Desktop
 
-The same engine as a Windows program for a folder of your own files, without console or account. It marks the words that answer your question, names the page in a PDF, shows when versions of a file disagree, and compares each passage with the original on disk. When no passage has the answer it usually says so: on 500 trick questions without one, wrong "strong matches" fell from 405 to 93. [Guide](DESKTOP.md) · [Test](docs/answers.md) · [Every measured failure](docs/personal-reliability.md)
+The same engine as a Windows program for a folder of your own files, without console or account. It marks the words that answer your question, names the page, slide or sheet, shows when versions of a file disagree, and compares each passage with the original on disk. When no passage has the answer it usually says so: on 500 trick questions without one, wrong "strong matches" fell from 405 to 93. [Guide](DESKTOP.md) · [Test](docs/answers.md) · [Every measured failure](docs/personal-reliability.md)
 
 ## Limits
 

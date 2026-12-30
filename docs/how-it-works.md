@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  F["PDF, Word, web pages, text, JSONL"] --> X[Text extraction] --> P[Passages]
+  F["PDF, Office files, web pages, text, JSONL"] --> X[Text extraction] --> P[Passages]
   P --> E[Two language models] --> V
   P --> K[Word analysis] --> V
   V[("Encrypted vault: one index per access rule")] --> A
@@ -13,7 +13,7 @@ flowchart LR
 
 | Part | How it works | Code |
 | --- | --- | --- |
-| File reading | PDF (objects, compressed streams, fonts, page layout), Word and HTML, including the decompression. Damaged, encrypted and scanned files are skipped with a reason | `pdf.cpp`, `extract.cpp` |
+| File reading | PDF (objects, compressed streams, fonts, page layout), Word, Excel, PowerPoint, CSV and HTML, including the decompression. Each row of a table is written with the names of its columns, so that a passage makes sense without the rest. Damaged, encrypted and scanned files are skipped with a reason | `pdf.cpp`, `office.cpp`, `extract.cpp` |
 | Keyword search | Inverted index with BM25, Porter stemming, and identifiers such as `AC-2(1)` kept whole | `text.cpp`, `index.cpp` |
 | Meaning search | Two compact language models, leaf-ir and leaf-mt, averaged. Tokenizer and transformer are implemented from scratch and calculate with whole numbers (AVX-512, AVX2 or portable code, with identical matrix products). An 8-bit scan rules out documents that provably cannot reach the results, and the rest are compared exactly | `embedder.cpp`, `simd.cpp` |
 | Everyday wording | A glossary links the way people talk to the terms documents use: "our files are locked and they want money" also looks for ransomware. It is a plain text file you can extend with your own jargon, without importing anything again | `glossary.cpp`, `models/glossary.txt` |

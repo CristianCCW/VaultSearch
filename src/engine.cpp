@@ -305,6 +305,7 @@ void makeSnippet(const Document& d, const Passage& p, const std::set<std::string
     if (from >= to) from = begin, to = end;
     if (hit.answered()) from = first, to = last;
     hit.pages = pagesOf(d.text, {p.begin + static_cast<uint32_t>(from), p.begin + static_cast<uint32_t>(to)});
+    hit.place = placeName(d.id, d.text, hit.pages);
 }
 
 // What a reader would call the document. A file is known by its path only: "Travel rules" for "HR/Travel_rules.pdf".
@@ -314,6 +315,39 @@ std::string spokenName(const Document& d) {
     if (const auto dot = name.rfind('.'); dot != std::string::npos && dot > 0) name.resize(dot);
     std::replace(name.begin(), name.end(), '_', ' ');
     return name;
+}
+
+// Rows of tables are written "Laptop: Price: $1,200, Delivery: 3 days." (office.cpp). The end of what names the line that
+// begins at `at`, or npos if it is not such a row. `columns` asks for named columns too, which running text hardly has.
+size_t rowName(std::string_view text, size_t at, bool columns) {
+    const std::string_view line = text.substr(at, text.find('\n', at) - at);
+    const size_t colon = line.find(": ");
+    if (colon == 0 || colon > 60 || (columns && line.find(": ", colon + 1) == std::string_view::npos)) return std::string_view::npos;
+    return at + colon;
+}
+
+// The row whose name is in the question, as a range of the text. The longest name wins, and rows of the same name that
+// follow each other belong together.
+std::pair<size_t, size_t> rowAskedFor(std::string_view text, const std::set<std::string>& asked) {
+    std::pair<size_t, size_t> best{0, 0};
+    size_t most = 0;
+    std::string_view bestName;
+    for (size_t at = 0; at < text.size();) {
+        const size_t end = std::min(text.find('\n', at), text.size());
+        if (const size_t colon = rowName(text, at, false); colon != std::string_view::npos) {
+            const std::string_view name = text.substr(at, colon - at);
+            const auto terms = analyze(name);
+            const bool all = !terms.empty() && std::all_of(terms.begin(), terms.end(), [&](const Term& t) { return asked.contains(t.text); });
+            if (all && name == bestName && best.second + 1 == at) best.second = end;
+            else if (all && terms.size() > most) {
+                best = {at, end};
+                bestName = name;
+                most = terms.size();
+            }
+        }
+        at = end + 1;
+    }
+    return best;
 }
 
 }  // namespace
@@ -529,19 +563,44 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         const size_t n = std::min(hits.size(), kRead);
         std::vector<std::string> texts;
         std::vector<size_t> names;
-        for (size_t i = 0; i < n; ++i) {
-            const Document& d = shards[docs[i].shard]->doc(docs[i].doc);
-            const std::string name = spokenName(d) + ". ";
+        // Next to a passage, the row of a table that the question names is read alone: in a long table, the model takes
+        // values from the rows around it.
+        std::vector<std::pair<size_t, size_t>> rows;  // the hit and where the row begins, for texts from n on
+        const auto passage = [&](size_t i) {
+            return std::string_view(shards[docs[i].shard]->doc(docs[i].doc).text).substr(hits[i].begin, hits[i].end - hits[i].begin);
+        };
+        const auto read = [&](size_t i, std::string_view text) {
+            const std::string name = spokenName(shards[docs[i].shard]->doc(docs[i].doc)) + ". ";
             names.push_back(name.size());
-            texts.push_back(name + d.text.substr(hits[i].begin, hits[i].end - hits[i].begin));
-        }
+            texts.push_back(name + std::string(text));
+        };
+        for (size_t i = 0; i < n; ++i) read(i, passage(i));
+        for (size_t i = 0; i < n; ++i)
+            if (const auto [begin, end] = rowAskedFor(passage(i), termSet); end > begin) {
+                rows.emplace_back(i, begin);
+                read(i, passage(i).substr(begin, end - begin));
+            }
         const auto answers = model_->answers()->find(query, texts, names, &pool_);
+        const auto take = [&](Hit& h, size_t text, size_t from) {
+            h.margin = answers[text].margin;
+            h.answerBegin = h.begin + static_cast<uint32_t>(from) + answers[text].begin - static_cast<uint32_t>(names[text]);
+            h.answerEnd = h.begin + static_cast<uint32_t>(from) + answers[text].end - static_cast<uint32_t>(names[text]);
+        };
+        for (size_t i = 0; i < n; ++i) {
+            hits[i].read = true;
+            take(hits[i], i, 0);
+        }
+        for (size_t k = 0; k < rows.size(); ++k) {
+            const auto [i, begin] = rows[k];
+            const std::string_view text = passage(i);
+            const size_t at = hits[i].answerBegin - hits[i].begin, line = text.rfind('\n', at) + 1;  // 0 without one
+            const bool other = hits[i].answerEnd > hits[i].answerBegin && line != begin && rowName(text, line, true) != std::string_view::npos;
+            if (other || answers[n + k].margin > hits[i].margin) take(hits[i], n + k, begin);
+            const size_t from = hits[i].answerBegin - hits[i].begin, to = hits[i].answerEnd - hits[i].begin;
+            hits[i].fromRow = to > from && from >= begin && to <= begin + texts[n + k].size() - names[n + k];
+        }
         for (size_t i = 0; i < n; ++i) {
             Hit& h = hits[i];
-            h.read = true;
-            h.margin = answers[i].margin;
-            h.answerBegin = h.begin + answers[i].begin - static_cast<uint32_t>(names[i]);
-            h.answerEnd = h.begin + answers[i].end - static_cast<uint32_t>(names[i]);
             h.score += kReadWeight * std::clamp(h.margin, 0.0, kReadCap);
             if (h.answered()) makeSnippet(shards[docs[i].shard]->doc(docs[i].doc), {h.begin, h.end}, termSet, h);
         }

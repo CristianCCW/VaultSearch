@@ -7,7 +7,7 @@
 | is signed in with limited rights | read, find, count or infer the existence of documents they may not read, through results, scores, snippets, error messages or document links |
 | is not signed in | use anything but the sign-in page |
 | copies the vault directory | read documents, vectors, users, roles or the audit log without the passphrase |
-| can put a malicious PDF, Word or web page into a folder you import | run code or exhaust memory: the parsers check every bound, limit the size and the number of everything they unpack or keep and are fuzzed with memory checkers |
+| can put a malicious PDF, Office file or web page into a folder you import | run code or exhaust memory: the parsers check every bound, limit the size and the number of everything they unpack or keep and are fuzzed with memory checkers |
 | can modify the vault directory | change a file without detection, bring back an older copy of it or of the whole directory, or edit, reorder, insert or remove audit records |
 | runs a malicious website you visit | make your browser query the local server |
 
@@ -15,7 +15,9 @@
 
 **One decision, enforced by types.** `AccessContext::canRead` is the only access check. An `AccessContext` can only be created by `Policy`, and search code can only reach documents through an `AuthorizedView` built from one. Reading requires clearance at or above the document's level, at least one allowed role, and no denied role. A document without roles is readable by nobody.
 
-**Hidden documents have no influence.** The index is split by access rule, and statistics are computed from the readable parts only. `tests/test_security.cpp` compares each user's results with an index that never contained the hidden documents and requires identical bits. `vaultsearch leaks` repeats that for all demo questions and counts how often a design that filters results afterwards would differ. Plain descriptions share the access rule of their document, and the second look only sees readable documents.
+**Hidden documents have no influence.** The index is split by access rule, and statistics are computed from the readable parts only. `tests/test_security.cpp` compares each user's results with an index that never contained the hidden documents and requires identical bits. Another test does so with 4,000 random access rules. `vaultsearch leaks` repeats that for all demo questions and counts how often a design that filters results afterwards would differ. Plain descriptions share the access rule of their document, and the second look only sees readable documents.
+
+**What a file hides stays hidden.** Everyone who may open a document in VaultSearch sees all of its indexed text. Hidden sheets, rows, columns, slides and text, deleted text under tracked changes, and comments in Office files are therefore left out of an import. Speaker notes, headers and footnotes are not hidden and are included. Macros are never run.
 
 **Rights are current.** Every request re-evaluates the live policy. Revocation, a password change or a removed document takes effect on the next request. If the policy cannot be read, requests fail.
 

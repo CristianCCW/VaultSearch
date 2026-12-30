@@ -28,7 +28,10 @@ Nothing leaves your computer. There is no account, no telemetry and no update ch
 
 ## What it reads
 
-Text, Markdown, HTML, Word (`.docx`) and PDFs that contain text, with subfolders. In a PDF, results name the page. Not scanned pages, Excel, PowerPoint, e-mail or old `.doc` files. English works best.
+PDF, Word, Excel, PowerPoint, CSV, text, Markdown and HTML, with subfolders. Results name the page, slide or sheet. Not scanned pages, e-mail or Office files from before 2007 (`.doc`, `.xls`, `.ppt`). English works best.
+
+- **Tables** are read row by row, with the names of the columns. "What is the notice period for Clearwater?" finds the value in that row. Prices and dates look as they do in Excel, except that dates are written out. Formulas are not calculated: Excel stores the last result, and that is what counts.
+- **Hidden** sheets, rows, columns, slides and text are left out, and so are rows hidden by a filter. Speaker notes, footnotes, headers and footers are read. Comments and the text inside charts and pictures are not.
 
 Limits: 16 MB per file, 2 MB of text per file, 64 MB of new text per import. Tested up to 3,000 files. **File report** lists every file that was skipped, and why.
 

@@ -23,14 +23,14 @@ python tools/package.py                      # the zip, in build-direct/dist
 
 - All tests use invented files in new folders under `build-direct`, and random passphrases. The browser tests use Edge with a separate profile.
 - `--screens` after `browser-gate.mjs` writes pictures of every screen to `build-direct/screens`.
-- `python tools/mixed.py build-direct/Example-Ridge` makes an example library of 25 files, good and bad ones, to try by hand.
+- `python tools/mixed.py build-direct/Example-Ridge` makes an example library of 27 files, good and bad ones, to try by hand.
 - `tools/picker.ps1` (the Windows folder dialog) and `python tools/shell-smoke.py` (Explorer and the default program for a file) open real windows and can leave them open.
 
 ## Where things are
 
 | | |
 | --- | --- |
-| Reading files | `src/extract.cpp`, `src/pdf.cpp` |
+| Reading files | `src/extract.cpp`, `src/office.cpp`, `src/pdf.cpp` |
 | The folder: preview, refresh, verify, versions | `src/personal.cpp` |
 | Naming the answer | `src/engine.cpp`, `src/embedder.cpp`, `src/evidence.cpp` |
 | Page and local server | `web/`, `src/server.cpp` |

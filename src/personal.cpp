@@ -131,7 +131,8 @@ std::string extension(const fs::path& p) {
     return ext == ".markdown" ? ".md" : ext;
 }
 // Raised when a kind of file is read better than before, so that a refresh reads the unchanged ones again.
-int readerOf(const std::string& ext) { return ext == ".pdf" ? 2 : 1; }  // 2: with page numbers
+// 2: PDF with page numbers, Word with tables, notes and headers
+int readerOf(const std::string& ext) { return ext == ".pdf" || ext == ".docx" ? 2 : 1; }
 bool linked(const fs::path& file) {
 #ifdef _WIN32
     auto attributes = GetFileAttributesW(file.c_str());

@@ -169,6 +169,26 @@ public:
         watchWake_.notify_all();
         if (watch_.joinable()) watch_.join();
     }
+    // Reads a changed vault as soon as it changes, so that the next person who searches need not wait for it.
+    void follow() {
+        watch_ = std::thread([this] {
+            std::string seen;
+            std::unique_lock lk(watchMutex_);
+            while (!closing_) {
+                lk.unlock();
+                try {
+                    const auto v = vault();
+                    if (const std::string now = v->policyVersion() + v->indexVersion(); now != seen) {
+                        seen = now;  // tried once; if it cannot be read, the next request says why
+                        (void)snapshot();
+                    }
+                } catch (const std::exception&) {
+                }
+                lk.lock();
+                watchWake_.wait_for(lk, opt_.watchEvery, [&] { return closing_; });
+            }
+        });
+    }
     void onQuit(std::function<void()> stop) {
         std::lock_guard lk(watchMutex_);
         stop_ = std::move(stop);
@@ -785,6 +805,7 @@ static void run(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> mo
     s.set_keep_alive_timeout(1);
     s.new_task_queue = [] { return new httplib::ThreadPool(8, 256); };
     app.routes(s);
+    if (opt.personalRoot.empty()) app.follow();
     // The library would let a second program listen on the same port and take half of the requests.
     s.set_socket_options([](socket_t sock) {
         const int on = 1;

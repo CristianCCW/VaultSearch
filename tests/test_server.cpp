@@ -271,6 +271,39 @@ TEST_CASE("revoked rights and passwords take effect at once") {
     CHECK(json::parse(c.get("/api/me")->body)["user"] == nullptr);
 }
 
+TEST_CASE("reading a changed vault ahead never shows an old state, and survives damage") {
+    ServerOptions opt;
+    opt.watchEvery = std::chrono::milliseconds(1);  // reads ahead nearly all the time
+    Running s(opt);
+    Browser b(s);
+    REQUIRE(b.login("lena.fischer")->status == 200);
+    const auto status = [&] { return b.post("/api/document", {{"id", "MD-ENG-020"}})->status; };
+    Vault other(s.dir, kPass);  // like the command line in another process
+    ThreadPool pool(1);
+    const auto store = [&](bool with) {
+        other.updateIndex(pool, [&](const Index& o) {
+            auto docs = corpus();
+            if (!with) std::erase_if(docs, [](auto& d) { return d.doc.id == "MD-ENG-020"; });
+            return Index::build(std::move(docs), o.dim(), o.modelDigest(), pool);
+        });
+    };
+    for (int i = 0; i < 25; ++i) {
+        store(i % 2 == 1);
+        CHECK(status() == (i % 2 == 1 ? 200 : 404));
+        other.updatePolicy([&](Policy& p) { p.setDisabled("alex.kim", i % 2 == 1); });
+    }
+    store(true);
+    const Bytes good = readFile(s.dir / "index.vault");
+    Bytes bad = good;
+    bad[bad.size() / 2] ^= 1;
+    bad[0] ^= 1;  // another nonce, so that it counts as a change
+    writeFileAtomic(s.dir / "index.vault", bad);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    CHECK(status() == 500);
+    writeFileAtomic(s.dir / "index.vault", good);
+    CHECK(status() == 200);
+}
+
 TEST_CASE("sessions end after a while, and cookies can be limited to HTTPS") {
     ServerOptions opt;
     opt.secureCookie = true;

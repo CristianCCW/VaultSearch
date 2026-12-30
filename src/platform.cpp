@@ -123,10 +123,10 @@ void writeFileAtomic(const fs::path& p, std::span<const uint8_t> data) {
         throw;
     }
 #ifdef _WIN32
-    // A reader that has the target open makes the replace fail briefly; retry.
+    // A reader that has the target open makes the replace fail; retry. Reading a large index takes a while.
     for (int attempt = 0;; ++attempt) {
         if (MoveFileExW(tmp.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) break;
-        if (attempt == 50) {
+        if (attempt == 500) {
             fs::remove(tmp, ec);
             throw Error("cannot replace " + p.string());
         }

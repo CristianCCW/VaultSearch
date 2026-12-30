@@ -126,7 +126,7 @@ The running web server with 57,600 real documents (the FiQA collection, 97,814 p
 | Memory while running, and at most while loading | 720 MB, 1.5 GB |
 | One search, median and 95th percentile | 71 and 89 ms for someone who may read everything, 63 and 80 ms for someone who may read 5% |
 | Eight people at once | 31 searches a second, half of them within 0.25 s |
-| Adding one document | 5.7 s, and the first search after it takes 3.3 s, because the server reads the vault again |
+| Adding one document | 5.7 s. A running server notices within a second and reads the vault again, which takes 3.3 s; who searches just then waits for it |
 
 The index is not what takes the time: keywords and vectors together need 4 to 7 ms. The rest is the language models, above all the second look, which costs about 0.1 s of processor time however large the vault is.
 

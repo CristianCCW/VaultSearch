@@ -1,6 +1,7 @@
 #include "index.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <map>
 #include <unordered_map>
@@ -236,13 +237,27 @@ Shard::Shard(Acl acl, std::vector<EmbeddedDocument> in, size_t dim, ThreadPool& 
         postings_.insert(postings_.end(), p.begin(), p.end());  // already in document order
     }
     termStart_.push_back(postings_.size());
+    slots_.resize(std::bit_ceil(terms_.size() + terms_.size() / 2 + 1));
+    for (uint32_t i = 0; i < terms_.size(); ++i) {
+        size_t at = hash(terms_[i]) & (slots_.size() - 1);
+        while (slots_[at]) at = (at + 1) & (slots_.size() - 1);
+        slots_[at] = i + 1;
+    }
 }
 
-std::span<const Posting> Shard::postings(std::string_view term) const {
-    auto it = std::lower_bound(terms_.begin(), terms_.end(), term);
-    if (it == terms_.end() || *it != term) return {};
-    auto i = static_cast<size_t>(it - terms_.begin());
-    return std::span(postings_).subspan(termStart_[i], termStart_[i + 1] - termStart_[i]);
+std::span<const Posting> Shard::postings(std::string_view term, uint64_t hash) const {
+    for (size_t at = hash & (slots_.size() - 1); slots_[at]; at = (at + 1) & (slots_.size() - 1)) {
+        const uint32_t i = slots_[at] - 1;
+        if (terms_[i] == term) return std::span(postings_).subspan(termStart_[i], termStart_[i + 1] - termStart_[i]);
+    }
+    return {};
+}
+
+size_t Shard::keywordBytes() const {
+    size_t n = postings_.capacity() * sizeof(Posting) + termStart_.capacity() * sizeof(size_t) + slots_.capacity() * sizeof(uint32_t) + terms_.capacity() * sizeof(std::string);
+    for (auto& t : terms_)
+        if (t.capacity() > 15) n += t.capacity() + 1;  // longer ones are stored outside
+    return n;
 }
 
 const Document* Shard::find(std::string_view id) const {
@@ -287,6 +302,14 @@ void Index::addShards(std::vector<EmbeddedDocument> docs, ThreadPool& pool) {
     });
     // Always in the same order, however the index came about.
     std::sort(shards_.begin(), shards_.end(), [](auto& a, auto& b) { return a->acl() < b->acl(); });
+    listRoles();
+}
+
+void Index::listRoles() {
+    std::map<std::string, std::vector<uint32_t>> found;
+    for (uint32_t s = 0; s < shards_.size(); ++s)
+        for (auto& role : shards_[s]->acl().roles) found[role].push_back(s);
+    byRole_.assign(std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
 }
 
 std::shared_ptr<const Index> Index::with(std::vector<EmbeddedDocument> put, const std::set<std::string>& gone,
@@ -319,6 +342,11 @@ std::shared_ptr<const Index> Index::with(std::vector<EmbeddedDocument> put, cons
 size_t Index::docCount() const {
     size_t n = 0;
     for (auto& s : shards_) n += s->docCount();
+    return n;
+}
+size_t Index::keywordBytes() const {
+    size_t n = 0;
+    for (auto& s : shards_) n += s->keywordBytes();
     return n;
 }
 size_t Index::passageCount() const {
@@ -400,8 +428,18 @@ std::shared_ptr<const Index> Index::deserialize(std::span<const uint8_t> data, T
 }
 
 AuthorizedView::AuthorizedView(const Index& index, const AccessContext& who) {
-    for (auto& s : index.shards_) {
-        if (!who.canRead(s->acl())) continue;
+    std::vector<uint32_t> named;
+    const auto add = [&](const std::string& role) {
+        const auto it = std::lower_bound(index.byRole_.begin(), index.byRole_.end(), role, [](auto& a, auto& r) { return a.first < r; });
+        if (it != index.byRole_.end() && it->first == role) named.insert(named.end(), it->second.begin(), it->second.end());
+    };
+    add("*");
+    for (auto& role : who.roles()) add(role);
+    std::sort(named.begin(), named.end());
+    named.erase(std::unique(named.begin(), named.end()), named.end());
+    for (const uint32_t i : named) {
+        auto& s = index.shards_[i];
+        if (!who.canRead(s->acl())) continue;  // the decision; the list above only saves asking about the rest
         shards_.push_back(s);
         docCount_ += s->docCount();
         totalLength_ += s->totalLength();

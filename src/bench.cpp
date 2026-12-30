@@ -48,15 +48,15 @@ struct Corpus {
         for (float& f : v) f /= len;
         return v;
     }
-    std::shared_ptr<const Index> build(size_t n, ThreadPool& pool) {
+    std::shared_ptr<const Index> build(size_t n, ThreadPool& pool, size_t rules = 8) {
         std::vector<EmbeddedDocument> docs(n);
         for (size_t i = 0; i < n; ++i) {
             auto& e = docs[i];
             e.doc.id = "doc-" + std::to_string(i);
             e.doc.title = word() + " " + word();
             for (int w = 0; w < 80; ++w) e.doc.text += word() + " ";
-            // Eight access rules; the benchmark user can read half of them.
-            e.doc.acl = {Level::Internal, {"team" + std::to_string(i % 8)}, {}};
+            // The benchmark user can read half of the access rules.
+            e.doc.acl = {Level::Internal, {"team" + std::to_string(i % rules)}, {}};
             e.passages = {{0, static_cast<uint32_t>(e.doc.text.size())}};
             e.vectors = vector();
         }
@@ -73,10 +73,10 @@ Latency percentiles(std::vector<double> v) {
     return {at(0.50), at(0.95), at(0.99)};
 }
 
-AccessContext reader(size_t teams) {
+AccessContext reader(size_t teams, size_t rules = 8) {
     Policy p(KdfParams{8, 1});
     std::vector<std::string> roles;
-    for (size_t i = 0; i < 8; ++i) {
+    for (size_t i = 0; i < rules; ++i) {
         p.addRole("team" + std::to_string(i));
         if (i < teams) roles.push_back("team" + std::to_string(i));
     }
@@ -85,6 +85,54 @@ AccessContext reader(size_t teams) {
 }
 
 }  // namespace
+
+int runRulesBench(size_t documents, const std::filesystem::path& jsonOut) {
+    const unsigned threads = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
+    ThreadPool builders(std::max(1u, std::thread::hardware_concurrency())), pool(threads);
+    std::printf("%zu documents, evenly spread over the access rules. One person may read half of the rules, another ten of them.\n"
+                "Milliseconds per search, median and 99th percentile, %u threads, %s\n"
+                "1 rule: the usual shared index, which ranks all documents and filters afterwards\n\n", documents, threads, simd::backend());
+    std::printf("  %7s  %8s  %8s  %17s  %17s  %17s\n", "rules", "build s", "words MB", "half: keywords", "half: both", "ten rules: both");
+    nlohmann::ordered_json report = {{"documents", documents}, {"threads", threads}, {"simd", simd::backend()}};
+    for (size_t rules : {size_t{1}, size_t{2}, size_t{10}, size_t{100}, size_t{1000}, size_t{10000}, size_t{100000}}) {
+        if (rules > documents) break;
+        Corpus corpus;  // the same texts, vectors and questions every time
+        const auto start = Clock::now();
+        const auto index = corpus.build(documents, builders, rules);
+        const double seconds = ms(start, Clock::now()) / 1000;
+        SearchEngine engine(nullptr, index, pool);
+        std::vector<std::pair<std::string, std::vector<float>>> queries;
+        for (int i = 0; i < 200; ++i)
+            queries.emplace_back(corpus.word() + " " + corpus.word() + " " + corpus.word() + " " + corpus.word(), corpus.vector());
+        const auto time = [&](const AccessContext& who, Mode mode) {
+            SearchOptions opt;
+            if (rules == 1) opt.limit = 100;  // the usual design ranks everything, then filters the best hundred
+            opt.mode = mode;
+            std::vector<double> v;
+            for (int round = 0; round < 2; ++round) {  // the first one warms up
+                v.clear();
+                for (auto& [text, vec] : queries) {
+                    const auto a = Clock::now();
+                    const AuthorizedView view(*index, who);  // decided anew for each question, as in the server
+                    (void)engine.search(view, text, vec, opt);
+                    v.push_back(ms(a, Clock::now()));
+                }
+            }
+            return percentiles(v);
+        };
+        const AccessContext half = reader(std::max<size_t>(1, rules / 2), rules), few = reader(std::clamp<size_t>(rules / 2, 1, 10), rules);
+        const Latency words = time(half, Mode::Keyword), both = time(half, Mode::Hybrid), ten = time(few, Mode::Hybrid);
+        const double megabytes = static_cast<double>(index->keywordBytes()) / 1e6;
+        std::printf("  %7zu  %8.1f  %8.0f  %8.2f %8.2f  %8.2f %8.2f  %8.2f %8.2f\n", rules, seconds, megabytes, words.p50, words.p99, both.p50,
+                    both.p99, ten.p50, ten.p99);
+        std::fflush(stdout);
+        report["rules"].push_back({{"rules", rules}, {"build_s", seconds}, {"keyword_index_mb", megabytes},
+                                   {"half_keywords_ms", {words.p50, words.p99}}, {"half_both_ms", {both.p50, both.p99}},
+                                   {"ten_rules_both_ms", {ten.p50, ten.p99}}});
+    }
+    if (!jsonOut.empty()) std::ofstream(jsonOut) << report.dump(2) << "\n";
+    return 0;
+}
 
 int runBench(const std::shared_ptr<const Embedder>& model, size_t maxDocs, const std::filesystem::path& jsonOut) {
     const unsigned cores = std::max(1u, std::thread::hardware_concurrency());

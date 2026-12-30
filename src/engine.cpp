@@ -42,6 +42,7 @@ struct QueryTerm {
     bool identifier = false;
     bool rareNumber = false;
     bool rareReference = false;
+    size_t column = 0;  // in PreparedQuery::found
 };
 
 // Every statistic comes from the view, i.e. only from documents this user may read. With
@@ -49,9 +50,25 @@ struct QueryTerm {
 struct PreparedQuery {
     std::vector<QueryTerm> terms;  // those that occur in the view
     double ceiling = 0;            // BM25 limit for a document that contains every query term
+    std::vector<std::span<const Posting>> found;  // for each shard, one after the other for each term
+    size_t columns = 0;
+    std::span<const Posting> postings(size_t shard, const QueryTerm& t) const { return found[shard * columns + t.column]; }
 };
 
-PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
+// Neighbouring shards that are handled together, so that thousands of small ones are not thousands of jobs.
+std::vector<std::pair<size_t, size_t>> bundles(const AuthorizedView& view) {
+    std::vector<std::pair<size_t, size_t>> out;
+    size_t docs = 0;
+    for (size_t s = 0; s < view.shards().size(); ++s) {
+        if (out.empty() || docs >= kBlock || s - out.back().first >= 256) out.push_back({s, s}), docs = 0;
+        out.back().second = s + 1;
+        docs += view.shards()[s]->docCount();
+    }
+    return out;
+}
+
+PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query, const std::vector<std::pair<size_t, size_t>>& parts,
+                           ThreadPool& pool) {
     std::map<std::string, QueryTerm> unique;
     std::vector<Term> found = analyze(query);
     const auto standsAlone = [&](const Term& t) {  // not a part of "SC-13"
@@ -67,10 +84,26 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
         q.text = std::move(t.text);
     }
     PreparedQuery out;
+    out.columns = unique.size();
+    out.found.resize(view.shards().size() * out.columns);
+    std::vector<std::pair<std::string_view, uint64_t>> wanted;
+    for (auto& [text, q] : unique) wanted.emplace_back(text, Shard::hash(text));
+    std::vector<std::vector<size_t>> counts(parts.size());
+    pool.parallelFor(parts.size(), [&](size_t i) {
+        counts[i].resize(out.columns);
+        for (size_t s = parts[i].first; s < parts[i].second; ++s)
+            for (size_t t = 0; t < wanted.size(); ++t) {
+                const auto p = view.shards()[s]->postings(wanted[t].first, wanted[t].second);
+                out.found[s * out.columns + t] = p;
+                counts[i][t] += p.size();
+            }
+    });
     const auto n = static_cast<double>(view.docCount());
+    size_t column = 0;
     for (auto& [text, q] : unique) {
         size_t df = 0;
-        for (auto& s : view.shards()) df += s->postings(text).size();
+        for (auto& c : counts) df += c[column];
+        q.column = column++;
         auto d = static_cast<double>(df);
         q.rareNumber = q.rareNumber && df <= std::max<size_t>(1, view.docCount() / kRareShare);
         q.rareReference = q.identifier && df <= std::max<size_t>(3, view.docCount() / kRareShare) &&
@@ -82,9 +115,9 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
     return out;
 }
 
-void addKeywordScores(const Shard& s, const std::vector<QueryTerm>& terms, double avgLen, std::vector<double>& score) {
-    for (auto& t : terms)
-        for (const Posting& p : s.postings(t.text)) {
+void addKeywordScores(const Shard& s, size_t shard, const PreparedQuery& query, double avgLen, double* score) {
+    for (auto& t : query.terms)
+        for (const Posting& p : query.postings(shard, t)) {
             double tf = p.weight;
             double norm = kK1 * (1 - kB + kB * s.length(p.doc) / avgLen);
             score[p.doc] += t.count * t.idf * tf * (kK1 + 1) / (tf + norm);
@@ -113,8 +146,8 @@ struct Range {
 // Scans the 8-bit vectors, a quarter of the memory traffic of an exact scan. By the
 // Cauchy-Schwarz inequality, a rounding error of length e changes a product with q by at most
 // |q| * e, which gives limits that cannot be wrong. Only documents whose upper limit reaches
-// the results need an exact comparison.
-std::vector<std::vector<Range>> similarityRanges(const AuthorizedView& view, const std::vector<float>& q, ThreadPool& pool) {
+// the results need an exact comparison. The result has an entry for each document, shard after shard.
+std::vector<Range> similarityRanges(const AuthorizedView& view, const std::vector<size_t>& firstDoc, const std::vector<float>& q, ThreadPool& pool) {
     float peak = 0;
     for (float f : q) peak = std::max(peak, std::abs(f));
     // The largest codes for which the integer sum cannot overflow.
@@ -135,20 +168,25 @@ std::vector<std::vector<Range>> similarityRanges(const AuthorizedView& view, con
         size_t shard, begin, end;
     };
     std::vector<Block> blocks;
-    std::vector<std::vector<Range>> ranges;
+    std::vector<size_t> jobs;  // the first block of each
+    std::vector<Range> ranges(firstDoc.back());
+    size_t open = kBlock;  // passages in the last job
     for (size_t s = 0; s < view.shards().size(); ++s) {
         const Shard& sh = *view.shards()[s];
-        ranges.emplace_back(sh.docCount());
         // Cut only between documents, so no two threads write the same entry.
         for (uint32_t d = 0; d < sh.docCount();) {
             size_t b = sh.firstPassage(d);
             uint32_t e = d;
             while (e < sh.docCount() && sh.firstPassage(e) - b < kBlock) ++e;
+            if (open >= kBlock) jobs.push_back(blocks.size()), open = 0;
             blocks.push_back({s, b, sh.firstPassage(e)});
+            open += sh.firstPassage(e) - b;
             d = e;
         }
     }
-    pool.parallelFor(blocks.size(), [&](size_t i) {
+    jobs.push_back(blocks.size());
+    pool.parallelFor(jobs.size() - 1, [&](size_t job) {
+      for (size_t i = jobs[job]; i < jobs[job + 1]; ++i) {
         const Block& k = blocks[i];
         const Shard& sh = *view.shards()[k.shard];
         for (size_t p = k.begin; p < k.end; ++p) {
@@ -156,29 +194,30 @@ std::vector<std::vector<Range>> similarityRanges(const AuthorizedView& view, con
             const double about = step * c.scale * simd::dotI8(sh.codes(p), codes.data(), codes.size());
             const double length = c.scale * 127 * std::sqrt(static_cast<double>(q.size()));  // at least that of the vector
             const double margin = (norm + rest) * c.error + rest * length + kFloatSlack * (1 + norm) * (1 + length);
-            Range& r = ranges[k.shard][sh.passageDoc(p)];
+            Range& r = ranges[firstDoc[k.shard] + sh.passageDoc(p)];
             r.low = std::max(r.low, static_cast<float>(about - margin));
             r.high = std::max(r.high, static_cast<float>(about + margin));
         }
+      }
     });
     return ranges;
 }
 
 // Someone who types "AC-2" wants the document called AC-2, not one that merely cites it.
-void markNamed(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<double>& bonus) {
-    for (auto& t : terms) {
+void markNamed(const Shard& s, size_t shard, const PreparedQuery& query, double* bonus) {
+    for (auto& t : query.terms) {
         if (!t.identifier) continue;
-        for (const Posting& p : s.postings(t.text))
+        for (const Posting& p : query.postings(shard, t))
             for (const Term& w : analyze(s.doc(p.doc).title))
                 if (w.identifier && w.text == t.text) bonus[p.doc] = 1;
     }
 }
 
 // Numbers and references mean little to the language models, so a rare one that matches gets extra weight.
-void markNumbers(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<double>& bonus) {
-    for (auto& t : terms)
+void markNumbers(size_t shard, const PreparedQuery& query, double* bonus) {
+    for (auto& t : query.terms)
         if (t.rareNumber || t.rareReference)
-            for (const Posting& p : s.postings(t.text))
+            for (const Posting& p : query.postings(shard, t))
                 bonus[p.doc] = std::max(bonus[p.doc], t.rareReference ? kReferenceBonus : kNumberBonus);
 }
 
@@ -331,7 +370,10 @@ std::vector<float> SearchEngine::questionVector(const AuthorizedView& view, std:
 std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_view query, const std::vector<float>& vec,
                                       const SearchOptions& opt) const {
     const auto& shards = view.shards();
-    const PreparedQuery prepared = prepareTerms(view, query);
+    const auto parts = bundles(view);
+    std::vector<size_t> firstDoc{0};  // documents are numbered through, shard after shard
+    for (auto& s : shards) firstDoc.push_back(firstDoc.back() + s->docCount());
+    const PreparedQuery prepared = prepareTerms(view, query, parts, pool_);
     const double avgLen = view.averageLength();
     if (!vec.empty() && vec.size() != index_->dim()) throw Error("query vector has the wrong dimension");
 
@@ -352,8 +394,8 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
     };
     // Ranks need every similarity; scores only those that can reach the results.
     const bool skipHopeless = useVectors && !byRank && !opt.exhaustive;
-    std::vector<std::vector<Range>> ranges;
-    if (skipHopeless) ranges = similarityRanges(view, vec, pool_);
+    std::vector<Range> ranges;
+    if (skipHopeless) ranges = similarityRanges(view, firstDoc, vec, pool_);
 
     const auto relevance = [&](float dot) { return model_ ? model_->relevance(dot) : std::max(0.0, static_cast<double>(dot)); };
     // The score is a non-decreasing function of `semantic`, so limits on one give limits on the other.
@@ -365,35 +407,29 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         return r;
     };
 
-    struct Keywords {
-        std::vector<double> score, bonus;
-        std::vector<double> lowest;  // the best guaranteed scores in this shard, at most `limit`
-    };
-    std::vector<Keywords> keywords(shards.size());
-    pool_.parallelFor(shards.size(), [&, &queryTerms = prepared.terms](size_t s) {
-        const Shard& sh = *shards[s];
-        Keywords& k = keywords[s];
-        k.score.assign(sh.docCount(), 0.0);
-        k.bonus.assign(sh.docCount(), 0.0);
-        if (opt.mode != Mode::Semantic) {
-            addKeywordScores(sh, queryTerms, avgLen, k.score);
-            markNamed(sh, queryTerms, k.bonus);
-            if (opt.mode == Mode::Hybrid && !byRank) markNumbers(sh, queryTerms, k.bonus);
-        }
+    std::vector<double> words(firstDoc.back()), bonus(firstDoc.back());
+    std::vector<std::vector<double>> guaranteed(parts.size());  // the best certain scores in each part, at most `limit`
+    pool_.parallelFor(parts.size(), [&](size_t i) {
+        if (opt.mode != Mode::Semantic)
+            for (size_t s = parts[i].first; s < parts[i].second; ++s) {
+                addKeywordScores(*shards[s], s, prepared, avgLen, &words[firstDoc[s]]);
+                markNamed(*shards[s], s, prepared, &bonus[firstDoc[s]]);
+                if (opt.mode == Mode::Hybrid && !byRank) markNumbers(s, prepared, &bonus[firstDoc[s]]);
+            }
         if (!skipHopeless || limit == 0) return;
         std::priority_queue<double, std::vector<double>, std::greater<>> top;
-        for (uint32_t d = 0; d < sh.docCount(); ++d) {
-            const double low = score(k.score[d], relevance(ranges[s][d].low), k.bonus[d]);
+        for (size_t d = firstDoc[parts[i].first]; d < firstDoc[parts[i].second]; ++d) {
+            const double low = score(words[d], relevance(ranges[d].low), bonus[d]);
             if (low == kNoMatch || (top.size() == limit && low <= top.top())) continue;
             if (top.size() == limit) top.pop();
             top.push(low);
         }
-        for (; !top.empty(); top.pop()) k.lowest.push_back(top.top());
+        for (; !top.empty(); top.pop()) guaranteed[i].push_back(top.top());
     });
     double needed = kNoMatch;  // `limit` documents are certain to score at least this
     if (skipHopeless && limit > 0) {
         std::vector<double> lowest;
-        for (auto& k : keywords) lowest.insert(lowest.end(), k.lowest.begin(), k.lowest.end());
+        for (auto& g : guaranteed) lowest.insert(lowest.end(), g.begin(), g.end());
         if (lowest.size() >= limit) {
             const auto nth = lowest.begin() + static_cast<ptrdiff_t>(limit - 1);
             std::nth_element(lowest.begin(), nth, lowest.end(), std::greater<>());
@@ -401,32 +437,28 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         }
     }
 
-    struct Block {
-        uint32_t shard, begin, end;
-    };
-    std::vector<Block> blocks;
-    for (uint32_t s = 0; s < shards.size(); ++s)
-        for (size_t d = 0; d < shards[s]->docCount(); d += kBlock)
-            blocks.push_back({s, static_cast<uint32_t>(d), static_cast<uint32_t>(std::min(d + kBlock, shards[s]->docCount()))});
-    std::vector<std::vector<Scored>> perBlock(blocks.size());
-    pool_.parallelFor(blocks.size(), [&](size_t i) {
-        const auto [s, begin, end] = blocks[i];
-        const Shard& sh = *shards[s];
-        const Keywords& k = keywords[s];
-        for (uint32_t d = begin; d < end; ++d) {
+    const size_t total = firstDoc.back();
+    std::vector<std::vector<Scored>> perBlock((total + kBlock - 1) / kBlock);
+    pool_.parallelFor(perBlock.size(), [&](size_t i) {
+        const size_t end = std::min(total, (i + 1) * kBlock);
+        auto s = static_cast<uint32_t>(std::upper_bound(firstDoc.begin(), firstDoc.end(), i * kBlock) - firstDoc.begin() - 1);
+        for (size_t at = i * kBlock; at < end; ++at) {
+            while (at >= firstDoc[s + 1]) ++s;
+            const Shard& sh = *shards[s];
+            const auto d = static_cast<uint32_t>(at - firstDoc[s]);
             if (skipHopeless) {
-                const double high = score(k.score[d], relevance(ranges[s][d].high), k.bonus[d]);
+                const double high = score(words[at], relevance(ranges[at].high), bonus[at]);
                 if (high == kNoMatch || high < needed) continue;
             }
             Scored r{s, d};
             r.passage = sh.firstPassage(d);
-            r.keyword = k.score[d];
+            r.keyword = words[at];
             if (useVectors) {
                 const Best b = bestPassage(sh, d, vec);
                 r.semantic = relevance(b.cosine);
                 r.passage = b.passage;
             }
-            r.score = score(r.keyword, r.semantic, k.bonus[d]);
+            r.score = score(r.keyword, r.semantic, bonus[at]);
             if (r.score != kNoMatch) perBlock[i].push_back(r);
         }
         if (!byRank) keepBest(perBlock[i]);

@@ -47,7 +47,7 @@ Check it:
   vaultsearch leaks [FILE]                 do hidden documents influence answers? Compares with a usual design
   vaultsearch beir DIR... [--runs DIR] [--min X]    search quality on public benchmarks
   vaultsearch squad FILE [--json FILE]     finding answers in a text, and noticing that there is none
-  vaultsearch bench [--max-docs N] [--json FILE]
+  vaultsearch bench [--rules] [--max-docs N] [--json FILE]       --rules: the cost of many access rules
 
 Options for every command:
   --vault DIR      vault directory (default: ./vault)
@@ -63,7 +63,7 @@ struct Args {
     std::map<std::string, std::string> options;
 
     explicit Args(const std::vector<std::string>& argv) {
-        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--help", "--version"};
+        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--rules", "--help", "--version"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
                                                       "--as",    "--mode",    "--limit",   "--roles", "--clearance",
                                                       "--level", "--display", "--deny",    "--includes", "--max-docs", "--runs", "--min"};
@@ -74,7 +74,7 @@ struct Args {
                 words.push_back(a);
             } else if (a == "--") {
                 raw = true;
-            } else if (kValues.contains(a) || (a == "--json" && !words.empty() && words[0] == "bench")) {
+            } else if (kValues.contains(a) || (a == "--json" && !words.empty() && (words[0] == "bench" || words[0] == "squad"))) {
                 if (i + 1 == argv.size()) throw Error(a + " needs a value");
                 options[a] = argv[++i];
             } else if (kFlags.contains(a)) {
@@ -260,6 +260,8 @@ int run(const Args& a) {
     const size_t usual = cmd == "personal" && cores > 3 ? cores - 2 : cores;
     ThreadPool pool(static_cast<unsigned>(a.number("--threads", usual, 1, 256)));
 
+    if (cmd == "bench" && a.has("--rules"))
+        return runRulesBench(a.number("--max-docs", 100000, 100, 5000000), u8path(a.get("--json")));
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
 

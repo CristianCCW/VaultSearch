@@ -18,6 +18,9 @@ constexpr double kRrfK = 60;
 constexpr double kMinSemantic = 0.05;  // weaker semantic matches are noise
 constexpr double kNumberBonus = 0.15;  // for a rare number from the question, such as "137 million"
 constexpr double kReferenceBonus = 0.3;  // for a rare reference such as "ZX-0412" in the text of a document
+constexpr double kWholeBonus = 0.15;   // for a document that contains every word of a query of at most kFewWords
+constexpr size_t kFewWords = 3;
+constexpr double kPassageWords = 1;    // weight of the question's words, next to its meaning, when choosing a passage
 constexpr size_t kRareShare = 200;     // rare: in at most one of this many documents
 // The second look: a model that reads question and text together can add at most this much,
 // so only documents that close to the best one need it.
@@ -50,6 +53,7 @@ struct QueryTerm {
 struct PreparedQuery {
     std::vector<QueryTerm> terms;  // those that occur in the view
     double ceiling = 0;            // BM25 limit for a document that contains every query term
+    double weight = 0;             // of all words of the query, by how rare each is
     std::vector<std::span<const Posting>> found;  // for each shard, one after the other for each term
     size_t columns = 0;
     std::span<const Posting> postings(size_t shard, const QueryTerm& t) const { return found[shard * columns + t.column]; }
@@ -110,6 +114,7 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query, c
                           std::any_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
         q.idf = std::log(1 + (n - d + 0.5) / (d + 0.5));
         out.ceiling += q.count * q.idf * (kK1 + 1);
+        out.weight += q.idf;
         if (df > 0) out.terms.push_back(std::move(q));
     }
     return out;
@@ -221,6 +226,20 @@ void markNumbers(size_t shard, const PreparedQuery& query, double* bonus) {
                 bonus[p.doc] = std::max(bonus[p.doc], t.rareReference ? kReferenceBonus : kNumberBonus);
 }
 
+// Someone who types only a name wants the documents that contain it, before others that are merely similar in meaning.
+void markWhole(size_t shard, const PreparedQuery& query, double* bonus) {
+    if (query.columns > kFewWords || query.terms.size() < query.columns || query.terms.empty()) return;
+    const auto rarest = std::min_element(query.terms.begin(), query.terms.end(), [](auto& a, auto& b) { return a.idf > b.idf; });
+    for (const Posting& p : query.postings(shard, *rarest)) {
+        const bool all = std::all_of(query.terms.begin(), query.terms.end(), [&](const QueryTerm& t) {
+            const auto list = query.postings(shard, t);
+            const auto at = std::lower_bound(list.begin(), list.end(), p.doc, [](const Posting& a, uint32_t doc) { return a.doc < doc; });
+            return at != list.end() && at->doc == p.doc;
+        });
+        if (all) bonus[p.doc] = std::max(bonus[p.doc], kWholeBonus);
+    }
+}
+
 double share(double keyword, double ceiling) { return ceiling > 0 ? keyword / ceiling : 0; }
 
 double weightedScore(double keyword, double semantic, double keywordCeiling, const SearchOptions& opt) {
@@ -229,6 +248,17 @@ double weightedScore(double keyword, double semantic, double keywordCeiling, con
     // Both parts are on an absolute 0..1 scale. Dividing by the best result instead would
     // turn one shared common word into a "perfect" keyword match.
     return opt.semanticWeight * semantic + (1 - opt.semanticWeight) * share(keyword, keywordCeiling);
+}
+
+// The share of the query's words that a text contains, counted by how rare they are.
+double wordsIn(std::string_view text, const PreparedQuery& query) {
+    std::set<std::string_view> seen;
+    double sum = 0;
+    const std::vector<Term> found = analyze(text);
+    for (const Term& t : found)
+        for (auto& q : query.terms)
+            if (t.text == q.text && seen.insert(q.text).second) sum += q.idf;
+    return query.weight > 0 ? sum / query.weight : 0;
 }
 
 using Order = std::function<bool(const Scored&, const Scored&)>;
@@ -283,7 +313,7 @@ void makeSnippet(const Document& d, const Passage& p, const std::set<std::string
     }
     const std::string lead = begin > 0 ? "… " : "";
     hit.snippet = lead + std::string(text.substr(begin, end - begin)) + (end < text.size() ? " …" : "");
-    std::replace_if(hit.snippet.begin(), hit.snippet.end(), [](char c) { return c == '\n' || c == '\f'; }, ' ');
+    std::replace(hit.snippet.begin(), hit.snippet.end(), '\f', '\n');
     // The page of the answer, of the marked words, or of the whole snippet if there are none.
     size_t from = end, to = begin;
     if (hit.answered() && first < end) {
@@ -363,7 +393,7 @@ const char* modeName(Mode m) { return m == Mode::Hybrid ? "hybrid" : m == Mode::
 bool isWeakMatch(const std::vector<Hit>& hits, const Glossary::Match& match) {
     constexpr double kEnough = 0.19;
     return std::none_of(hits.begin(), hits.end(),
-                        [&](const Hit& h) { return (h.semantic >= kEnough && match.own >= kEnough) || h.coverage >= 0.5; });
+                        [&](const Hit& h) { return (h.semantic >= kEnough && match.own >= kEnough) || h.coverage >= 0.5 || h.words >= 0.999; });
 }
 
 SearchEngine::SearchEngine(std::shared_ptr<const Embedder> model, std::shared_ptr<const Index> index, ThreadPool& pool)
@@ -448,7 +478,10 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
             for (size_t s = parts[i].first; s < parts[i].second; ++s) {
                 addKeywordScores(*shards[s], s, prepared, avgLen, &words[firstDoc[s]]);
                 markNamed(*shards[s], s, prepared, &bonus[firstDoc[s]]);
-                if (opt.mode == Mode::Hybrid && !byRank) markNumbers(s, prepared, &bonus[firstDoc[s]]);
+                if (opt.mode == Mode::Hybrid && !byRank) {
+                    markNumbers(s, prepared, &bonus[firstDoc[s]]);
+                    markWhole(s, prepared, &bonus[firstDoc[s]]);
+                }
             }
         if (!skipHopeless || limit == 0) return;
         std::priority_queue<double, std::vector<double>, std::greater<>> top;
@@ -504,6 +537,32 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         addReciprocalRanks(docs, &Scored::semantic, kMinSemantic, byId);
     }
     keepBest(docs);
+    if (useVectors && opt.mode == Mode::Hybrid && !prepared.terms.empty()) {
+        // Which passage of a document to show, and to look at again. The language models know nothing about rare names and
+        // numbers, so in a long document the words of the question count as well.
+        struct Choice {
+            size_t doc, passage;
+            double score = 0;
+        };
+        std::vector<Choice> choices;
+        for (size_t i = 0; i < docs.size(); ++i) {
+            const Shard& sh = *shards[docs[i].shard];
+            const size_t first = sh.firstPassage(docs[i].doc), end = sh.firstPassage(docs[i].doc + 1);
+            if (docs[i].keyword > 0 && end - first > 1)
+                for (size_t p = first; p < end; ++p)
+                    if (sh.passage(p).end > 0) choices.push_back({i, p});
+        }
+        pool_.parallelFor(choices.size(), [&](size_t i) {
+            Choice& c = choices[i];
+            const Shard& sh = *shards[docs[c.doc].shard];
+            const Passage& p = sh.passage(c.passage);
+            c.score = relevance(simd::dot(vec.data(), sh.vector(c.passage), vec.size())) +
+                      kPassageWords * wordsIn(std::string_view(sh.doc(docs[c.doc].doc).text).substr(p.begin, p.end - p.begin), prepared);
+        });
+        std::vector<double> best(docs.size(), -1);
+        for (auto& c : choices)
+            if (c.score > best[c.doc]) best[c.doc] = c.score, docs[c.doc].passage = c.passage;
+    }
     if (judge) {
         size_t n = 0;
         while (n < std::min(docs.size(), kCandidates) && docs[n].score > docs[0].score - kSecondLook) ++n;
@@ -556,6 +615,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         }
         h.begin = sh.passage(r.passage).begin;
         h.end = sh.passage(r.passage).end;
+        h.words = wordsIn(d.title + "\n" + d.text.substr(h.begin, h.end - h.begin), prepared);
         makeSnippet(d, sh.passage(r.passage), termSet, h);
         hits.push_back(std::move(h));
     }

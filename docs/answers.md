@@ -12,21 +12,22 @@ paragraphs and imported as one library, so the program first has to find the rig
 
 Settings were chosen on half of the articles. The code was committed (383369d) and then run once on the other half:
 
-| 500 questions with an answer, 500 without | Before | Now |
-| --- | ---: | ---: |
-| **Called a strong match although there is no answer** | 405 | **93** |
-| Wrong passage first, called a strong match | 98 | **43** |
-| Right passage first | 382 | **409** |
-| ... and called a strong match | 345 | 346 |
-| Time per question, median | 48 ms | 185 ms |
+| 500 questions with an answer, 500 without | Before | First run | Now |
+| --- | ---: | ---: | ---: |
+| **Called a strong match although there is no answer** | 405 | 93 | **93** |
+| Wrong passage first, called a strong match | 98 | 43 | **36** |
+| Right passage first | 382 | 409 | **438** |
+| ... and called a strong match | 345 | 346 | **369** |
+| Time per question, median | 48 ms | 185 ms | 185 ms |
 
 ```sh
 python tools/answers_bench.py test       # downloads 4 MB, takes five minutes
 ```
 
-For 381 of the 500 questions with an answer the program names one. 335 of these agree with an annotator (one contains the other).
+For 397 of the 500 questions with an answer the program names one. 356 of these agree with an annotator (one contains the other).
 
-The test was run again after tables (below) were added, with the same counts.
+The last column is the same test after the change described under "Names in long files". Its settings were again chosen on the other half,
+but the test itself was no longer new.
 
 ### What this does not show
 
@@ -36,6 +37,27 @@ The test was run again after tables (below) were added, with the same counts.
 - Right answers in other words are often missed: "How long can former employees retain access?" is not recognised in "credentials
   shall be disabled within four hours". Such results stay first, with the note that no clear answer stands out.
 - English only. Yes-or-no questions and plain keywords are judged as before, by similarity and by the kind of fact they need.
+
+## Names in long files
+
+Language models know little about rare names, and a long file has many passages. Whoever typed a name that occurs once got the right file
+and then often a passage without the name, under "No good match". Now the words of the question count too when a passage is chosen, a file
+with every word of a short query comes before files that are merely similar, and a passage with every word is a strong match.
+
+17 whole articles of the test half, about 29,000 characters each, and names that occur in one place:
+
+| Name typed alone | | Before | Now |
+| --- | --- | ---: | ---: |
+| 100 single names | right file first | 85 | **94** |
+| | name visible in the result | 48 | **93** |
+| | strong match | 45 | **100** |
+| 60 first and last names | right file first | 53 | **59** |
+| | name visible in the result | 38 | **58** |
+| | strong match | 30 | **60** |
+
+```sh
+python tools/names_bench.py test
+```
 
 ## On the untidy library
 

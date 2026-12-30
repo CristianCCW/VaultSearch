@@ -131,14 +131,16 @@
   </div>
   <section id="verification" hidden>
     <p id="source-state" role="status"></p>
-    <button id="check-source">Check original again</button>
-    <button id="open-original" class="quiet">Open original</button>
+    <button id="open-original">Open original</button>
+    <button id="reindex" hidden>Reindex</button>
     <button id="reveal" class="quiet">Show in folder</button>
-    <button id="reindex" class="quiet">Reindex</button>
+    <button id="check-source" class="quiet">Check again</button>
     <button id="remove" class="quiet">Remove from index</button>
-    <h3>Text extracted from disk</h3>
-    <pre id="original" tabindex="0"></pre>
-    <h3>Indexed text · may be outdated</h3>
+    <div id="difference" hidden>
+      <h3>The file as it is now</h3>
+      <pre id="original" tabindex="0"></pre>
+      <h3>The indexed copy, outdated</h3>
+    </div>
   </section>
   <div id="doc-text" tabindex="0"></div>
 </dialog>

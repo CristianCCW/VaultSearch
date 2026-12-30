@@ -88,9 +88,21 @@ void Policy::addRole(const std::string& name, std::vector<std::string> inherits)
     roles_[name] = std::move(inherits);
 }
 
+void Policy::unknownRole(const std::string& name) const {
+    std::string known;
+    for (auto& [role, _] : roles_) known += (known.empty() ? "" : ", ") + role;
+    throw Error("unknown role: " + name + " (this vault has: " + known + ")");
+}
+
 void Policy::checkRoles(const std::vector<std::string>& roles) const {
     for (auto& r : roles)
-        if (!roles_.contains(r)) throw Error("unknown role: " + r);
+        if (!roles_.contains(r)) unknownRole(r);
+}
+
+void Policy::checkNewUser(const std::string& name, const std::vector<std::string>& roles) const {
+    if (!isValidName(name)) throw Error("invalid user name \"" + name + "\" (lowercase letters, digits, . _ -)");
+    if (users_.contains(name)) throw Error("user already exists: " + name);
+    checkRoles(roles);
 }
 
 void Policy::setHash(User& u, std::string_view password) {
@@ -106,9 +118,7 @@ void Policy::setHash(User& u, std::string_view password) {
 
 void Policy::addUser(const std::string& name, const std::string& display, std::string_view password, Level clearance,
                      std::vector<std::string> roles) {
-    if (!isValidName(name)) throw Error("invalid user name \"" + name + "\" (lowercase letters, digits, . _ -)");
-    if (users_.contains(name)) throw Error("user already exists: " + name);
-    checkRoles(roles);
+    checkNewUser(name, roles);
     sortUnique(roles);
     User u;
     u.display = display;
@@ -193,7 +203,7 @@ void Policy::validate(const Acl& acl) const {
     if (acl.roles.empty()) throw Error("a document needs at least one role (use \"*\" for every signed-in user)");
     for (auto* list : {&acl.roles, &acl.denyRoles})
         for (auto& r : *list)
-            if (r != "*" && !roles_.contains(r)) throw Error("unknown role: " + r);
+            if (r != "*" && !roles_.contains(r)) unknownRole(r);
 }
 
 std::vector<std::string> Policy::userNames() const {

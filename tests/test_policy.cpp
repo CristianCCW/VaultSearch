@@ -104,6 +104,9 @@ TEST_CASE("bad administrative input is refused") {
     CHECK_THROWS_AS(p.addUser("Bad Name", "", "a long enough password", Level::Public, {}), Error);
     CHECK_THROWS_AS(p.addUser("x", "", "too short", Level::Public, {}), Error);
     CHECK_THROWS_AS(p.addUser("x", "", "a long enough password", Level::Public, {"nosuchrole"}), Error);
+    CHECK_THROWS_WITH(p.checkNewUser("x", {"nosuchrole"}), doctest::Contains("this vault has: auditor, "));
+    CHECK_THROWS_AS(p.checkNewUser("maya.chen", {}), Error);
+    CHECK_NOTHROW(p.checkNewUser("x", {"employee"}));
     CHECK_THROWS_AS(p.addRole("x", {"nosuchrole"}), Error);
     CHECK_THROWS_AS(p.addRole("*"), Error);
     CHECK_THROWS_AS(p.validate({Level::Public, {}, {}}), Error);

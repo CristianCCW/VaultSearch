@@ -41,6 +41,7 @@ struct Hit {
     Pages pages = {};             // of the marked words, in a PDF, slides or a workbook
     std::string place = {};       // the same in words, see placeName
     std::string snippet;
+    double words = 0;             // share of the question's words in the title and this passage, by how rare they are
     std::vector<Highlight> highlights;
     bool read = false;                          // whether an answer was looked for
     uint32_t answerBegin = 0, answerEnd = 0;    // the words that fit the question best, in the document's text

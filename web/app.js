@@ -180,11 +180,10 @@ function displayText(id, text) {
   return /\.(md|markdown)$/i.test(id) ? text.replace(/^ {0,3}#{1,6}[ \t]+/gm,"") : text;
 }
 
-// A form feed ends each page of a PDF, each slide and each sheet. The first line of a sheet is its name.
+// A form feed ends each page of a PDF, each slide and each sheet.
 function pageNames(id, text) {
-  const parts = text.split("\f");
-  if (/\.xls[xm]$/i.test(id)) return parts.map((p) => "Sheet " + p.trim().split("\n")[0]);
-  return parts.map((_, i) => (/\.ppt[xm]$/i.test(id) ? "Slide " : "Page ") + (i + 1));
+  const kind = /\.ppt[xm]$/i.test(id) ? "Slide " : /\.xls[xm]$/i.test(id) ? "Sheet " : "Page ";
+  return text.split("\f").map((_, i) => kind + (i + 1));
 }
 const kindName = (id) => ({ pdf: "PDF", doc: "Word", ppt: "PowerPoint", xls: "Excel" })[id.split(".").pop().toLowerCase().slice(0, 3)] ?? "Indexed copy";
 function withPages(text, names, page = 1, isEnd = true) {
@@ -199,12 +198,29 @@ function withPages(text, names, page = 1, isEnd = true) {
 
 const percent = (x) => Math.round(Math.min(1, x) * 100) + "%";
 
+const sourceOf = (doc) => doc.source === "file import" ? doc.id : doc.source;  // the id of an imported file is its path
+
+// The lines of a snippet as running text. A dot separates headings and rows of a table from what follows.
+function runningText(parts) {
+  const all = parts.map((p) => p.text).join("");
+  let at = 0;
+  return parts.map((p) => {
+    const start = at;
+    at += p.text.length;
+    return { ...p, text: p.text.replace(/\s*\n\s*/g, (gap, i) => {
+      const line = all.slice(all.lastIndexOf("\n", start + i - 1) + 1, start + i).trim();
+      const ends = /[.,;:!?…-]$/.test(line) || !line, next = all.slice(start + i + gap.length);
+      return !ends && (/\n\s*\n/.test(gap) || line.length < 60) && /^[^a-z]/.test(next) ? " · " : " ";
+    }) };
+  });
+}
+
 function row(hit) {
   const li = el("li"), h = el("h2"), open = el("button", hit.title), meta = el("div", undefined, "meta");
   open.type = "button";
   open.addEventListener("click", () => view(hit));
   h.append(open);
-  meta.append(el("span", hit.classification, "level " + hit.classification), el("span", hit.source));
+  meta.append(el("span", hit.classification, "level " + hit.classification), el("span", sourceOf(hit)));
   if (personal) {
     h.textContent = titleOf(hit.id);
     open.textContent = "Verify original";
@@ -219,10 +235,8 @@ function row(hit) {
   if (!personal && hit.place) meta.append(el("span", hit.place));
   if (!personal) meta.append(el("span", why.join(", ")));
   const p = el("p", undefined, "snippet");
-  for (const part of hit.snippet) {
-    const text = personal ? displayText(hit.id,part.text) : part.text;
-    p.append(part.mark ? el("mark", text, part.answer ? "answer" : undefined) : text);
-  }
+  const parts = personal ? hit.snippet.map((part) => ({ ...part, text: displayText(hit.id, part.text) })) : hit.snippet;
+  for (const { text, mark, answer } of runningText(parts)) p.append(mark ? el("mark", text, answer ? "answer" : undefined) : text);
   if (personal) li.append(open);
   li.append(h, meta);
   if (hit.summary) li.append(el("p", "In plain words: " + hit.summary, "summary"));
@@ -251,7 +265,7 @@ async function view({ id, passage, place, answer }) {
     const d = await call("/api/document", { id });
     if (mine !== latest) return;
     $("doc-title").textContent = d.title;
-    $("doc-meta").replaceChildren(el("span", d.classification, "level " + d.classification), `  ${d.source}  ${d.id}`);
+    $("doc-meta").replaceChildren(el("span", d.classification, "level " + d.classification), `  ${sourceOf(d)}` + (sourceOf(d) === d.id ? "" : `  ${d.id}`));
     $("doc-summary").textContent = d.summary ? "In plain words: " + d.summary : "";
     // The passage is given in bytes of UTF-8, JavaScript counts differently.
     const bytes = new TextEncoder().encode(d.text), part = (a, b) => new TextDecoder().decode(bytes.subarray(a, b));
@@ -347,15 +361,19 @@ async function checkSource() {
   const id = selected;
   $("original").textContent = "";
   $("source-state").textContent = "Reading original…";
+  $("difference").hidden = $("reindex").hidden = true;
   $("open-original").disabled = $("reveal").disabled = true;
   $("check-source").disabled = true;
   try {
     const result = await call("/api/library", {action:"verify",id});
     if (id !== selected) return;
     const same = result.state === "matched";
-    const notice = same ? "Matched when checked" : "Source " + result.state + ". Do not rely on this indexed copy.";
+    const notice = same ? "Same as the file on disk" : "Source " + result.state + ". Do not rely on this indexed copy.";
+    $("difference").hidden = same;
+    $("open-original").hidden = $("reveal").hidden = !same;  // the program opens only what it has just checked
+    $("reindex").hidden = same || result.state === "missing";
     $("source-state").className = same ? "verified" : "error";
-    $("source-state").textContent = notice + " · " + localTime(result.checked) + " · Indexed " + localTime(result.indexed);
+    $("source-state").textContent = notice + " · Checked " + localTime(result.checked) + (same ? "" : " · Indexed " + localTime(result.indexed));
     $("open-original").disabled = $("reveal").disabled = !same;
     const original = displayText(id,result.original ?? "No readable original available.");
     const names = pageNames(id, original);
@@ -483,7 +501,7 @@ async function external(action) {
   try { await call("/api/library",{action,id:selected}); }
   catch {
     $("source-state").className = "error";
-    $("source-state").textContent = "Windows could not open this item. Check the original again and check the default app.";
+    $("source-state").textContent = "Windows could not open this item. Check the file again and look at its default app.";
   }
 }
 $("open-original").onclick = () => external("open");

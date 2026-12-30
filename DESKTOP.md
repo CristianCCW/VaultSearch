@@ -16,7 +16,7 @@ Nothing leaves your computer. There is no account, no telemetry and no update ch
 
 - **Likely answer**: these words seem to answer the question. They are marked in the passage. Check it: about one in five questions without an answer still gets a wrong one ([test](docs/answers.md)).
 - **Versions of this file differ**: two versions give different answers. Both are shown, and you decide which one counts.
-- **Strong match**: for keywords and yes-or-no questions. The passage is close to what you typed.
+- **Strong match**: for names, numbers, keywords and yes-or-no questions. The passage contains what you typed or comes close to it.
 - **Related, but may not answer this**: the right topic, but no answer stands out or the passage lacks what you asked for, such as an amount.
 - **No good match**: only the closest files are shown.
 
@@ -24,7 +24,7 @@ Nothing leaves your computer. There is no account, no telemetry and no update ch
 
 ## When files change
 
-**Refresh library** lists what is new, changed or missing, and changes nothing until you confirm. **Check original again** and **Reindex** do the same for one file. Files that disappeared stay searchable until you choose **Remove from index**. That removes the indexed text, never the file.
+**Refresh library** lists what is new, changed or missing, and changes nothing until you confirm. **Check again** and **Reindex** do the same for one file. Files that disappeared stay searchable until you choose **Remove from index**. That removes the indexed text, never the file.
 
 ## What it reads
 

@@ -57,6 +57,8 @@ public:
 
     void addUser(const std::string& name, const std::string& display, std::string_view password, Level clearance,
                  std::vector<std::string> roles);
+    void checkNewUser(const std::string& name, const std::vector<std::string>& roles) const;  // throws what addUser would
+    bool hasUser(const std::string& name) const { return users_.contains(name); }
     void setPassword(const std::string& name, std::string_view password);
     void setAccess(const std::string& name, std::optional<Level> clearance, std::optional<std::vector<std::string>> roles);
     void setDisabled(const std::string& name, bool disabled);
@@ -91,6 +93,7 @@ private:
     };
     AccessContext contextFor(const std::string& name, const User& u) const;
     User& find(const std::string& name);
+    [[noreturn]] void unknownRole(const std::string& name) const;
     void checkRoles(const std::vector<std::string>& roles) const;
     void setHash(User& u, std::string_view password);
 

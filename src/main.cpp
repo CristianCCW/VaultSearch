@@ -215,7 +215,9 @@ void printHits(const std::vector<Hit>& hits, bool weak, bool asJson) {
         std::printf("    %s%s | %s | score %.3f (keywords %.2f, meaning %.2f)\n", forTerminal(h.id).c_str(), page.c_str(),
                     forTerminal(h.source).c_str(), h.score, h.coverage, h.semantic);
         if (!h.summary.empty()) std::printf("    In plain words: %s\n", forTerminal(h.summary).c_str());
-        std::printf("    %s\n\n", forTerminal(h.snippet).c_str());
+        std::string text = forTerminal(h.snippet);
+        std::replace(text.begin(), text.end(), '\n', ' ');
+        std::printf("    %s\n\n", text.c_str());
     }
 }
 
@@ -420,6 +422,7 @@ int run(const Args& a) {
         if (act == "add") {
             Level level = parseLevel(a.need("--clearance"));
             auto roles = list(a.need("--roles"));
+            vault.loadPolicy().checkNewUser(name, roles);  // before someone types a password twice for nothing
             std::string pw = newPassword(name);
             audited("user.add", {{"user", name}, {"clearance", levelName(level)}, {"roles", roles}},
                     [&](Policy& p) { p.addUser(name, a.get("--display", name), pw, level, roles); });
@@ -433,6 +436,7 @@ int run(const Args& a) {
             if (!level && !roles) throw Error("nothing to change: give --clearance or --roles");
             audited("user.set", detail, [&](Policy& p) { p.setAccess(name, level, roles); });
         } else if (act == "passwd") {
+            if (!vault.loadPolicy().hasUser(name)) throw Error("no such user: " + name);
             std::string pw = newPassword(name);
             audited("user.passwd", {{"user", name}}, [&](Policy& p) { p.setPassword(name, pw); });
             wipe(pw);
@@ -456,6 +460,7 @@ int run(const Args& a) {
     } else if (cmd == "import") {
         Acl acl{parseLevel(a.need("--level")), list(a.need("--roles")), list(a.get("--deny"))};
         a.word(1, "file or folder");
+        vault.loadPolicy().validate(acl);  // before reading a large folder for nothing
         std::vector<fs::path> paths;
         for (size_t i = 1; i < a.words.size(); ++i) paths.push_back(u8path(a.words[i]));
         FolderImport files = loadFiles(paths, acl);

@@ -207,7 +207,7 @@ try {
      await click('#doc-close');
      await openFile('Suppliers.xlsx');
      await wait('document.querySelector("#original").textContent.includes("Clearwater: Notice period: 6 months, Owner: Joel Park.")');
-     assert.equal(await js('[...document.querySelectorAll("#original .page-mark")].map(p=>p.textContent).join()'),'Sheet Rooms,Sheet Contracts');
+     assert.equal(await js('[...document.querySelectorAll("#original .page-mark")].map(p=>p.textContent).join()'),'Sheet 1,Sheet 2');
      await capture('20-sheet');
      await click('#doc-close');
      renameSync(join(folder,'East','Policy.txt'),join(run,'Moved.txt'));
@@ -240,11 +240,14 @@ try {
    await wait('document.querySelector("#results li")');
    await wait('document.querySelector("#results li").innerText.includes("four hours")');
    await click('#results li button');
-   await wait('document.querySelector("#source-state").innerText.includes("Matched when checked")');
+   await wait('document.querySelector("#source-state").innerText.includes("Same as the file on disk")');
    assert.equal(await js('document.querySelector("#original").textContent'),original);
    writeFileSync(doc,original.replace('four','eight'));
+   assert.equal(await js('document.querySelector("#difference").hidden && document.querySelector("#reindex").hidden'),true);
    await click('#check-source');
    await wait('document.querySelector("#source-state").innerText.includes("Source changed")');
+   assert.equal(await js('document.querySelector("#difference").hidden || document.querySelector("#reindex").hidden'),false);
+   assert.equal(await js('document.querySelector("#open-original").hidden'),true);
    await click('#reindex');
    await wait('document.querySelector("#results li")?.innerText.includes("eight hours")');
    await click('#results li button');

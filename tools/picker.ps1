@@ -1,86 +1,50 @@
-# Exercise only the batch's own child process, with a new fictional folder.
+# Drives the real Windows folder picker of the windowless program with an invented folder. Opens no browser.
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot)
-$env:TMP=$env:TEMP=(Resolve-Path build-direct).Path
-$folder=Join-Path $env:TEMP ("Picker-"+[guid]::NewGuid().ToString('N').Substring(0,8))
-python tools/mixed.py $folder
-if ($LASTEXITCODE) { throw 'Fixture failed' }
-Add-Type -AssemblyName System.Drawing
+$base=Join-Path (Resolve-Path build-direct).Path ("picker-"+[guid]::NewGuid().ToString('N').Substring(0,8))
+$folder=Join-Path $base 'Chosen folder'
+[void](New-Item -ItemType Directory $folder)
+Set-Content (Join-Path $folder 'Note.txt') 'Invented note.'
 Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public static class PickerWindow {
- [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,IntPtr t);
+using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+public static class Pick {
+ public delegate bool Each(IntPtr h,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumWindows(Each e,IntPtr l);
+ [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p,Each e,IntPtr l);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
+ [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr h);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h,int m,IntPtr w,string l);
  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,int m,IntPtr w,IntPtr l);
- [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint f);
- [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out RECT r);
- public struct RECT { public int l,t,r,b; }
+ static string Class(IntPtr h){var s=new StringBuilder(200);GetClassName(h,s,200);return s.ToString();}
+ public static string Title(IntPtr h){var s=new StringBuilder(300);GetWindowText(h,s,300);return s.ToString();}
+ public static IntPtr Dialog(int pid){IntPtr r=IntPtr.Zero;EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==pid&&IsWindowVisible(h)&&Class(h)=="#32770"){r=h;return false;}return true;},IntPtr.Zero);return r;}
+ public static IntPtr Edit(IntPtr d){IntPtr r=IntPtr.Zero;EnumChildWindows(d,(h,l)=>{if(Class(h)=="Edit"&&GetDlgCtrlID(h)==1152){r=h;return false;}return true;},IntPtr.Zero);return r;}
+ public static IntPtr Ok(IntPtr d){IntPtr r=IntPtr.Zero;EnumChildWindows(d,(h,l)=>{if(Class(h)=="Button"&&GetDlgCtrlID(h)==1){r=h;return false;}return true;},IntPtr.Zero);return r;}
 }
 "@
-$si=[Diagnostics.ProcessStartInfo]::new('cmd.exe','/d /c "Start Personal.bat"')
-$si.WorkingDirectory=$PWD.Path
-$si.UseShellExecute=$false
-$si.CreateNoWindow=$true
-$si.RedirectStandardInput=$si.RedirectStandardOutput=$si.RedirectStandardError=$true
-$batch=[Diagnostics.Process]::Start($si)
-$child=$null
+$si=New-Object Diagnostics.ProcessStartInfo((Resolve-Path 'build-direct\VaultSearch Desktop.exe').Path,'personal')
+$si.WorkingDirectory=$base; $si.UseShellExecute=$false; $si.RedirectStandardOutput=$true
+$si.EnvironmentVariables['VAULTSEARCH_STATE_DIR']=Join-Path $base 'state'
+$app=[Diagnostics.Process]::Start($si)
 try {
-  $deadline=[datetime]::Now.AddSeconds(15)
-  do {
-    Start-Sleep -Milliseconds 350
-    $app=Get-CimInstance Win32_Process -Filter "ParentProcessId = $($batch.Id) AND Name = 'vaultsearch.exe'"
-    if ($app -and $app.ExecutablePath -eq (Resolve-Path build-direct\vaultsearch.exe).Path) {
-      $child=Get-Process -Id $app.ProcessId
-      $h=$child.MainWindowHandle
-      if ($h) { break }
-    }
-  } while ([datetime]::Now -lt $deadline -and !$batch.HasExited)
-  if (!$h) {throw 'Native dialog missing'}
-  Start-Sleep -Seconds 4
-  $edit=[PickerWindow]::FindWindowEx($h,0,'Edit',0)
-  if (!$edit) {throw 'No native path entry'}
-  [void][PickerWindow]::SendMessage($edit,12,0,$folder)
-  Start-Sleep -Milliseconds 500
-  $r=New-Object PickerWindow+RECT
-  [void][PickerWindow]::GetWindowRect($h,[ref]$r)
-  $bitmap=[Drawing.Bitmap]::new(($r.r-$r.l),($r.b-$r.t))
-  $graphics=[Drawing.Graphics]::FromImage($bitmap)
-  $dc=$graphics.GetHdc()
-  $ok=[PickerWindow]::PrintWindow($h,$dc,2)
-  $graphics.ReleaseHdc($dc)
-  $graphics.Dispose()
-  if ($ok) {$bitmap.Save((Join-Path $env:TEMP 'picker.png'),[Drawing.Imaging.ImageFormat]::Png)}
-  $bitmap.Dispose()
-  Write-Output "PASS real Windows picker opened by Start Personal.bat. Entered $folder"
-  [void][PickerWindow]::PostMessage($h,273,1,0)
-  $selection=$batch.StandardError.ReadLineAsync()
-  if (!$selection.Wait(10000) -or $selection.Result -ne ("Selected folder: "+$folder.Replace('\','/'))) {throw "Picker did not return fixture path"}
-  Write-Output 'PASS selected folder matches fixture'
-  $pass=[guid]::NewGuid().ToString('N')
-  $batch.StandardInput.WriteLine($pass)
-  $batch.StandardInput.WriteLine($pass)
-  $batch.StandardInput.Flush()
-  $opened=$false
-  for ($i=0;$i -lt 12;$i++) {
-    $line=$batch.StandardOutput.ReadLineAsync()
-    if (!$line.Wait(12000)) {break}
-    if ($line.Result -like 'Opening personal library*') {$opened=$true;break}
-    if ($line.Result -eq $null) {break}
-  }
-  if (!$opened) {throw 'No first-run server ready message'}
-  $hash=python -c "import hashlib,sys,pathlib; print(hashlib.blake2b(pathlib.Path(sys.argv[1]).resolve().as_posix().encode(),digest_size=32).hexdigest())" $folder
-  if (!(Test-Path "personal-vault\$hash\vault.json")) {throw 'Unexpected vault location'}
-  Write-Output 'PASS expected new vault created after two passphrase inputs, server ready'
-  Start-Sleep -Seconds 4
-  $port=Get-NetTCPConnection -OwningProcess $child.Id -State Listen | Where-Object LocalAddress -eq '127.0.0.1'
-  if (!$port) {throw 'No loopback listener'}
-  $demo=Invoke-RestMethod "http://127.0.0.1:$($port.LocalPort)/api/demo" -NoProxy
-  if (!$demo.personal) {throw 'Wrong mode'}
-  Write-Output 'PASS live personal mode on loopback'
-} finally {
-  if ($child -and !$child.HasExited) {$child.Kill();$child.WaitForExit()}
-  $batch.StandardInput.Close()
-  if (!$batch.WaitForExit(3000)) {$batch.Kill()}
-  if (!$selection -or $selection.IsCompleted) {$batch.StandardError.ReadToEnd()}
-}
+  $d=[IntPtr]::Zero
+  for($i=0;$i -lt 60 -and $d -eq [IntPtr]::Zero;$i++){Start-Sleep -Milliseconds 250;$d=[Pick]::Dialog($app.Id)}
+  if($d -eq [IntPtr]::Zero){throw 'No picker window'}
+  Start-Sleep -Milliseconds 1200
+  Write-Output ('Picker title: '+[Pick]::Title($d))
+  $e=[Pick]::Edit($d); if($e -eq [IntPtr]::Zero){throw 'No folder field'}
+  [void][Pick]::SendMessage($e,12,[IntPtr]::Zero,$folder)
+  $ok=[Pick]::Ok($d); if($ok -eq [IntPtr]::Zero){throw 'No button'}
+  Write-Output ('Button: '+[Pick]::Title($ok))
+  Start-Sleep -Milliseconds 400
+  [void][Pick]::PostMessage($ok,245,[IntPtr]::Zero,[IntPtr]::Zero)
+  $line=$app.StandardOutput.ReadLineAsync()
+  if(!$line.Wait(15000)){throw 'The picker did not close'}
+  if($line.Result -notmatch '^http://127\.0\.0\.1:(\d+)/#personal=[0-9a-f]{64}$'){throw 'Unexpected start'}
+  $me=Invoke-RestMethod "http://127.0.0.1:$($Matches[1])/api/me"
+  if($me.state -ne 'new' -or $me.folder){throw 'Unexpected state'}
+  Write-Output 'PASS real picker, chosen folder accepted, server waits for a passphrase and does not reveal the folder'
+} finally { if(!$app.HasExited){$app.Kill();$app.WaitForExit()} }

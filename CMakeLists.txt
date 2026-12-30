@@ -67,6 +67,18 @@ endif()
 
 add_executable(vaultsearch src/main.cpp)
 target_link_libraries(vaultsearch PRIVATE vault_core)
+if(WIN32)  # the same program without a console window; opens the folder picker and the browser
+  enable_language(RC)
+  add_executable(vaultsearch_desktop WIN32 src/main.cpp packaging/desktop.rc)
+  target_link_libraries(vaultsearch_desktop PRIVATE vault_core uuid)
+  string(REPLACE "." "," VS_NUMBERS "${PROJECT_VERSION}.0")
+  set_source_files_properties(packaging/desktop.rc PROPERTIES COMPILE_DEFINITIONS "VS_NUMBERS=${VS_NUMBERS};VS_TEXT=\"${PROJECT_VERSION}\"")
+  target_compile_definitions(vaultsearch_desktop PRIVATE VS_DESKTOP VS_VERSION="${PROJECT_VERSION}")
+  set_target_properties(vaultsearch_desktop PROPERTIES OUTPUT_NAME "VaultSearch Desktop")
+  if(MSVC)
+    target_link_options(vaultsearch_desktop PRIVATE /ENTRY:mainCRTStartup)
+  endif()
+endif()
 target_compile_definitions(vaultsearch PRIVATE VS_VERSION="${PROJECT_VERSION}")
 
 include(CTest)

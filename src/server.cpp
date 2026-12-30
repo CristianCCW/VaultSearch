@@ -293,7 +293,7 @@ private:
             }
             if (sessions_.used() && isOpen() && !sessions_.any())
                 if (std::unique_lock busy(libraryMutex_, std::try_to_lock); busy) lock();
-            watchWake_.wait_until(lk, std::min(quitAt_, now + 1s));
+            watchWake_.wait_until(lk, std::min(quitAt_, now + opt_.watchEvery));
         }
     }
 
@@ -322,6 +322,10 @@ private:
             return fail(r, 401, "That passphrase does not open this library.");
         }
         throttle_.succeeded("personal");
+        // The session comes first: an open library without one looks unattended, and watch() would lock it again.
+        const auto who = PersonalLibrary::reader();
+        std::string fresh;
+        if (!user(q)) fresh = sessions_.create(who);
         if (!isOpen()) {
             {
                 std::lock_guard guard(vaultMutex_);
@@ -331,11 +335,11 @@ private:
                 (void)snapshot();
             } catch (const std::exception&) {
                 lock();
+                if (!fresh.empty()) sessions_.drop(fresh);
                 return fail(r, 409, "This library cannot be opened. Its index is damaged or was replaced by an older copy.");
             }
         }
-        const auto who = PersonalLibrary::reader();
-        if (!user(q)) r.set_header("Set-Cookie", cookie(sessions_.create(who), static_cast<long>(opt_.sessionLimit.count())));
+        if (!fresh.empty()) r.set_header("Set-Cookie", cookie(fresh, static_cast<long>(opt_.sessionLimit.count())));
         send(r, describe(who));
     }
 

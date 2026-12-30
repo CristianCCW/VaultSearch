@@ -53,6 +53,11 @@ def compile_one(f):
 with ThreadPoolExecutor(8) as pool:
     list(pool.map(compile_one,common+['src/main.cpp','desktop']+tests))
 for name,files in [('vaultsearch',['src/main.cpp']),('vault_tests',tests)]:
-    run(['g++','-static','-pthread','-o',str(out/(name+'.exe'))]+[str(obj(f)) for f in common+files]+['-lbcrypt','-lws2_32','-lshell32','-lole32'])
-run(['g++','-static','-pthread','-mwindows','-o',str(out/'VaultSearch Desktop.exe')]+[str(obj(f)) for f in common]+[str(out/'desktop.o')]+['-lbcrypt','-lws2_32','-lshell32','-lole32'])
+    run(['g++','-static','-pthread','-o',str(out/(name+'.exe'))]+[str(obj(f)) for f in common+files]+['-lbcrypt','-lws2_32','-lshell32','-lole32','-luuid'])
+res=out/'desktop.res.o'
+# The compiler path must not contain spaces for windres, so the resource is compiled from its own folder.
+cmd=['windres','-O','coff','-DVS_NUMBERS='+version.replace('.',',')+',0','-DVS_TEXT=\\"'+version+'\\"','desktop.rc',str(res.resolve())]
+print(sp.list2cmdline(cmd),flush=True)
+sp.run(cmd,check=True,cwd='packaging')
+run(['g++','-static','-pthread','-mwindows','-o',str(out/'VaultSearch Desktop.exe')]+[str(obj(f)) for f in common]+[str(out/'desktop.o'),str(res)]+['-lbcrypt','-lws2_32','-lshell32','-lole32','-luuid'])
 print('Direct MinGW build complete:', version)

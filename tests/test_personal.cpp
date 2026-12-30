@@ -185,6 +185,18 @@ TEST_CASE("an unattended personal library locks itself, and later the process en
     for (int i = 0; i < 120 && !s.ended; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
     CHECK(s.ended);
 }
+TEST_CASE("a library that was just unlocked is not taken for an unattended one") {
+    ServerOptions opt;
+    opt.watchEvery = std::chrono::milliseconds(0);  // looks all the time, so any gap would show
+    Local s(opt, true);
+    int open = 0;
+    for (int i = 0; i < 40; ++i) {
+        REQUIRE(s.unlock(kPass) == 200);
+        open += s.me()["state"] == "open";
+        s.post("/api/personal/lock", nlohmann::json::object());
+    }
+    CHECK(open == 40);
+}
 TEST_CASE("quit ends the process, but not for a stranger") {
     Local s({}, true);
     REQUIRE(s.unlock(kPass) == 200);

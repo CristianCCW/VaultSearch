@@ -17,6 +17,19 @@ The plain descriptions (`summary` fields, `data/nist/summaries.txt`) were writte
 The benchmarks fetched by `tools/fetch_beir.py` are not included; they have their own licences.
 `src/pdf_tables.inc` lists glyph names and encodings from the PDF standard and the Adobe Glyph List
 (terms in `Adobe-Glyph-List.txt`), taken from pdfminer.six (MIT).
+`src/unicode_tables.inc` is derived from the Unicode Character Database 15.1 (terms in `Unicode-3.0.txt`).
+
+The Windows desktop package is built with MinGW-w64 GCC 13.2 and contains parts of its runtime:
+
+| Component | Licence | Text |
+| --- | --- | --- |
+| libstdc++ and libgcc | GPL-3.0 with the GCC Runtime Library Exception, which permits this use under any terms | `runtime/GCC-runtime-exception.txt`, `runtime/GPL-3.0.txt` |
+| MinGW-w64 runtime | mixed permissive and public domain | `runtime/mingw-w64-runtime.txt` |
+| winpthreads | MIT and BSD-3-Clause | `runtime/winpthreads.txt` |
+
+It needs no Microsoft redistributable. The models carry the licence that their publishers state. What they were
+trained on, for example the MS MARCO collection, has terms of its own, which this project has not had reviewed.
+
 NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`; the libraries' own licences lie in the `third_party` folders, also in the packages.
 The records in `data/internal` are invented for this demonstration. Any resemblance to real
 people or companies is coincidental.

@@ -1,0 +1,2360 @@
+[
+ {
+  "version": "before",
+  "exe": "b3dbe507cb3429d70d7b1153c0e9c305679f5ff7b88e60fb79d14767259d4c6c",
+  "key": "b963ed4081b033b918f9db7990d8a8f186c1332fab04b8af068889a5dcfe8c8d",
+  "rows": [
+   {
+    "question": "How many days before Orchid shredding pickup?",
+    "source": "Case 01/Notes.txt",
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 4.pdf",
+     "Shared/Old/untitled 2.html",
+     "Inbox/DOC_00006.md",
+     "Inbox/DOC_00005.txt",
+     "Shared/misc-1.md",
+     "Shared/DOC_00104.pdf",
+     "Inbox/Copy of file 3.docx",
+     "Procedures/Plant watering v3 FINAL.pdf",
+     "Procedures/Holiday cover.pdf"
+    ],
+    "state": "strong",
+    "ms": 19.1,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who approves Orchid shredding?",
+    "source": "Case 01/Notes.txt",
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 2.html",
+     "Shared/Old/untitled 4.pdf",
+     "Inbox/DOC_00006.md",
+     "Inbox/Copy of file 3.docx",
+     "Shared/misc-1.md",
+     "Handbooks/untitled 141.md",
+     "Inbox/DOC_00005.txt",
+     "Handbooks/scan0149.pdf"
+    ],
+    "state": "strong",
+    "ms": 21.5,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much does Orchid shredding cost per bin?",
+    "source": null,
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 2.html",
+     "Inbox/Copy of file 3.docx",
+     "Shared/misc-1.md",
+     "Shared/Old/untitled 4.pdf",
+     "Shared/New Document (34).pdf",
+     "Shared/untitled 119.pdf",
+     "Procedures/Window cleaning (copy).docx",
+     "Shared/Old/misc-64.pdf",
+     "Shared/notes 63.docx"
+    ],
+    "state": "strong",
+    "ms": 52.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor installs Delta fencing?",
+    "source": "Case 02/Notes.txt",
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Team/Drafts/Copy of file 7.html",
+     "Shared/temp 11.md",
+     "Team/Drafts/DOC_00012.html",
+     "Inbox/untitled 9.pdf",
+     "Shared/Old/Copy of file 10.txt",
+     "Handbooks/scan0156.md",
+     "Shared/notes 38.docx",
+     "Case 02/Notes.txt",
+     "Handbooks/scan0136.md"
+    ],
+    "state": "strong",
+    "ms": 56.5,
+    "rank": 9,
+    "supported": false
+   },
+   {
+    "question": "When is the Delta fencing inspection?",
+    "source": "Case 02/Notes.txt",
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Shared/Old/Copy of file 10.txt",
+     "Team/Drafts/DOC_00012.html",
+     "Case 02/Notes.txt",
+     "Inbox/untitled 9.pdf",
+     "Shared/temp 11.md",
+     "Handbooks/scan0136.md",
+     "Procedures/Lift inspections (copy).txt",
+     "Team/Drafts/Copy of file 7.html",
+     "Case 10/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 64.4,
+    "rank": 4,
+    "supported": false
+   },
+   {
+    "question": "Who at our office signs off on Delta fencing?",
+    "source": null,
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Case 02/Notes.txt",
+     "Shared/temp 11.md",
+     "Team/Drafts/DOC_00012.html",
+     "Inbox/misc-164.pdf",
+     "Shared/New Document (46).md",
+     "Shared/Old/Copy of file 10.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 194.pdf",
+     "Team/Drafts/Copy of file 7.html"
+    ],
+    "state": "strong",
+    "ms": 48.7,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much is the Harbor lighting deposit?",
+    "source": "Case 03/Notes.txt",
+    "ids": [
+     "Case 03/Notes.txt",
+     "Inbox/DOC_00014.pdf",
+     "Shared/Old/untitled 16.md",
+     "Team/Drafts/scan0017.html",
+     "Shared/Old/DOC_00013.docx",
+     "Shared/misc-18.docx",
+     "Shared/Copy of file 28.docx",
+     "Team/Drafts/scan0052.html",
+     "Inbox/New Document (15).txt",
+     "Team/Drafts/scan0050.txt"
+    ],
+    "state": "strong",
+    "ms": 18.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who manages Harbor lighting?",
+    "source": "Case 03/Notes.txt",
+    "ids": [
+     "Case 03/Notes.txt",
+     "Shared/misc-18.docx",
+     "Shared/Old/untitled 16.md",
+     "Inbox/DOC_00014.pdf",
+     "Team/Drafts/scan0017.html",
+     "Inbox/DOC_00102.html",
+     "Shared/Old/DOC_00013.docx",
+     "Shared/Copy of file 28.docx",
+     "Procedures/Holiday cover v3 FINAL.pdf",
+     "Inbox/New Document (15).txt"
+    ],
+    "state": "strong",
+    "ms": 28.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many fixtures are covered by the Harbor lighting deposit?",
+    "source": null,
+    "ids": [
+     "Case 03/Notes.txt",
+     "Shared/misc-18.docx",
+     "Inbox/DOC_00014.pdf",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/scan0017.html",
+     "Shared/Old/untitled 16.md",
+     "Shared/Copy of file 28.docx",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Shared/Old/DOC_00013.docx"
+    ],
+    "state": "strong",
+    "ms": 30.1,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When do Summit badges expire?",
+    "source": "Case 04/Notes.txt",
+    "ids": [
+     "Case 04/Notes.txt",
+     "Shared/notes 19.pdf",
+     "Inbox/notes 22.html",
+     "Team/Drafts/misc-23.docx",
+     "Shared/New Document (24).pdf",
+     "Team/Drafts/New Document (21).md",
+     "Team/Drafts/misc-20.txt",
+     "Inbox/misc-49.pdf",
+     "Team/Drafts/temp 56.md",
+     "Case 02/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 44.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many spare Summit badges are allowed?",
+    "source": "Case 04/Notes.txt",
+    "ids": [
+     "Case 04/Notes.txt",
+     "Team/Drafts/misc-23.docx",
+     "Team/Drafts/New Document (21).md",
+     "Shared/notes 19.pdf",
+     "Shared/New Document (24).pdf",
+     "Team/Drafts/misc-20.txt",
+     "Inbox/notes 22.html",
+     "Case 09/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 23.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which vendor prints Summit badges?",
+    "source": null,
+    "ids": [
+     "Shared/New Document (24).pdf",
+     "Case 04/Notes.txt",
+     "Team/Drafts/New Document (21).md",
+     "Shared/notes 19.pdf",
+     "Inbox/notes 22.html",
+     "Shared/Old/untitled 60.txt",
+     "Team/Drafts/misc-23.docx",
+     "Shared/misc-54.pdf",
+     "Shared/Old/misc-68.docx",
+     "Shared/Old/DOC_00074.pdf"
+    ],
+    "state": "strong",
+    "ms": 20.3,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who handles Willow catering complaints?",
+    "source": "Case 05/Notes.txt",
+    "ids": [
+     "Case 05/Notes.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 30.txt",
+     "Inbox/misc-29.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/New Document (27).html",
+     "Shared/notes 26.md",
+     "Inbox/DOC_00162.html",
+     "Case 04/Notes.txt",
+     "Procedures/Expense claims.pdf"
+    ],
+    "state": "strong",
+    "ms": 22.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which company supplies Willow catering?",
+    "source": "Case 05/Notes.txt",
+    "ids": [
+     "Case 05/Notes.txt",
+     "Inbox/notes 25.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 30.txt",
+     "Inbox/misc-29.pdf",
+     "Shared/New Document (27).html",
+     "Shared/notes 26.md",
+     "Inbox/untitled 81.md"
+    ],
+    "state": "strong",
+    "ms": 19.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When does the Willow catering agreement end?",
+    "source": null,
+    "ids": [
+     "Case 05/Notes.txt",
+     "Shared/notes 30.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 26.md",
+     "Inbox/misc-29.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/New Document (27).html",
+     "Team/Drafts/DOC_00032.html",
+     "Case 08/Notes.txt",
+     "Team/Drafts/New Document (91).md"
+    ],
+    "state": "strong",
+    "ms": 37.2,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How often does Opal calibration take place?",
+    "source": "Case 06/Notes.txt",
+    "ids": [
+     "Case 06/Notes.txt",
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00036.md",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/misc-35.txt",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx"
+    ],
+    "state": "strong",
+    "ms": 43.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the Opal calibration fee?",
+    "source": "Case 06/Notes.txt",
+    "ids": [
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00036.md",
+     "Case 06/Notes.txt",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Case 03/Notes.txt",
+     "Procedures/Expense claims (copy).pdf"
+    ],
+    "state": "strong",
+    "ms": 58.7,
+    "rank": 3,
+    "supported": false
+   },
+   {
+    "question": "Which vendor performs Opal calibration?",
+    "source": null,
+    "ids": [
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx",
+     "Case 06/Notes.txt",
+     "Team/Drafts/DOC_00036.md",
+     "Shared/misc-35.txt",
+     "Shared/Old/DOC_00065.txt"
+    ],
+    "state": "strong",
+    "ms": 62.6,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor provides Cedar transport?",
+    "source": "Case 07/Notes.txt",
+    "ids": [
+     "Case 07/Notes.txt",
+     "Shared/notes 38.docx",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 39.pdf",
+     "Team/Drafts/DOC_00040.txt",
+     "Inbox/untitled 81.md",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 34.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is the Cedar transport surcharge?",
+    "source": "Case 07/Notes.txt",
+    "ids": [
+     "Case 07/Notes.txt",
+     "Shared/notes 38.docx",
+     "Team/Drafts/DOC_00040.txt",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 39.pdf",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Procedures/Courier bookings v2.docx",
+     "Procedures/Visitor parking v2.txt",
+     "Procedures/Courier bookings (copy).docx"
+    ],
+    "state": "strong",
+    "ms": 17.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What date is the Cedar transport renewal?",
+    "source": null,
+    "ids": [
+     "Case 07/Notes.txt",
+     "Team/Drafts/DOC_00040.txt",
+     "Shared/notes 38.docx",
+     "Shared/Old/untitled 39.pdf",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 75.txt",
+     "Case 10/Notes.txt",
+     "Inbox/New Document (97).html"
+    ],
+    "state": "strong",
+    "ms": 21.9,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When does the Falcon nursery reopen?",
+    "source": "Case 08/Notes.txt",
+    "ids": [
+     "Case 08/Notes.txt",
+     "Team/Drafts/misc-48.docx",
+     "Shared/Old/misc-45.txt",
+     "Shared/New Document (46).md",
+     "Team/Drafts/scan0043.docx",
+     "Team/Drafts/notes 44.pdf",
+     "Shared/Old/New Document (47).html",
+     "Shared/notes 30.txt",
+     "Case 19/Notes.txt",
+     "Inbox/temp 112.html"
+    ],
+    "state": "strong",
+    "ms": 23.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who coordinates the Falcon nursery?",
+    "source": "Case 08/Notes.txt",
+    "ids": [
+     "Case 08/Notes.txt",
+     "Shared/New Document (46).md",
+     "Shared/Old/misc-45.txt",
+     "Team/Drafts/misc-48.docx",
+     "Team/Drafts/scan0043.docx",
+     "Shared/Old/New Document (47).html",
+     "Team/Drafts/notes 44.pdf",
+     "Procedures/Visitor parking.txt"
+    ],
+    "state": "strong",
+    "ms": 11.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many children can the Falcon nursery accept?",
+    "source": null,
+    "ids": [
+     "Case 08/Notes.txt",
+     "Team/Drafts/misc-48.docx",
+     "Shared/New Document (46).md",
+     "Shared/Old/misc-45.txt",
+     "Shared/Old/New Document (47).html",
+     "Team/Drafts/notes 44.pdf",
+     "Team/Drafts/scan0043.docx"
+    ],
+    "state": "strong",
+    "ms": 27.2,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How many Beacon radios go in a kit?",
+    "source": "Case 09/Notes.txt",
+    "ids": [
+     "Case 09/Notes.txt",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Team/Drafts/scan0051.md",
+     "Inbox/misc-49.pdf",
+     "Shared/misc-54.pdf",
+     "Shared/DOC_00053.docx",
+     "Case 15/Notes.txt",
+     "Shared/notes 87.html",
+     "Inbox/DOC_00085.txt"
+    ],
+    "state": "strong",
+    "ms": 30.1,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which supplier provides Beacon radios?",
+    "source": "Case 09/Notes.txt",
+    "ids": [
+     "Case 09/Notes.txt",
+     "Shared/DOC_00053.docx",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Inbox/misc-49.pdf",
+     "Shared/misc-54.pdf",
+     "Team/Drafts/scan0051.md",
+     "Shared/notes 87.html",
+     "Inbox/DOC_00085.txt",
+     "Case 15/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 18.6,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the price of a Beacon radio kit?",
+    "source": null,
+    "ids": [
+     "Case 09/Notes.txt",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Shared/misc-54.pdf",
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Inbox/misc-49.pdf",
+     "Team/Drafts/scan0051.md",
+     "Team/Drafts/scan0017.html",
+     "Shared/DOC_00053.docx"
+    ],
+    "state": "strong",
+    "ms": 14.8,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much does a River permit cost?",
+    "source": "Case 10/Notes.txt",
+    "ids": [
+     "Case 10/Notes.txt",
+     "Shared/Old/untitled 60.txt",
+     "Shared/untitled 57.html",
+     "Inbox/scan0059.pdf",
+     "Shared/Old/Copy of file 55.txt",
+     "Procedures/Water testing.pdf",
+     "Team/Drafts/temp 56.md",
+     "Inbox/temp 62.html",
+     "Inbox/Copy of file 58.docx",
+     "Procedures/Water testing (copy).pdf"
+    ],
+    "state": "strong",
+    "ms": 40.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When can River permits first be used?",
+    "source": "Case 10/Notes.txt",
+    "ids": [
+     "Case 10/Notes.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 58.docx",
+     "Shared/Old/untitled 60.txt",
+     "Inbox/scan0059.pdf",
+     "Shared/untitled 57.html",
+     "Shared/Old/Copy of file 55.txt",
+     "Procedures/Water testing.pdf"
+    ],
+    "state": "strong",
+    "ms": 29.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who approves River permits?",
+    "source": null,
+    "ids": [
+     "Case 10/Notes.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 58.docx",
+     "Handbooks/scan0156.md",
+     "Shared/Old/untitled 60.txt",
+     "Shared/Old/Copy of file 55.txt",
+     "Handbooks/notes 145.txt",
+     "Handbooks/Copy of file 151.md",
+     "Inbox/scan0059.pdf",
+     "Handbooks/untitled 131.md"
+    ],
+    "state": "strong",
+    "ms": 17.4,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who reviews Lagoon sampling results?",
+    "source": "Case 11/Notes.txt",
+    "ids": [
+     "Case 11/Notes.txt",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/temp 62.html",
+     "Inbox/New Document (66).md",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v2.pdf",
+     "Shared/Old/DOC_00065.txt",
+     "Procedures/Water testing (copy).pdf",
+     "Procedures/Water testing v3 FINAL.pdf",
+     "Shared/scan0061.md"
+    ],
+    "state": "strong",
+    "ms": 15.5,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many vials does Lagoon sampling require?",
+    "source": "Case 11/Notes.txt",
+    "ids": [
+     "Case 11/Notes.txt",
+     "Inbox/temp 62.html",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/New Document (66).md",
+     "Shared/Old/DOC_00065.txt",
+     "Procedures/Water testing v2.pdf",
+     "Procedures/Water testing.pdf",
+     "Shared/notes 63.docx"
+    ],
+    "state": "strong",
+    "ms": 31.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which company handles Lagoon sampling?",
+    "source": null,
+    "ids": [
+     "Case 11/Notes.txt",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/temp 62.html",
+     "Shared/Old/DOC_00065.txt",
+     "Inbox/New Document (66).md",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v2.pdf",
+     "Shared/notes 63.docx",
+     "Shared/scan0061.md"
+    ],
+    "state": "strong",
+    "ms": 32.8,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which provider maintains Polar lockers?",
+    "source": "Case 12/Notes.txt",
+    "ids": [
+     "Case 12/Notes.txt",
+     "Team/Drafts/scan0071.md",
+     "Shared/Old/Copy of file 72.html",
+     "Shared/Old/DOC_00070.txt",
+     "Shared/Old/misc-68.docx",
+     "Shared/notes 69.pdf",
+     "Team/Drafts/scan0052.html",
+     "Shared/notes 67.html",
+     "Handbooks/temp 121.md",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 59.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is the Polar locker changeover?",
+    "source": "Case 12/Notes.txt",
+    "ids": [
+     "Case 12/Notes.txt",
+     "Team/Drafts/scan0071.md",
+     "Shared/notes 69.pdf",
+     "Shared/Old/DOC_00070.txt",
+     "Shared/notes 67.html",
+     "Shared/Old/misc-68.docx",
+     "Shared/Old/Copy of file 72.html",
+     "Team/Drafts/DOC_00012.html",
+     "Handbooks/New Document (155).txt",
+     "Inbox/misc-49.pdf"
+    ],
+    "state": "strong",
+    "ms": 38.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is the Polar locker key deposit?",
+    "source": null,
+    "ids": [
+     "Shared/Old/DOC_00070.txt",
+     "Shared/Old/Copy of file 72.html",
+     "Case 12/Notes.txt",
+     "Shared/Old/misc-68.docx",
+     "Procedures/Key loans (copy).md",
+     "Shared/notes 67.html",
+     "Procedures/Key loans v3 FINAL.md",
+     "Shared/notes 69.pdf",
+     "Procedures/Key loans.md",
+     "Case 03/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 59.8,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When is Canvas training scheduled?",
+    "source": "Case 13/Notes.txt",
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/Old/DOC_00074.pdf",
+     "Shared/notes 73.docx",
+     "Inbox/notes 77.html",
+     "Shared/Old/untitled 75.txt",
+     "Shared/DOC_00078.docx",
+     "Team/Drafts/scan0076.md",
+     "Case 02/Notes.txt",
+     "Handbooks/scan0136.md",
+     "Team/Drafts/New Document (91).md"
+    ],
+    "state": "strong",
+    "ms": 6.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the Canvas training tuition?",
+    "source": "Case 13/Notes.txt",
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/Old/DOC_00074.pdf",
+     "Shared/Old/untitled 75.txt",
+     "Shared/DOC_00078.docx",
+     "Team/Drafts/scan0076.md",
+     "Shared/notes 73.docx",
+     "Inbox/notes 77.html",
+     "Handbooks/scan0136.md",
+     "Handbooks/temp 135.txt",
+     "Handbooks/notes 154.pdf"
+    ],
+    "state": "strong",
+    "ms": 21.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many seats are in Canvas training?",
+    "source": null,
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/notes 73.docx",
+     "Shared/Old/DOC_00074.pdf",
+     "Team/Drafts/scan0076.md",
+     "Shared/DOC_00078.docx",
+     "Shared/Old/untitled 75.txt",
+     "Inbox/notes 77.html",
+     "Handbooks/temp 135.txt"
+    ],
+    "state": "strong",
+    "ms": 14.9,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who audits Topaz payroll?",
+    "source": "Case 14/Notes.txt",
+    "ids": [
+     "Case 14/Notes.txt",
+     "Inbox/Copy of file 84.pdf",
+     "Shared/untitled 79.pdf",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Inbox/untitled 81.md",
+     "Case 06/Notes.txt",
+     "Team/Drafts/scan0083.docx",
+     "Handbooks/scan0128.docx",
+     "Handbooks/DOC_00126.md"
+    ],
+    "state": "strong",
+    "ms": 19.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many cycles are checked in Topaz payroll?",
+    "source": "Case 14/Notes.txt",
+    "ids": [
+     "Case 14/Notes.txt",
+     "Inbox/Copy of file 84.pdf",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Shared/untitled 79.pdf",
+     "Case 06/Notes.txt",
+     "Team/Drafts/scan0083.docx",
+     "Inbox/untitled 81.md",
+     "Case 04/Notes.txt",
+     "Case 16/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 46.4,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is the next Topaz payroll audit?",
+    "source": null,
+    "ids": [
+     "Inbox/Copy of file 84.pdf",
+     "Inbox/untitled 82.html",
+     "Case 14/Notes.txt",
+     "Shared/untitled 79.pdf",
+     "Team/Drafts/scan0083.docx",
+     "Case 06/Notes.txt",
+     "Inbox/untitled 81.md",
+     "Inbox/DOC_00080.txt",
+     "Case 04/Notes.txt",
+     "Team/Drafts/DOC_00032.html"
+    ],
+    "state": "strong",
+    "ms": 58.6,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "What is the Nimbus antenna installation cost?",
+    "source": "Case 15/Notes.txt",
+    "ids": [
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Procedures/Guest wireless (copy).txt",
+     "Procedures/Guest wireless v3 FINAL.txt",
+     "Team/Drafts/scan0052.html",
+     "Procedures/Guest wireless.txt",
+     "Team/Drafts/scan0050.txt",
+     "Shared/notes 87.html",
+     "Shared/Old/Copy of file 113.docx",
+     "Procedures/Guest wireless v2.txt"
+    ],
+    "state": "strong",
+    "ms": 20.6,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which firm supplies Nimbus antennas?",
+    "source": "Case 15/Notes.txt",
+    "ids": [
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Shared/notes 87.html",
+     "Inbox/notes 86.md",
+     "Team/Drafts/notes 89.pdf",
+     "Shared/DOC_00053.docx",
+     "Shared/Copy of file 88.docx",
+     "Team/Drafts/Copy of file 90.txt",
+     "Handbooks/New Document (130).txt",
+     "Case 09/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 23.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who authorizes Nimbus antenna installation?",
+    "source": null,
+    "ids": [
+     "Case 15/Notes.txt",
+     "Handbooks/New Document (130).txt",
+     "Handbooks/Copy of file 142.html",
+     "Inbox/DOC_00085.txt",
+     "Shared/notes 87.html",
+     "Team/Drafts/notes 89.pdf",
+     "Handbooks/scan0156.md",
+     "Inbox/notes 86.md",
+     "Team/Drafts/Copy of file 90.txt",
+     "Shared/Copy of file 88.docx"
+    ],
+    "state": "strong",
+    "ms": 27.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How many hours does Jasper server recovery take?",
+    "source": "Case 16/Notes.txt",
+    "ids": [
+     "Case 16/Notes.txt",
+     "Inbox/DOC_00092.html",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Team/Drafts/New Document (91).md",
+     "Shared/Old/temp 93.docx",
+     "Shared/New Document (95).txt",
+     "Inbox/Copy of file 193.docx",
+     "Inbox/New Document (111).md"
+    ],
+    "state": "strong",
+    "ms": 47.5,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who leads Jasper server recovery?",
+    "source": "Case 16/Notes.txt",
+    "ids": [
+     "Case 16/Notes.txt",
+     "Inbox/DOC_00092.html",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Team/Drafts/New Document (91).md",
+     "Handbooks/notes 125.txt",
+     "Shared/New Document (95).txt"
+    ],
+    "state": "strong",
+    "ms": 47.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is Jasper server recovery?",
+    "source": null,
+    "ids": [
+     "Inbox/DOC_00092.html",
+     "Case 16/Notes.txt",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Shared/New Document (95).txt",
+     "Shared/Old/temp 93.docx",
+     "Team/Drafts/New Document (91).md",
+     "Inbox/New Document (111).md",
+     "Procedures/Laptop returns.docx",
+     "Inbox/Copy of file 3.docx"
+    ],
+    "state": "strong",
+    "ms": 21.4,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor repairs Mica roofing?",
+    "source": "Case 17/Notes.txt",
+    "ids": [
+     "Case 17/Notes.txt",
+     "Team/Drafts/temp 100.txt",
+     "Inbox/DOC_00102.html",
+     "Inbox/New Document (97).html",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/Copy of file 98.docx",
+     "Shared/Old/DOC_00099.pdf",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 22.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is Mica roofing due for inspection?",
+    "source": "Case 17/Notes.txt",
+    "ids": [
+     "Case 17/Notes.txt",
+     "Inbox/New Document (97).html",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/temp 100.txt",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/Copy of file 98.docx",
+     "Shared/Old/DOC_00099.pdf",
+     "Procedures/Lift inspections v3 FINAL.txt",
+     "Procedures/Lift inspections.txt",
+     "Procedures/Lift inspections (copy).txt"
+    ],
+    "state": "strong",
+    "ms": 18.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many Mica roofing panels need repair?",
+    "source": null,
+    "ids": [
+     "Case 17/Notes.txt",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/temp 100.txt",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/New Document (97).html",
+     "Shared/Old/DOC_00099.pdf",
+     "Inbox/Copy of file 98.docx"
+    ],
+    "state": "strong",
+    "ms": 21.8,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much is the Lantern translation retainer?",
+    "source": "Case 18/Notes.txt",
+    "ids": [
+     "Shared/scan0106.md",
+     "Shared/misc-108.docx",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Shared/Old/New Document (107).html",
+     "Case 18/Notes.txt",
+     "Inbox/New Document (15).txt",
+     "Procedures/Holiday cover.pdf",
+     "Shared/DOC_00104.pdf",
+     "Shared/misc-54.pdf"
+    ],
+    "state": "strong",
+    "ms": 63.4,
+    "rank": 6,
+    "supported": false
+   },
+   {
+    "question": "Who reviews Lantern translations?",
+    "source": "Case 18/Notes.txt",
+    "ids": [
+     "Case 18/Notes.txt",
+     "Shared/scan0106.md",
+     "Shared/misc-108.docx",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Shared/DOC_00104.pdf",
+     "Shared/Old/New Document (107).html",
+     "Inbox/untitled 174.pdf",
+     "Inbox/New Document (15).txt"
+    ],
+    "state": "strong",
+    "ms": 63.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which vendor performs Lantern translation?",
+    "source": null,
+    "ids": [
+     "Shared/misc-108.docx",
+     "Shared/scan0106.md",
+     "Case 18/Notes.txt",
+     "Shared/Old/New Document (107).html",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Inbox/New Document (15).txt",
+     "Shared/DOC_00104.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/Copy of file 28.docx"
+    ],
+    "state": "strong",
+    "ms": 73.2,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When is the Raven generator test?",
+    "source": "Case 19/Notes.txt",
+    "ids": [
+     "Case 19/Notes.txt",
+     "Inbox/temp 112.html",
+     "Shared/New Document (110).txt",
+     "Shared/Old/misc-114.pdf",
+     "Team/Drafts/untitled 109.pdf",
+     "Handbooks/scan0147.html",
+     "Inbox/New Document (111).md",
+     "Shared/Old/Copy of file 113.docx",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v3 FINAL.pdf"
+    ],
+    "state": "strong",
+    "ms": 20.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many Raven generators run together?",
+    "source": "Case 19/Notes.txt",
+    "ids": [
+     "Case 19/Notes.txt",
+     "Shared/New Document (110).txt",
+     "Shared/Old/Copy of file 113.docx",
+     "Team/Drafts/untitled 109.pdf",
+     "Shared/Old/misc-114.pdf",
+     "Inbox/temp 112.html",
+     "Inbox/New Document (111).md"
+    ],
+    "state": "strong",
+    "ms": 20.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who supervises the Raven generator test?",
+    "source": null,
+    "ids": [
+     "Case 19/Notes.txt",
+     "Shared/Old/misc-114.pdf",
+     "Shared/New Document (110).txt",
+     "Inbox/temp 112.html",
+     "Handbooks/scan0147.html",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v3 FINAL.pdf",
+     "Procedures/Water testing (copy).pdf",
+     "Handbooks/scan0136.md",
+     "Handbooks/temp 135.txt"
+    ],
+    "state": "strong",
+    "ms": 14.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who directs Maple recycling?",
+    "source": "Case 20/Notes.txt",
+    "ids": [
+     "Team/Drafts/New Document (120).txt",
+     "Team/Drafts/notes 116.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/untitled 119.pdf",
+     "Case 20/Notes.txt",
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx"
+    ],
+    "state": "strong",
+    "ms": 57.5,
+    "rank": 5,
+    "supported": false
+   },
+   {
+    "question": "Which company collects Maple recycling?",
+    "source": "Case 20/Notes.txt",
+    "ids": [
+     "Team/Drafts/New Document (120).txt",
+     "Team/Drafts/notes 116.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/untitled 119.pdf",
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx",
+     "Case 20/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 49.5,
+    "rank": 7,
+    "supported": false
+   },
+   {
+    "question": "When is the next Maple recycling collection?",
+    "source": null,
+    "ids": [
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx",
+     "Shared/untitled 119.pdf",
+     "Team/Drafts/notes 116.md",
+     "Team/Drafts/New Document (120).txt",
+     "Shared/Old/notes 115.txt",
+     "Case 20/Notes.txt",
+     "Inbox/DOC_00005.txt",
+     "Inbox/notes 86.md",
+     "Case 10/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 64.9,
+    "rank": 0,
+    "supported": false
+   }
+  ],
+  "import_s": 26.1,
+  "not_indexed": [],
+  "summary": {
+   "files": 300,
+   "top1": 34,
+   "top3": 35,
+   "mrr": 0.8801,
+   "supported_first": 34,
+   "warned_supported": 0,
+   "strong_unsupported_positives": 6,
+   "strong_negatives": 20,
+   "mean_ms": 34.0
+  }
+ },
+ {
+  "version": "after",
+  "exe": "b1cd08a39ca7756c75715750bc94c145d11a147674d26d7d0f97537c8bee96f3",
+  "key": "b963ed4081b033b918f9db7990d8a8f186c1332fab04b8af068889a5dcfe8c8d",
+  "rows": [
+   {
+    "question": "How many days before Orchid shredding pickup?",
+    "source": "Case 01/Notes.txt",
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 4.pdf",
+     "Shared/Old/untitled 2.html",
+     "Inbox/DOC_00006.md",
+     "Inbox/DOC_00005.txt",
+     "Shared/misc-1.md",
+     "Shared/DOC_00104.pdf",
+     "Inbox/Copy of file 3.docx",
+     "Procedures/Plant watering v3 FINAL.pdf",
+     "Procedures/Holiday cover.pdf"
+    ],
+    "state": "strong",
+    "ms": 25.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who approves Orchid shredding?",
+    "source": "Case 01/Notes.txt",
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 2.html",
+     "Shared/Old/untitled 4.pdf",
+     "Inbox/DOC_00006.md",
+     "Inbox/Copy of file 3.docx",
+     "Shared/misc-1.md",
+     "Handbooks/untitled 141.md",
+     "Inbox/DOC_00005.txt",
+     "Handbooks/scan0149.pdf"
+    ],
+    "state": "strong",
+    "ms": 26.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much does Orchid shredding cost per bin?",
+    "source": null,
+    "ids": [
+     "Case 01/Notes.txt",
+     "Shared/Old/untitled 2.html",
+     "Inbox/Copy of file 3.docx",
+     "Shared/misc-1.md",
+     "Shared/Old/untitled 4.pdf",
+     "Shared/New Document (34).pdf",
+     "Shared/untitled 119.pdf",
+     "Procedures/Window cleaning (copy).docx",
+     "Shared/Old/misc-64.pdf",
+     "Shared/notes 63.docx"
+    ],
+    "state": "related",
+    "ms": 47.8,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor installs Delta fencing?",
+    "source": "Case 02/Notes.txt",
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Team/Drafts/Copy of file 7.html",
+     "Shared/temp 11.md",
+     "Team/Drafts/DOC_00012.html",
+     "Inbox/untitled 9.pdf",
+     "Shared/Old/Copy of file 10.txt",
+     "Handbooks/scan0156.md",
+     "Shared/notes 38.docx",
+     "Case 02/Notes.txt",
+     "Handbooks/scan0136.md"
+    ],
+    "state": "strong",
+    "ms": 82.2,
+    "rank": 9,
+    "supported": false
+   },
+   {
+    "question": "When is the Delta fencing inspection?",
+    "source": "Case 02/Notes.txt",
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Shared/Old/Copy of file 10.txt",
+     "Team/Drafts/DOC_00012.html",
+     "Case 02/Notes.txt",
+     "Inbox/untitled 9.pdf",
+     "Shared/temp 11.md",
+     "Handbooks/scan0136.md",
+     "Procedures/Lift inspections (copy).txt",
+     "Team/Drafts/Copy of file 7.html",
+     "Case 10/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 62.2,
+    "rank": 4,
+    "supported": false
+   },
+   {
+    "question": "Who at our office signs off on Delta fencing?",
+    "source": null,
+    "ids": [
+     "Inbox/untitled 8.docx",
+     "Case 02/Notes.txt",
+     "Shared/temp 11.md",
+     "Team/Drafts/DOC_00012.html",
+     "Inbox/misc-164.pdf",
+     "Shared/New Document (46).md",
+     "Shared/Old/Copy of file 10.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 194.pdf",
+     "Team/Drafts/Copy of file 7.html"
+    ],
+    "state": "strong",
+    "ms": 45.6,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much is the Harbor lighting deposit?",
+    "source": "Case 03/Notes.txt",
+    "ids": [
+     "Case 03/Notes.txt",
+     "Inbox/DOC_00014.pdf",
+     "Shared/Old/untitled 16.md",
+     "Team/Drafts/scan0017.html",
+     "Shared/Old/DOC_00013.docx",
+     "Shared/misc-18.docx",
+     "Shared/Copy of file 28.docx",
+     "Team/Drafts/scan0052.html",
+     "Inbox/New Document (15).txt",
+     "Team/Drafts/scan0050.txt"
+    ],
+    "state": "strong",
+    "ms": 23.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who manages Harbor lighting?",
+    "source": "Case 03/Notes.txt",
+    "ids": [
+     "Case 03/Notes.txt",
+     "Shared/misc-18.docx",
+     "Shared/Old/untitled 16.md",
+     "Inbox/DOC_00014.pdf",
+     "Team/Drafts/scan0017.html",
+     "Inbox/DOC_00102.html",
+     "Shared/Old/DOC_00013.docx",
+     "Shared/Copy of file 28.docx",
+     "Procedures/Holiday cover v3 FINAL.pdf",
+     "Inbox/New Document (15).txt"
+    ],
+    "state": "strong",
+    "ms": 20.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many fixtures are covered by the Harbor lighting deposit?",
+    "source": null,
+    "ids": [
+     "Case 03/Notes.txt",
+     "Shared/misc-18.docx",
+     "Inbox/DOC_00014.pdf",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/scan0017.html",
+     "Shared/Old/untitled 16.md",
+     "Shared/Copy of file 28.docx",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Shared/Old/DOC_00013.docx"
+    ],
+    "state": "related",
+    "ms": 31.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When do Summit badges expire?",
+    "source": "Case 04/Notes.txt",
+    "ids": [
+     "Case 04/Notes.txt",
+     "Shared/notes 19.pdf",
+     "Inbox/notes 22.html",
+     "Team/Drafts/misc-23.docx",
+     "Shared/New Document (24).pdf",
+     "Team/Drafts/New Document (21).md",
+     "Team/Drafts/misc-20.txt",
+     "Inbox/misc-49.pdf",
+     "Team/Drafts/temp 56.md",
+     "Case 02/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 59.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many spare Summit badges are allowed?",
+    "source": "Case 04/Notes.txt",
+    "ids": [
+     "Case 04/Notes.txt",
+     "Team/Drafts/misc-23.docx",
+     "Team/Drafts/New Document (21).md",
+     "Shared/notes 19.pdf",
+     "Shared/New Document (24).pdf",
+     "Team/Drafts/misc-20.txt",
+     "Inbox/notes 22.html",
+     "Case 09/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 23.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which vendor prints Summit badges?",
+    "source": null,
+    "ids": [
+     "Shared/New Document (24).pdf",
+     "Case 04/Notes.txt",
+     "Team/Drafts/New Document (21).md",
+     "Shared/notes 19.pdf",
+     "Inbox/notes 22.html",
+     "Shared/Old/untitled 60.txt",
+     "Team/Drafts/misc-23.docx",
+     "Shared/misc-54.pdf",
+     "Shared/Old/misc-68.docx",
+     "Shared/Old/DOC_00074.pdf"
+    ],
+    "state": "strong",
+    "ms": 25.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who handles Willow catering complaints?",
+    "source": "Case 05/Notes.txt",
+    "ids": [
+     "Case 05/Notes.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 30.txt",
+     "Inbox/misc-29.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/New Document (27).html",
+     "Shared/notes 26.md",
+     "Inbox/DOC_00162.html",
+     "Case 04/Notes.txt",
+     "Procedures/Expense claims.pdf"
+    ],
+    "state": "strong",
+    "ms": 29.5,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which company supplies Willow catering?",
+    "source": "Case 05/Notes.txt",
+    "ids": [
+     "Case 05/Notes.txt",
+     "Inbox/notes 25.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 30.txt",
+     "Inbox/misc-29.pdf",
+     "Shared/New Document (27).html",
+     "Shared/notes 26.md",
+     "Inbox/untitled 81.md"
+    ],
+    "state": "strong",
+    "ms": 30.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When does the Willow catering agreement end?",
+    "source": null,
+    "ids": [
+     "Case 05/Notes.txt",
+     "Shared/notes 30.txt",
+     "Shared/Copy of file 28.docx",
+     "Shared/notes 26.md",
+     "Inbox/misc-29.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/New Document (27).html",
+     "Team/Drafts/DOC_00032.html",
+     "Case 08/Notes.txt",
+     "Team/Drafts/New Document (91).md"
+    ],
+    "state": "related",
+    "ms": 50.0,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How often does Opal calibration take place?",
+    "source": "Case 06/Notes.txt",
+    "ids": [
+     "Case 06/Notes.txt",
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00036.md",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/misc-35.txt",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx"
+    ],
+    "state": "strong",
+    "ms": 49.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the Opal calibration fee?",
+    "source": "Case 06/Notes.txt",
+    "ids": [
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00036.md",
+     "Case 06/Notes.txt",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Case 03/Notes.txt",
+     "Procedures/Expense claims (copy).pdf"
+    ],
+    "state": "strong",
+    "ms": 68.4,
+    "rank": 3,
+    "supported": false
+   },
+   {
+    "question": "Which vendor performs Opal calibration?",
+    "source": null,
+    "ids": [
+     "Shared/New Document (34).pdf",
+     "Team/Drafts/DOC_00032.html",
+     "Shared/untitled 31.md",
+     "Shared/Old/DOC_00033.docx",
+     "Case 06/Notes.txt",
+     "Team/Drafts/DOC_00036.md",
+     "Shared/misc-35.txt",
+     "Shared/Old/DOC_00065.txt"
+    ],
+    "state": "strong",
+    "ms": 77.7,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor provides Cedar transport?",
+    "source": "Case 07/Notes.txt",
+    "ids": [
+     "Case 07/Notes.txt",
+     "Shared/notes 38.docx",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 39.pdf",
+     "Team/Drafts/DOC_00040.txt",
+     "Inbox/untitled 81.md",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 40.1,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is the Cedar transport surcharge?",
+    "source": "Case 07/Notes.txt",
+    "ids": [
+     "Case 07/Notes.txt",
+     "Shared/notes 38.docx",
+     "Team/Drafts/DOC_00040.txt",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 39.pdf",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Procedures/Courier bookings v2.docx",
+     "Procedures/Visitor parking v2.txt",
+     "Procedures/Courier bookings (copy).docx"
+    ],
+    "state": "strong",
+    "ms": 15.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What date is the Cedar transport renewal?",
+    "source": null,
+    "ids": [
+     "Case 07/Notes.txt",
+     "Team/Drafts/DOC_00040.txt",
+     "Shared/notes 38.docx",
+     "Shared/Old/untitled 39.pdf",
+     "Inbox/untitled 42.html",
+     "Inbox/DOC_00041.md",
+     "Inbox/New Document (37).html",
+     "Shared/Old/untitled 75.txt",
+     "Case 10/Notes.txt",
+     "Inbox/New Document (97).html"
+    ],
+    "state": "related",
+    "ms": 28.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When does the Falcon nursery reopen?",
+    "source": "Case 08/Notes.txt",
+    "ids": [
+     "Case 08/Notes.txt",
+     "Team/Drafts/misc-48.docx",
+     "Shared/Old/misc-45.txt",
+     "Shared/New Document (46).md",
+     "Team/Drafts/scan0043.docx",
+     "Team/Drafts/notes 44.pdf",
+     "Shared/Old/New Document (47).html",
+     "Shared/notes 30.txt",
+     "Case 19/Notes.txt",
+     "Inbox/temp 112.html"
+    ],
+    "state": "strong",
+    "ms": 37.1,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who coordinates the Falcon nursery?",
+    "source": "Case 08/Notes.txt",
+    "ids": [
+     "Case 08/Notes.txt",
+     "Shared/New Document (46).md",
+     "Shared/Old/misc-45.txt",
+     "Team/Drafts/misc-48.docx",
+     "Team/Drafts/scan0043.docx",
+     "Shared/Old/New Document (47).html",
+     "Team/Drafts/notes 44.pdf",
+     "Procedures/Visitor parking.txt"
+    ],
+    "state": "strong",
+    "ms": 36.4,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many children can the Falcon nursery accept?",
+    "source": null,
+    "ids": [
+     "Case 08/Notes.txt",
+     "Team/Drafts/misc-48.docx",
+     "Shared/New Document (46).md",
+     "Shared/Old/misc-45.txt",
+     "Shared/Old/New Document (47).html",
+     "Team/Drafts/notes 44.pdf",
+     "Team/Drafts/scan0043.docx"
+    ],
+    "state": "strong",
+    "ms": 31.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How many Beacon radios go in a kit?",
+    "source": "Case 09/Notes.txt",
+    "ids": [
+     "Case 09/Notes.txt",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Team/Drafts/scan0051.md",
+     "Inbox/misc-49.pdf",
+     "Shared/misc-54.pdf",
+     "Shared/DOC_00053.docx",
+     "Case 15/Notes.txt",
+     "Shared/notes 87.html",
+     "Inbox/DOC_00085.txt"
+    ],
+    "state": "strong",
+    "ms": 36.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which supplier provides Beacon radios?",
+    "source": "Case 09/Notes.txt",
+    "ids": [
+     "Case 09/Notes.txt",
+     "Shared/DOC_00053.docx",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Inbox/misc-49.pdf",
+     "Shared/misc-54.pdf",
+     "Team/Drafts/scan0051.md",
+     "Shared/notes 87.html",
+     "Inbox/DOC_00085.txt",
+     "Case 15/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 25.6,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the price of a Beacon radio kit?",
+    "source": null,
+    "ids": [
+     "Case 09/Notes.txt",
+     "Team/Drafts/scan0050.txt",
+     "Team/Drafts/scan0052.html",
+     "Shared/misc-54.pdf",
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Inbox/misc-49.pdf",
+     "Team/Drafts/scan0051.md",
+     "Team/Drafts/scan0017.html",
+     "Shared/DOC_00053.docx"
+    ],
+    "state": "related",
+    "ms": 36.4,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much does a River permit cost?",
+    "source": "Case 10/Notes.txt",
+    "ids": [
+     "Case 10/Notes.txt",
+     "Shared/Old/untitled 60.txt",
+     "Shared/untitled 57.html",
+     "Inbox/scan0059.pdf",
+     "Shared/Old/Copy of file 55.txt",
+     "Procedures/Water testing.pdf",
+     "Team/Drafts/temp 56.md",
+     "Inbox/temp 62.html",
+     "Inbox/Copy of file 58.docx",
+     "Procedures/Water testing (copy).pdf"
+    ],
+    "state": "strong",
+    "ms": 50.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When can River permits first be used?",
+    "source": "Case 10/Notes.txt",
+    "ids": [
+     "Case 10/Notes.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 58.docx",
+     "Shared/Old/untitled 60.txt",
+     "Inbox/scan0059.pdf",
+     "Shared/untitled 57.html",
+     "Shared/Old/Copy of file 55.txt",
+     "Procedures/Water testing.pdf"
+    ],
+    "state": "strong",
+    "ms": 27.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who approves River permits?",
+    "source": null,
+    "ids": [
+     "Case 10/Notes.txt",
+     "Team/Drafts/temp 56.md",
+     "Inbox/Copy of file 58.docx",
+     "Handbooks/scan0156.md",
+     "Shared/Old/untitled 60.txt",
+     "Shared/Old/Copy of file 55.txt",
+     "Handbooks/notes 145.txt",
+     "Handbooks/Copy of file 151.md",
+     "Inbox/scan0059.pdf",
+     "Handbooks/untitled 131.md"
+    ],
+    "state": "related",
+    "ms": 26.5,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who reviews Lagoon sampling results?",
+    "source": "Case 11/Notes.txt",
+    "ids": [
+     "Case 11/Notes.txt",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/temp 62.html",
+     "Inbox/New Document (66).md",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v2.pdf",
+     "Shared/Old/DOC_00065.txt",
+     "Procedures/Water testing (copy).pdf",
+     "Procedures/Water testing v3 FINAL.pdf",
+     "Shared/scan0061.md"
+    ],
+    "state": "related",
+    "ms": 31.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many vials does Lagoon sampling require?",
+    "source": "Case 11/Notes.txt",
+    "ids": [
+     "Case 11/Notes.txt",
+     "Inbox/temp 62.html",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/New Document (66).md",
+     "Shared/Old/DOC_00065.txt",
+     "Procedures/Water testing v2.pdf",
+     "Procedures/Water testing.pdf",
+     "Shared/notes 63.docx"
+    ],
+    "state": "strong",
+    "ms": 33.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which company handles Lagoon sampling?",
+    "source": null,
+    "ids": [
+     "Case 11/Notes.txt",
+     "Shared/Old/misc-64.pdf",
+     "Inbox/temp 62.html",
+     "Shared/Old/DOC_00065.txt",
+     "Inbox/New Document (66).md",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v2.pdf",
+     "Shared/notes 63.docx",
+     "Shared/scan0061.md"
+    ],
+    "state": "related",
+    "ms": 30.0,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which provider maintains Polar lockers?",
+    "source": "Case 12/Notes.txt",
+    "ids": [
+     "Case 12/Notes.txt",
+     "Team/Drafts/scan0071.md",
+     "Shared/Old/Copy of file 72.html",
+     "Shared/Old/DOC_00070.txt",
+     "Shared/Old/misc-68.docx",
+     "Shared/notes 69.pdf",
+     "Team/Drafts/scan0052.html",
+     "Shared/notes 67.html",
+     "Handbooks/temp 121.md",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 83.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is the Polar locker changeover?",
+    "source": "Case 12/Notes.txt",
+    "ids": [
+     "Case 12/Notes.txt",
+     "Team/Drafts/scan0071.md",
+     "Shared/notes 69.pdf",
+     "Shared/Old/DOC_00070.txt",
+     "Shared/notes 67.html",
+     "Shared/Old/misc-68.docx",
+     "Shared/Old/Copy of file 72.html",
+     "Team/Drafts/DOC_00012.html",
+     "Handbooks/New Document (155).txt",
+     "Inbox/misc-49.pdf"
+    ],
+    "state": "strong",
+    "ms": 34.9,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is the Polar locker key deposit?",
+    "source": null,
+    "ids": [
+     "Shared/Old/DOC_00070.txt",
+     "Shared/Old/Copy of file 72.html",
+     "Case 12/Notes.txt",
+     "Shared/Old/misc-68.docx",
+     "Procedures/Key loans (copy).md",
+     "Shared/notes 67.html",
+     "Procedures/Key loans v3 FINAL.md",
+     "Shared/notes 69.pdf",
+     "Procedures/Key loans.md",
+     "Case 03/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 60.1,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When is Canvas training scheduled?",
+    "source": "Case 13/Notes.txt",
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/Old/DOC_00074.pdf",
+     "Shared/notes 73.docx",
+     "Inbox/notes 77.html",
+     "Shared/Old/untitled 75.txt",
+     "Shared/DOC_00078.docx",
+     "Team/Drafts/scan0076.md",
+     "Case 02/Notes.txt",
+     "Handbooks/scan0136.md",
+     "Team/Drafts/New Document (91).md"
+    ],
+    "state": "strong",
+    "ms": 22.7,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "What is the Canvas training tuition?",
+    "source": "Case 13/Notes.txt",
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/Old/DOC_00074.pdf",
+     "Shared/Old/untitled 75.txt",
+     "Shared/DOC_00078.docx",
+     "Team/Drafts/scan0076.md",
+     "Shared/notes 73.docx",
+     "Inbox/notes 77.html",
+     "Handbooks/scan0136.md",
+     "Handbooks/temp 135.txt",
+     "Handbooks/notes 154.pdf"
+    ],
+    "state": "strong",
+    "ms": 34.0,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many seats are in Canvas training?",
+    "source": null,
+    "ids": [
+     "Case 13/Notes.txt",
+     "Shared/notes 73.docx",
+     "Shared/Old/DOC_00074.pdf",
+     "Team/Drafts/scan0076.md",
+     "Shared/DOC_00078.docx",
+     "Shared/Old/untitled 75.txt",
+     "Inbox/notes 77.html",
+     "Handbooks/temp 135.txt"
+    ],
+    "state": "related",
+    "ms": 31.7,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who audits Topaz payroll?",
+    "source": "Case 14/Notes.txt",
+    "ids": [
+     "Case 14/Notes.txt",
+     "Inbox/Copy of file 84.pdf",
+     "Shared/untitled 79.pdf",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Inbox/untitled 81.md",
+     "Case 06/Notes.txt",
+     "Team/Drafts/scan0083.docx",
+     "Handbooks/scan0128.docx",
+     "Handbooks/DOC_00126.md"
+    ],
+    "state": "strong",
+    "ms": 38.6,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many cycles are checked in Topaz payroll?",
+    "source": "Case 14/Notes.txt",
+    "ids": [
+     "Case 14/Notes.txt",
+     "Inbox/Copy of file 84.pdf",
+     "Inbox/untitled 82.html",
+     "Inbox/DOC_00080.txt",
+     "Shared/untitled 79.pdf",
+     "Case 06/Notes.txt",
+     "Team/Drafts/scan0083.docx",
+     "Inbox/untitled 81.md",
+     "Case 04/Notes.txt",
+     "Case 16/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 56.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is the next Topaz payroll audit?",
+    "source": null,
+    "ids": [
+     "Inbox/Copy of file 84.pdf",
+     "Inbox/untitled 82.html",
+     "Case 14/Notes.txt",
+     "Shared/untitled 79.pdf",
+     "Team/Drafts/scan0083.docx",
+     "Case 06/Notes.txt",
+     "Inbox/untitled 81.md",
+     "Inbox/DOC_00080.txt",
+     "Case 04/Notes.txt",
+     "Team/Drafts/DOC_00032.html"
+    ],
+    "state": "strong",
+    "ms": 65.0,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "What is the Nimbus antenna installation cost?",
+    "source": "Case 15/Notes.txt",
+    "ids": [
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Procedures/Guest wireless (copy).txt",
+     "Procedures/Guest wireless v3 FINAL.txt",
+     "Team/Drafts/scan0052.html",
+     "Procedures/Guest wireless.txt",
+     "Team/Drafts/scan0050.txt",
+     "Shared/notes 87.html",
+     "Shared/Old/Copy of file 113.docx",
+     "Procedures/Guest wireless v2.txt"
+    ],
+    "state": "strong",
+    "ms": 11.1,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which firm supplies Nimbus antennas?",
+    "source": "Case 15/Notes.txt",
+    "ids": [
+     "Case 15/Notes.txt",
+     "Inbox/DOC_00085.txt",
+     "Shared/notes 87.html",
+     "Inbox/notes 86.md",
+     "Team/Drafts/notes 89.pdf",
+     "Shared/DOC_00053.docx",
+     "Shared/Copy of file 88.docx",
+     "Team/Drafts/Copy of file 90.txt",
+     "Handbooks/New Document (130).txt",
+     "Case 09/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 28.5,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who authorizes Nimbus antenna installation?",
+    "source": null,
+    "ids": [
+     "Case 15/Notes.txt",
+     "Handbooks/New Document (130).txt",
+     "Handbooks/Copy of file 142.html",
+     "Inbox/DOC_00085.txt",
+     "Shared/notes 87.html",
+     "Team/Drafts/notes 89.pdf",
+     "Handbooks/scan0156.md",
+     "Inbox/notes 86.md",
+     "Team/Drafts/Copy of file 90.txt",
+     "Shared/Copy of file 88.docx"
+    ],
+    "state": "strong",
+    "ms": 39.7,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How many hours does Jasper server recovery take?",
+    "source": "Case 16/Notes.txt",
+    "ids": [
+     "Case 16/Notes.txt",
+     "Inbox/DOC_00092.html",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Team/Drafts/New Document (91).md",
+     "Shared/Old/temp 93.docx",
+     "Shared/New Document (95).txt",
+     "Inbox/Copy of file 193.docx",
+     "Inbox/New Document (111).md"
+    ],
+    "state": "strong",
+    "ms": 57.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who leads Jasper server recovery?",
+    "source": "Case 16/Notes.txt",
+    "ids": [
+     "Case 16/Notes.txt",
+     "Inbox/DOC_00092.html",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Team/Drafts/New Document (91).md",
+     "Handbooks/notes 125.txt",
+     "Shared/New Document (95).txt"
+    ],
+    "state": "strong",
+    "ms": 60.3,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How much is Jasper server recovery?",
+    "source": null,
+    "ids": [
+     "Inbox/DOC_00092.html",
+     "Case 16/Notes.txt",
+     "Shared/untitled 94.pdf",
+     "Team/Drafts/misc-96.md",
+     "Shared/New Document (95).txt",
+     "Shared/Old/temp 93.docx",
+     "Team/Drafts/New Document (91).md",
+     "Inbox/New Document (111).md",
+     "Procedures/Laptop returns.docx",
+     "Inbox/Copy of file 3.docx"
+    ],
+    "state": "strong",
+    "ms": 29.1,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Which vendor repairs Mica roofing?",
+    "source": "Case 17/Notes.txt",
+    "ids": [
+     "Case 17/Notes.txt",
+     "Team/Drafts/temp 100.txt",
+     "Inbox/DOC_00102.html",
+     "Inbox/New Document (97).html",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/Copy of file 98.docx",
+     "Shared/Old/DOC_00099.pdf",
+     "Shared/misc-18.docx"
+    ],
+    "state": "strong",
+    "ms": 12.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "When is Mica roofing due for inspection?",
+    "source": "Case 17/Notes.txt",
+    "ids": [
+     "Case 17/Notes.txt",
+     "Inbox/New Document (97).html",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/temp 100.txt",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/Copy of file 98.docx",
+     "Shared/Old/DOC_00099.pdf",
+     "Procedures/Lift inspections v3 FINAL.txt",
+     "Procedures/Lift inspections.txt",
+     "Procedures/Lift inspections (copy).txt"
+    ],
+    "state": "strong",
+    "ms": 38.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many Mica roofing panels need repair?",
+    "source": null,
+    "ids": [
+     "Case 17/Notes.txt",
+     "Inbox/DOC_00102.html",
+     "Team/Drafts/temp 100.txt",
+     "Team/Drafts/Copy of file 101.md",
+     "Inbox/New Document (97).html",
+     "Shared/Old/DOC_00099.pdf",
+     "Inbox/Copy of file 98.docx"
+    ],
+    "state": "related",
+    "ms": 35.0,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "How much is the Lantern translation retainer?",
+    "source": "Case 18/Notes.txt",
+    "ids": [
+     "Shared/scan0106.md",
+     "Shared/misc-108.docx",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Shared/Old/New Document (107).html",
+     "Case 18/Notes.txt",
+     "Inbox/New Document (15).txt",
+     "Procedures/Holiday cover.pdf",
+     "Shared/DOC_00104.pdf",
+     "Shared/misc-54.pdf"
+    ],
+    "state": "strong",
+    "ms": 68.1,
+    "rank": 6,
+    "supported": false
+   },
+   {
+    "question": "Who reviews Lantern translations?",
+    "source": "Case 18/Notes.txt",
+    "ids": [
+     "Case 18/Notes.txt",
+     "Shared/scan0106.md",
+     "Shared/misc-108.docx",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Shared/DOC_00104.pdf",
+     "Shared/Old/New Document (107).html",
+     "Inbox/untitled 174.pdf",
+     "Inbox/New Document (15).txt"
+    ],
+    "state": "strong",
+    "ms": 67.8,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Which vendor performs Lantern translation?",
+    "source": null,
+    "ids": [
+     "Shared/misc-108.docx",
+     "Shared/scan0106.md",
+     "Case 18/Notes.txt",
+     "Shared/Old/New Document (107).html",
+     "Team/Drafts/scan0105.txt",
+     "Inbox/Copy of file 103.docx",
+     "Inbox/New Document (15).txt",
+     "Shared/DOC_00104.pdf",
+     "Inbox/notes 25.txt",
+     "Shared/Copy of file 28.docx"
+    ],
+    "state": "strong",
+    "ms": 68.4,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "When is the Raven generator test?",
+    "source": "Case 19/Notes.txt",
+    "ids": [
+     "Case 19/Notes.txt",
+     "Inbox/temp 112.html",
+     "Shared/New Document (110).txt",
+     "Shared/Old/misc-114.pdf",
+     "Team/Drafts/untitled 109.pdf",
+     "Handbooks/scan0147.html",
+     "Inbox/New Document (111).md",
+     "Shared/Old/Copy of file 113.docx",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v3 FINAL.pdf"
+    ],
+    "state": "strong",
+    "ms": 22.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "How many Raven generators run together?",
+    "source": "Case 19/Notes.txt",
+    "ids": [
+     "Case 19/Notes.txt",
+     "Shared/New Document (110).txt",
+     "Shared/Old/Copy of file 113.docx",
+     "Team/Drafts/untitled 109.pdf",
+     "Shared/Old/misc-114.pdf",
+     "Inbox/temp 112.html",
+     "Inbox/New Document (111).md"
+    ],
+    "state": "strong",
+    "ms": 34.2,
+    "rank": 1,
+    "supported": true
+   },
+   {
+    "question": "Who supervises the Raven generator test?",
+    "source": null,
+    "ids": [
+     "Case 19/Notes.txt",
+     "Shared/Old/misc-114.pdf",
+     "Shared/New Document (110).txt",
+     "Inbox/temp 112.html",
+     "Handbooks/scan0147.html",
+     "Procedures/Water testing.pdf",
+     "Procedures/Water testing v3 FINAL.pdf",
+     "Procedures/Water testing (copy).pdf",
+     "Handbooks/scan0136.md",
+     "Handbooks/temp 135.txt"
+    ],
+    "state": "related",
+    "ms": 31.6,
+    "rank": 0,
+    "supported": false
+   },
+   {
+    "question": "Who directs Maple recycling?",
+    "source": "Case 20/Notes.txt",
+    "ids": [
+     "Team/Drafts/New Document (120).txt",
+     "Team/Drafts/notes 116.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/untitled 119.pdf",
+     "Case 20/Notes.txt",
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx"
+    ],
+    "state": "strong",
+    "ms": 77.6,
+    "rank": 5,
+    "supported": false
+   },
+   {
+    "question": "Which company collects Maple recycling?",
+    "source": "Case 20/Notes.txt",
+    "ids": [
+     "Team/Drafts/New Document (120).txt",
+     "Team/Drafts/notes 116.md",
+     "Shared/Old/notes 115.txt",
+     "Shared/untitled 119.pdf",
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx",
+     "Case 20/Notes.txt"
+    ],
+    "state": "strong",
+    "ms": 61.9,
+    "rank": 7,
+    "supported": false
+   },
+   {
+    "question": "When is the next Maple recycling collection?",
+    "source": null,
+    "ids": [
+     "Inbox/Copy of file 117.html",
+     "Inbox/untitled 118.docx",
+     "Shared/untitled 119.pdf",
+     "Team/Drafts/notes 116.md",
+     "Team/Drafts/New Document (120).txt",
+     "Shared/Old/notes 115.txt",
+     "Case 20/Notes.txt",
+     "Inbox/DOC_00005.txt",
+     "Inbox/notes 86.md",
+     "Case 10/Notes.txt"
+    ],
+    "state": "related",
+    "ms": 70.3,
+    "rank": 0,
+    "supported": false
+   }
+  ],
+  "import_s": 18.8,
+  "not_indexed": [],
+  "summary": {
+   "files": 300,
+   "top1": 34,
+   "top3": 35,
+   "mrr": 0.8801,
+   "supported_first": 34,
+   "warned_supported": 1,
+   "strong_unsupported_positives": 6,
+   "strong_negatives": 9,
+   "mean_ms": 41.7
+  }
+ }
+]

@@ -14,6 +14,7 @@
 #endif
 #include <windows.h>
 #include <shlobj.h>
+#include <shobjidl.h>
 #endif
 
 namespace vs {
@@ -99,15 +100,24 @@ fs::path PersonalLibrary::pickFolder() {
 #ifdef _WIN32
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) throw Error("Cannot initialize the Windows picker.");
     struct Cleanup { ~Cleanup() { CoUninitialize(); } } cleanup;
-    BROWSEINFOW info{};
-    info.lpszTitle = L"Choose a trusted local folder for VaultSearch (includes subfolders)";
-    info.ulFlags = BIF_EDITBOX | BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_NONEWFOLDERBUTTON;
-    auto item = SHBrowseForFolderW(&info);
-    if (!item) return {};
-    wchar_t path[MAX_PATH]{};
-    bool ok = SHGetPathFromIDListW(item, path) != 0;
-    CoTaskMemFree(item);
-    if (!ok) throw Error("Choose a local folder with a shorter path.");
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
+        throw Error("Cannot open the Windows folder picker.");
+    struct Release { IUnknown* p; ~Release() { if (p) p->Release(); } } owned{dialog};
+    DWORD flags = 0;
+    dialog->GetOptions(&flags);
+    dialog->SetOptions(flags | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_DONTADDTORECENT);
+    dialog->SetTitle(L"VaultSearch: choose the folder to search (subfolders are included)");
+    dialog->SetOkButtonLabel(L"Use this folder");
+    const HRESULT chosen = dialog->Show(nullptr);
+    if (chosen == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return {};
+    IShellItem* item = nullptr;
+    if (FAILED(chosen) || FAILED(dialog->GetResult(&item))) throw Error("Cannot read the chosen folder.");
+    Release ownedItem{item};
+    PWSTR name = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &name))) throw Error("Choose a folder on this computer.");
+    fs::path path = name;
+    CoTaskMemFree(name);
     return path;
 #else
     throw Error("Pass the folder as the first argument to personal.");

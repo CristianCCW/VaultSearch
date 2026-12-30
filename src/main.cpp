@@ -291,9 +291,9 @@ int run(const Args& a) {
         auto folder = a.words.size() == 2 ? u8path(a.words[1]) : PersonalLibrary::pickFolder();
         if (folder.empty()) return 0;
         if (!folder.root_name().empty() && folder.root_name().native().size() > 2)
-            throw Error("Choose a local folder.");
+            throw Error("Choose a folder on this computer. Network folders are not supported.");
         auto root = fs::canonical(folder);
-        if (!fs::is_directory(root) || root == root.root_path()) throw Error("Choose a subfolder.");
+        if (!fs::is_directory(root) || root == root.root_path()) throw Error("Choose a folder inside the drive, not the whole drive.");
         auto model = loadModel(a);
         const auto bucket = toHex(blake2b(PersonalLibrary::folderName(root)));
 #ifdef VS_DESKTOP

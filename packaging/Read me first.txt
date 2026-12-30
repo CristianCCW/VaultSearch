@@ -1,0 +1,37 @@
+VaultSearch Desktop for Windows 10 and 11 (64-bit)
+
+Finds the passage you mean in your own files, even when the file uses other words,
+and shows it next to the original so you can check it.
+
+START
+1. Unpack the whole zip into a folder you can write to, such as Documents.
+2. Open "VaultSearch Desktop.exe".
+3. Choose the folder you want to search. To try it safely, choose "Example files" from this package.
+4. Your browser opens. Choose a passphrase of at least 15 characters and keep it somewhere safe.
+   Nobody can recover it.
+5. Select "Import folder", then ask a question.
+Use Quit in the page when you are done. After 15 minutes without use the library locks itself.
+An hour after the last use the program ends.
+
+WINDOWS MAY WARN YOU
+This program is not code-signed yet, so Windows can say "Windows protected your PC". Compare the SHA-256
+of the zip with the one published where you got it before you decide to run it.
+
+WHAT IT READS
+TXT, Markdown, HTML, Word (.docx) and PDFs that contain text. English works best.
+Not supported: scanned pages (no OCR), Excel, PowerPoint, e-mail, old .doc files, network folders.
+Limits: 16 MB per file, 2 MB of text per file, 64 MB of new text per import.
+
+YOUR DATA
+VaultSearch has no account, no telemetry and no update check. It searches on this computer and does not
+send your files or questions anywhere. It keeps an encrypted, searchable copy of the text in
+%LOCALAPPDATA%\VaultSearch. Your original files are not changed and not encrypted. "Open original" starts
+the usual Windows program for that file, which may go online by itself.
+To remove everything, quit VaultSearch and delete this folder and %LOCALAPPDATA%\VaultSearch.
+
+PLEASE REMEMBER
+It is a search tool. It can miss a passage, rank the wrong one first, or call a result a strong match
+that does not answer your question. Check the original before you rely on it. The code has not been
+independently audited. It is not legal or compliance advice.
+
+Licences: LICENSE and the licenses and third_party folders.

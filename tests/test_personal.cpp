@@ -164,6 +164,40 @@ TEST_CASE("a new library is set up only from the launched page, then locks and u
     CHECK(found["results"][0]["id"] == "a.txt");
     CHECK(found["results"][0]["modified"].get<std::string>().size() == 20);
 }
+TEST_CASE("a damaged library, or one put back to an older state, stays closed and says so") {
+    Local s;
+    REQUIRE(s.start() == 200);
+    REQUIRE(s.unlock(kPass) == 200);
+    const auto lock = [&] { return s.post("/api/personal/lock", nlohmann::json::object()); };
+    const auto import = [&] { return s.post("/api/library", {{"action", "import"}}); };
+    put(s.root / "a.txt", "Copper lighthouse opens in May.");
+    REQUIRE(import() == 200);
+    const Bytes older = readFile(s.vault / "index.vault");
+    put(s.root / "b.txt", "The silver bridge closes in June.");
+    REQUIRE(import() == 200);
+    REQUIRE(lock() == 200);
+    const auto refused = [&](const char* name, Bytes changed) {
+        const Bytes good = readFile(s.vault / name);
+        put(s.vault / name, std::string(changed.begin(), changed.end()));
+        nlohmann::json said;
+        CHECK(s.post("/api/personal/unlock", {{"passphrase", kPass}}, &said) == 409);
+        CHECK(said["error"].get<std::string>().starts_with("This library cannot be opened."));
+        CHECK(s.me()["state"] == "locked");
+        CHECK(s.post("/api/search", {{"query", "lighthouse"}}) != 200);
+        put(s.vault / name, std::string(good.begin(), good.end()));
+    };
+    for (const char* name : {"policy.vault", "index.vault"}) {
+        Bytes b = readFile(s.vault / name);
+        b[b.size() / 2] ^= 1;
+        refused(name, b);
+        refused(name, {});
+    }
+    refused("index.vault", older);
+    CHECK(s.unlock(kPass) == 200);  // damage is not a wrong passphrase, so nobody has to wait
+    nlohmann::json found;
+    CHECK(s.post("/api/search", {{"query", "silver bridge"}}, &found) == 200);
+    CHECK(found["results"][0]["id"] == "b.txt");
+}
 TEST_CASE("guessing a personal passphrase is slowed down") {
     Local s({}, true);
     int refused = 0;

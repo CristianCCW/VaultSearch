@@ -186,6 +186,22 @@ void Bert::normalize(const Norm& n, float* x, size_t rows) const {
     for (size_t t = 0; t < rows; ++t) simd::layerNorm(x + t * hidden_, n.scale.data(), n.shift.data(), hidden_);
 }
 
+namespace {
+
+// Working memory of one step, kept by each thread. In a process that holds a large vault, asking
+// the system for it anew every time took as long as the work itself.
+struct Scratch {
+    simd::QuantizedRows in;
+    simd::PackedMatrix keys, values;
+    std::vector<float> turned, att, y, up;
+};
+Scratch& scratch() {
+    thread_local Scratch s;
+    return s;
+}
+
+}  // namespace
+
 // Only attention mixes tokens, and only those of one text. Everything else works on the rows of
 // all texts together, in blocks that are small enough for the cache and spread evenly over threads.
 std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, ThreadPool* pool) const {
@@ -212,7 +228,7 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
     const float scale = 1.0f / std::sqrt(static_cast<float>(dh));
     for (const Layer& l : layers_) {
         forRows([&](size_t r, size_t n) {
-            simd::QuantizedRows in;
+            simd::QuantizedRows& in = scratch().in;
             in.assign(&x[r * H], n, H);
             apply(l.q, in, &q[r * H]);
             apply(l.k, in, &k[r * H]);
@@ -223,8 +239,9 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
         forEach(pool, texts.size() * heads_, [&](size_t i) {
             const size_t text = i / heads_, h = i % heads_, T = texts[text].ids.size(), at = start[text] * H + h * dh;
             const size_t wanted = shorten ? 1 : T;
-            std::vector<float> kt(T * dh), att(wanted * T);
-            simd::PackedMatrix pk, pv;
+            auto& [in, pk, pv, kt, att, y, up] = scratch();
+            kt.resize(T * dh);
+            att.resize(wanted * T);
             for (size_t t = 0; t < T; ++t)
                 for (size_t j = 0; j < dh; ++j) kt[j * T + t] = scale * k[at + t * H + j];
             pk.pack(kt.data(), dh, T, T);
@@ -242,8 +259,9 @@ std::vector<float> Bert::run(const std::vector<Input>& texts, bool firstOnly, Th
             x.resize(rows * H);
         }
         forRows([&](size_t r, size_t n) {
-            simd::QuantizedRows in;
-            std::vector<float> y(n * H), up(n * ffn_);
+            auto& [in, pk, pv, kt, att, y, up] = scratch();
+            y.resize(n * H);
+            up.resize(n * ffn_);
             float* const to = &x[r * H];
             in.assign(&ctx[r * H], n, H);
             apply(l.attnOut, in, y.data());

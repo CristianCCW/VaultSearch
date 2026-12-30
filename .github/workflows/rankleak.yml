@@ -2,7 +2,7 @@
 name: Rankleak
 on:
   push:
-    branches: [main]
+    branches: [main, desktop-public]
     paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]
   pull_request:
     paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]
@@ -31,9 +31,9 @@ jobs:
           docker logs engine | tail -40; exit 1
       - run: |
           cd rankleak
-          python3 -m unittest -v test_rankleak test_elastic 2>&1 | tee test.log ||
-            { grep -E "^(shared|separate|compare|FAIL|ERROR|[A-Za-z.]*Error)" test.log | head -9 | sed 's/^/::error::/'; exit 1; }
-          grep -E "^(shared|separate|compare)" test.log | sed 's/^/::notice::/'
+          python3 -m unittest -v test_rankleak test_elastic test_designs 2>&1 | tee test.log ||
+            { grep -E "^(design|FAIL|ERROR|[A-Za-z.]*Error)" test.log | head -9 | sed 's/^/::error::/'; exit 1; }
+          grep -E "^(shared|separate|compare|design)" test.log | sed 's/^/::notice::/'
         shell: bash
         env:
           RANKLEAK_URL: http://127.0.0.1:9200

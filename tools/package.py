@@ -31,7 +31,6 @@ def put(path, text):
         import textwrap
         p.write_bytes(pdf(content=("BT /F1 11 Tf 50 740 Td 16 TL " + " ".join(f"({l}) Tj T*" for l in textwrap.wrap(text, 75)) + " ET").encode("ascii")))
     else: p.write_text(text, encoding="utf8")
-put("Read me.txt", "These files are invented. Example Ridge does not exist. Try: How long can former employees retain access? Who pays for a stolen laptop? When was the restore test? How much is visitor parking?")
 put("Policies/Leavers.md", "# Leavers\n\nUpon separation, user credentials shall be disabled within four hours. The line manager returns badges and laptops to the service desk on the last working day.")
 put("Policies/Visitors v1.docx", "Visitor parking costs $10 per day. Visitors sign the register at the east gate. Badges are returned on leaving. Escorts stay with their guests at all times.")
 put("Policies/Visitors v2.docx", "Visitor parking costs $12 per day. Visitors sign the register at the east gate. Badges are returned on leaving. Escorts stay with their guests at all times.")

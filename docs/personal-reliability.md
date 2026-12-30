@@ -24,7 +24,7 @@ The order of results is identical, only the label differs. The rule asked for at
 two more wrong warnings and no more unsupported strong ones. It was met, so the check stays.
 
 **This was not a blind test.** The check was written by someone who had read the questions. It was adjusted only on
-[separate questions](../tools/dev-evidence.py) and run once on this set before it was fixed. The files are generated, so real
+[separate questions](../tools/dev-evidence.py) and not changed after its first run on this set. Later reruns gave the same figures. The files are generated, so real
 folders will differ. A fair next test needs questions and files from somebody else.
 
 ### Everything that went wrong

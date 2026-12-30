@@ -10,6 +10,11 @@ START
 4. Your browser opens. Choose a passphrase of at least 15 characters and keep it somewhere safe.
    Nobody can recover it.
 5. Select "Import folder", then ask a question.
+   With the example files, which are invented, try:
+     How long can former employees retain access?
+     How much is visitor parking?
+     How much does a replacement laptop cost?   (the files do not say, and VaultSearch points that out)
+     EV-0412
 Use Quit in the page when you are done. After 15 minutes without use the library locks itself.
 An hour after the last use the program ends.
 

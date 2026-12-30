@@ -67,7 +67,7 @@ struct Args {
     std::map<std::string, std::string> options;
 
     explicit Args(const std::vector<std::string>& argv) {
-        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--rules", "--help", "--version"};
+        static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--rules", "--timing", "--help", "--version"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
                                                       "--as",    "--mode",    "--limit",   "--roles", "--clearance", "--days", "--label",
                                                       "--level", "--display", "--deny",    "--includes", "--max-docs", "--runs", "--min"};
@@ -298,6 +298,7 @@ int run(const Args& a) {
 
     if (cmd == "bench" && a.has("--rules"))
         return runRulesBench(a.number("--max-docs", 100000, 100, 5000000), u8path(a.get("--json")));
+    if (cmd == "bench" && a.has("--timing")) return runTimingBench(u8path(a.get("--json")));
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));
 

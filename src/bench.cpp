@@ -86,6 +86,78 @@ AccessContext reader(size_t teams, size_t rules = 8) {
 
 }  // namespace
 
+// Can someone tell from the time an answer takes that hidden documents contain a word? Measured inside the program, where the
+// times are much cleaner than any that arrive over a network.
+int runTimingBench(const std::filesystem::path& jsonOut) {
+    constexpr size_t kDocs = 100000, kVisible = 20, kWordsEach = 10, kRounds = 400;
+    const std::vector<size_t> hiddenIn{0, 10, 100, 1000, 10000, 50000};
+    ThreadPool builders(std::max(1u, std::thread::hardware_concurrency())), pool(1);
+    const auto probe = [](size_t k, size_t w) { return "probe" + std::to_string(k) + "q" + std::to_string(w) + "x"; };
+    std::printf("%zu documents, half of them hidden. Each word is in %zu documents that the person may read, and in more that are hidden.\n"
+                "%zu searches for each line, in random order, one thread. 50%% is guessing.\n\n", kDocs, kVisible, kWordsEach * kRounds);
+    std::printf("  %-22s  %22s  %22s\n", "", "one index, filtered", "VaultSearch");
+    std::printf("  %-22s  %9s  %11s  %9s  %11s\n", "hidden documents with", "median", "told from 0", "median", "told from 0");
+    std::vector<std::vector<Latency>> latency(2);
+    std::vector<std::vector<double>> told(2);
+    for (const bool split : {false, true}) {
+        Corpus corpus;  // the same texts for both
+        std::vector<EmbeddedDocument> docs(kDocs);
+        // The documents with an even number are visible. Words with the same number w are in the same ones, so that the lines
+        // differ only in what is hidden.
+        for (size_t i = 0; i < kDocs; ++i) {
+            auto& e = docs[i];
+            e.doc.id = "doc-" + std::to_string(i);
+            for (int w = 0; w < 40; ++w) e.doc.text += corpus.word() + " ";
+            for (size_t k : hiddenIn)
+                for (size_t w = 0; w < kWordsEach; ++w)
+                    if (i % 2 == 0 ? (i / 2 + w * 131) % (kDocs / 2 / kVisible) == 0 : k > 0 && (i / 2 + w) % (kDocs / 2 / k) == 0)
+                        e.doc.text += probe(k, w) + " ";
+            e.doc.acl = {Level::Internal, {split && i % 2 ? "team1" : "team0"}, {}};
+            e.passages = {{0, static_cast<uint32_t>(e.doc.text.size())}};
+            e.vectors.assign(16, 0.25f);
+        }
+        const SearchEngine engine(nullptr, Index::build(std::move(docs), 16, Digest{}, builders), pool);
+        const AccessContext who = reader(1, 2);
+        SearchOptions opt;
+        opt.mode = Mode::Keyword;
+        opt.limit = 10;  // always full, so that both designs differ only in what is scored
+        std::vector<std::pair<size_t, size_t>> order;
+        for (size_t k = 0; k < hiddenIn.size(); ++k)
+            for (size_t w = 0; w < kWordsEach; ++w) order.emplace_back(k, w);
+        std::vector<std::vector<double>> times(hiddenIn.size());
+        for (size_t round = 0; round < kRounds + 20; ++round) {  // the first ones warm up
+            std::shuffle(order.begin(), order.end(), corpus.rng);
+            for (auto [k, w] : order) {
+                const std::string word = probe(hiddenIn[k], w);
+                const auto a = Clock::now();
+                const AuthorizedView view(engine.index(), who);
+                (void)engine.search(view, word, {}, opt);
+                if (round >= 20) times[k].push_back(ms(a, Clock::now()) * 1000);
+            }
+        }
+        for (auto& t : times) {
+            // How often a search for this word took longer than one for a word that no hidden document has.
+            std::vector<double> none = times[0];
+            std::sort(none.begin(), none.end());
+            double longer = 0;
+            for (double x : t) {
+                const auto [lo, hi] = std::equal_range(none.begin(), none.end(), x);
+                longer += (static_cast<double>(lo - none.begin()) + static_cast<double>(hi - none.begin())) / 2;
+            }
+            told[split].push_back(longer / static_cast<double>(t.size() * none.size()));
+            latency[split].push_back(percentiles(t));
+        }
+    }
+    nlohmann::ordered_json report = {{"documents", kDocs}, {"searches", kWordsEach * kRounds}, {"simd", simd::backend()}};
+    for (size_t k = 0; k < hiddenIn.size(); ++k) {
+        std::printf("  %-22zu  %6.1f us  %10.1f%%  %6.1f us  %10.1f%%\n", hiddenIn[k], latency[0][k].p50, 100 * told[0][k], latency[1][k].p50, 100 * told[1][k]);
+        report["words"].push_back({{"hidden_documents", hiddenIn[k]}, {"filtered_us", latency[0][k].p50}, {"filtered_told", told[0][k]},
+                                   {"vaultsearch_us", latency[1][k].p50}, {"vaultsearch_told", told[1][k]}});
+    }
+    if (!jsonOut.empty()) std::ofstream(jsonOut) << report.dump(2) << "\n";
+    return 0;
+}
+
 int runRulesBench(size_t documents, const std::filesystem::path& jsonOut) {
     const unsigned threads = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
     ThreadPool builders(std::max(1u, std::thread::hardware_concurrency())), pool(threads);

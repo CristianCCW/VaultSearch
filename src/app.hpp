@@ -93,6 +93,8 @@ int runBeir(const std::shared_ptr<const Embedder>& model, ThreadPool& pool, cons
 int runSquad(const Embedder& model, ThreadPool& pool, const std::filesystem::path& file, const std::filesystem::path& out);
 // What separate statistics cost, from 2 access rules to one for every document.
 int runRulesBench(size_t documents, const std::filesystem::path& jsonOut);
+// Whether the time an answer takes tells that hidden documents contain a word.
+int runTimingBench(const std::filesystem::path& jsonOut);
 int runBench(const std::shared_ptr<const Embedder>& model, size_t maxDocs, const std::filesystem::path& jsonOut);
 
 }  // namespace vs

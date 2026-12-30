@@ -49,6 +49,21 @@ vaultsearch beir beir/scifact beir/nfcorpus beir/fiqa      # minutes for the fir
 - The language models are pre-trained by others, who may have trained on public collections such as these.
 - The second look changes little here (between -0.005 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. `vaultsearch eval` prints both. The glossary, made for security topics, makes almost no difference here.
 
+### Next to well-known models
+
+Makers of embedding models publish nDCG@10 for the same three sets in their model cards (read on December 30, 2026):
+
+| | Parameters | SciFact | NFCorpus | FiQA |
+| --- | ---: | ---: | ---: | ---: |
+| **VaultSearch, the whole search** | 3 × 23 million | **0.739** | **0.383** | **0.396** |
+| [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) | 33 million | 0.713 | 0.343 | 0.403 |
+| [e5-base-v2](https://huggingface.co/intfloat/e5-base-v2) | 109 million | 0.719 | 0.354 | 0.399 |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) | 109 million | 0.740 | 0.374 | 0.406 |
+| [gte-base](https://huggingface.co/thenlper/gte-base) | 109 million | 0.762 | 0.379 | 0.408 |
+| [bge-large-en-v1.5](https://huggingface.co/BAAI/bge-large-en-v1.5) | 335 million | 0.746 | 0.381 | 0.450 |
+
+These are not equals. The other numbers are for a single model without keywords, and adding keywords could help those models too. The table shows what a search reaches with 72 MB of models, on a processor without a graphics card: about as much as one model of 109 million parameters.
+
 ## The demo's own questions
 
 754 questions about the demo documents, searched with an identity that may read everything. These are weaker evidence than the benchmarks, because the project made and graded them itself. The main test is a series of rounds. In each, another language model (Qwen3 4B) wrote 30 questions from randomly chosen documents, in the words of someone who does not know the official terms. The first result was then read against each question and graded right or wrong. After most rounds the causes of the misses were fixed, and the next round used new questions.

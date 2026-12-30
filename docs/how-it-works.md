@@ -25,6 +25,7 @@ flowchart LR
 | Storage | XChaCha20-Poly1305 files, Argon2id passphrase | `vault.cpp`, `crypto.cpp` |
 | Audit log | Encrypted, chained records; an answer is released only after its record is on disk | `audit.cpp` |
 | Web app and API | Loopback only | `server.cpp`, `web/` |
+| AI assistants | [Two tools](assistants.md) over the Model Context Protocol, for one person at a time, through the same search | `mcp.cpp` |
 
 The corpus is 1,236 entries from NIST SP 800-53, SP 800-171, SP 800-218 and the Cybersecurity Framework 2.0, plus 49 invented records from a fictional company.
 
@@ -34,4 +35,4 @@ The corpus is 1,236 entries from NIST SP 800-53, SP 800-171, SP 800-218 and the 
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-130 test cases in twelve groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all four models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Before the desktop part was added they ran about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`; it has not been measured since. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+136 test cases in thirteen groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all four models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, the protocol for AI assistants, and concurrency. Before the desktop part was added they ran about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`; it has not been measured since. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.

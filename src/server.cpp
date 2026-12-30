@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <ctime>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -11,6 +12,7 @@
 
 #include "app.hpp"
 #include "evidence.hpp"
+#include "mcp.hpp"
 #include "personal.hpp"
 #include "shared.hpp"
 #include "text.hpp"
@@ -265,6 +267,10 @@ public:
         });
         s.Post("/api/search", [this](const httplib::Request& q, httplib::Response& r) { search(q, r); });
         s.Post("/api/document", [this](const httplib::Request& q, httplib::Response& r) { document(q, r); });
+        if (!personal()) {
+            s.Post("/mcp", [this](const httplib::Request& q, httplib::Response& r) { assistant(q, r); });
+            s.Get("/mcp", [](const httplib::Request&, httplib::Response& r) { fail(r, 405, "Send messages with POST."); });
+        }
         s.Get("/api/audit", [this](const httplib::Request& q, httplib::Response& r) { audit(q, r); });
     }
 
@@ -617,6 +623,30 @@ private:
         send(r, answer);
     }
 
+    // Search for AI assistants. A token stands for the person; the page's cookie does not count here.
+    void assistant(const httplib::Request& q, httplib::Response& r) {
+        const auto caller = [this, all = q.get_header_value("Authorization")]() -> std::optional<Mcp::Caller> {
+            static constexpr std::string_view kStart = "Bearer ";
+            if (!std::string_view(all).starts_with(kStart)) return std::nullopt;
+            const auto snap = snapshot();
+            auto who = snap->policy->authenticateToken(std::string_view(all).substr(kStart.size()), std::time(nullptr));
+            if (!who) return std::nullopt;
+            return Mcp::Caller{std::move(*who), snap->engine};
+        };
+        if (!caller()) {
+            r.set_header("WWW-Authenticate", "Bearer");
+            return fail(r, 401, "This needs a valid token. Ask for one: vaultsearch user token NAME");
+        }
+        const Mcp::Headers headers{q.get_header_value("MCP-Protocol-Version"), q.get_header_value("Mcp-Method"), q.get_header_value("Mcp-Name")};
+        const auto answer = mcp_.answer(q.body, [&] {
+            auto now = caller();
+            if (!now) throw Error("This access has ended.");
+            return std::move(*now);
+        }, [this](const AccessContext& who, const char* action, const json& detail) { vault()->audit().append(who.user(), action, detail.dump()); }, &headers);
+        r.status = answer.status;
+        if (!answer.message.empty()) r.set_content(answer.message, "application/json");
+    }
+
     // Demo only: one question for two demo people, here and in a design that filters afterwards. It needs no
     // sign-in, because the page already shows the password of these accounts, but it checks that this still works.
     void compare(const httplib::Request& q, httplib::Response& r) {
@@ -731,6 +761,7 @@ private:
     std::vector<std::string> hosts_;
     Sessions sessions_{opt_.idleLimit, opt_.sessionLimit};
     LoginThrottle throttle_;
+    Mcp mcp_;
     std::mutex loginMutex_, snapMutex_;
     std::shared_ptr<const Snapshot> snap_;
     std::mutex compareMutex_;  // guards the rest, for compare()

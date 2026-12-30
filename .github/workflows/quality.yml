@@ -32,6 +32,10 @@ jobs:
         run: build/vaultsearch beir beir/scifact --min 0.735 2>/dev/null
       - name: NFCorpus
         run: build/vaultsearch beir beir/nfcorpus --min 0.375 2>/dev/null
+      - name: An AI assistant with the official client of the Model Context Protocol
+        run: |
+          python3 -m venv mcp && mcp/bin/pip install --quiet mcp==2.4.1
+          mcp/bin/python tools/check_mcp.py build/vaultsearch
       - name: Influence of hidden documents (fails if there is any)
         run: |
           (timeout 60 build/vaultsearch demo || true)

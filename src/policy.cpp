@@ -8,6 +8,7 @@
 namespace vs {
 namespace {
 
+const std::string kTokenStart = "vst_";
 constexpr const char* kLevels[] = {"PUBLIC", "INTERNAL", "CONFIDENTIAL", "SECRET"};
 
 Digest hashPassword(std::string_view password, const Salt& salt, const KdfParams& kdf) {
@@ -134,7 +135,40 @@ Policy::User& Policy::find(const std::string& name) {
     return it->second;
 }
 
-void Policy::setPassword(const std::string& name, std::string_view password) { setHash(find(name), password); }
+void Policy::setPassword(const std::string& name, std::string_view password) {
+    User& u = find(name);
+    setHash(u, password);
+    u.tokens.clear();
+}
+
+std::string Policy::addToken(const std::string& name, const std::string& label, int64_t expires) {
+    User& u = find(name);
+    if (u.disabled) throw Error("user is disabled: " + name);
+    if (label.size() > 100) throw Error("the label is too long");
+    if (u.tokens.size() >= kMaxTokens) throw Error("too many tokens for " + name + "; end them first with: user revoke " + name);
+    std::array<uint8_t, 32> secret;
+    randomBytes(secret);
+    std::string token = kTokenStart + toHex(secret);
+    wipe(secret.data(), secret.size());
+    u.tokens.push_back({label, expires, blake2b(token)});  // 256 random bits need no slow hash
+    return token;
+}
+
+size_t Policy::removeTokens(const std::string& name) {
+    User& u = find(name);
+    const size_t n = u.tokens.size();
+    u.tokens.clear();
+    return n;
+}
+
+std::optional<AccessContext> Policy::authenticateToken(std::string_view token, int64_t now) const {
+    if (token.size() != kTokenStart.size() + 64 || !token.starts_with(kTokenStart)) return std::nullopt;
+    const Digest hash = blake2b(token);
+    for (auto& [name, u] : users_)
+        for (auto& t : u.tokens)
+            if (constantTimeEqual(t.hash, hash)) return u.disabled || t.expires <= now ? std::nullopt : std::optional(contextFor(name, u));
+    return std::nullopt;
+}
 
 void Policy::setAccess(const std::string& name, std::optional<Level> clearance,
                        std::optional<std::vector<std::string>> roles) {
@@ -150,6 +184,7 @@ void Policy::setAccess(const std::string& name, std::optional<Level> clearance,
 void Policy::setDisabled(const std::string& name, bool disabled) {
     User& u = find(name);
     u.disabled = disabled;
+    u.tokens.clear();
     u.epoch = nextEpoch_++;  // ends existing sessions
 }
 
@@ -224,13 +259,15 @@ std::string Policy::describe() const {
     out += "Users\n";
     for (auto& [n, u] : users_)
         out += "  " + n + "  " + levelName(u.clearance) + "  roles: " + join(u.roles) + (u.disabled ? "  DISABLED" : "") +
-               "  " + u.display + "\n";
+               "  " + u.display + (u.tokens.empty() ? "" : "  tokens: " + std::to_string(u.tokens.size())) + "\n";
     return out;
 }
 
 Bytes Policy::serialize() const {
+    // Version 1 has no tokens. A vault without any stays readable for older programs.
+    const bool tokens = std::any_of(users_.begin(), users_.end(), [](auto& u) { return !u.second.tokens.empty(); });
     ByteWriter w;
-    w.put(uint32_t{1});
+    w.put(uint32_t{tokens ? 2u : 1u});
     w.put(kdf_.memoryKiB);
     w.put(kdf_.passes);
     writeRaw(w, dummySalt_);
@@ -250,13 +287,21 @@ Bytes Policy::serialize() const {
         w.put(u.epoch);
         writeRaw(w, u.salt);
         writeRaw(w, u.hash);
+        if (!tokens) continue;
+        w.put(static_cast<uint32_t>(u.tokens.size()));
+        for (auto& t : u.tokens) {
+            w.str(t.label);
+            w.put(t.expires);
+            writeRaw(w, t.hash);
+        }
     }
     return w.take();
 }
 
 Policy Policy::deserialize(std::span<const uint8_t> data) {
     ByteReader r(data);
-    if (r.get<uint32_t>() != 1) throw Error("unsupported policy version");
+    const uint32_t version = r.get<uint32_t>();
+    if (version != 1 && version != 2) throw Error("unsupported policy version");
     KdfParams kdf;
     kdf.memoryKiB = r.get<uint32_t>();
     kdf.passes = r.get<uint32_t>();
@@ -280,6 +325,14 @@ Policy Policy::deserialize(std::span<const uint8_t> data) {
         u.epoch = r.get<uint64_t>();
         readInto(r, u.salt);
         readInto(r, u.hash);
+        if (version == 2) {
+            u.tokens.resize(r.count());
+            for (auto& t : u.tokens) {
+                t.label = r.str();
+                t.expires = r.get<int64_t>();
+                readInto(r, t.hash);
+            }
+        }
         p.users_.emplace(std::move(name), std::move(u));
     }
     if (r.remaining()) throw Error("corrupt policy");

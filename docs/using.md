@@ -12,6 +12,7 @@ vaultsearch user add sam --clearance INTERNAL --roles auditor               # ma
 vaultsearch import ./contracts --level CONFIDENTIAL --roles legal   # PDF, Word, Excel, PowerPoint, CSV, HTML, text
 vaultsearch ingest records.jsonl
 vaultsearch serve
+vaultsearch user token jane                                  # lets an AI assistant search as jane, see assistants.md
 ```
 
 A file that cannot be read does not stop an import: it is listed with the reason, for example that it is a scan or protected. Importing a folder again only processes what changed. What an Office file hides, such as a hidden sheet or slide, is left out, because everyone with the right to the document would see it. Documents are stored in parts of 2,000, so an interrupted import continues where it stopped, and a long one does not hold up changes to users and rights. If someone removes or changes a document while an import is replacing it, their change stands and the import lists the document. A document's id is the folder's name and the path in it, such as `contracts/2026/lease.pdf`, of at most 1,024 bytes. Files that were deleted from the folder stay in the vault until you `remove` them.

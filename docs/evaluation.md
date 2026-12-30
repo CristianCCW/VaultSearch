@@ -9,7 +9,7 @@ Except where a note says otherwise, a command next to each figure repeats it. Gi
 | | One index, results filtered afterwards | VaultSearch |
 | --- | --- | --- |
 | Answers whose scores or documents differ | 5,242 of 5,278 | **0 of 5,278** |
-| Answers with other documents or another order | 806 of 5,278 | **0 of 5,278** |
+| Answers with other documents or another order | 808 of 5,278 | **0 of 5,278** |
 
 Only 17 to 39 of the 1,285 documents are hidden, depending on the person. They still shift nearly every score, because word statistics and document counts include them. The comparison uses the same ranking and filters the best 100 results.
 

@@ -7,6 +7,7 @@
 #include <map>
 
 #include "app.hpp"
+#include "mcp.hpp"
 #include "personal.hpp"
 #include "json.hpp"
 
@@ -27,6 +28,8 @@ Set up a vault (operator):
   vaultsearch user add NAME --clearance LEVEL --roles a,b [--display "Full Name"]
   vaultsearch user set NAME [--clearance LEVEL] [--roles a,b]
   vaultsearch user passwd|disable|enable|remove NAME
+  vaultsearch user token NAME [--days N] [--label TEXT]    lets an AI assistant search as this person
+  vaultsearch user revoke NAME                             ends all tokens of this person
   vaultsearch policy
   vaultsearch ingest FILE.jsonl...
   vaultsearch import PATH... --level LEVEL --roles a,b [--deny c,d]    files or folders: PDF, Word, Excel,
@@ -39,6 +42,7 @@ Use it:
   vaultsearch serve [--port N] [--open] [--allow-host NAME] [--secure-cookie]
   vaultsearch search --as USER "question" [--mode hybrid|keyword|semantic] [--limit N] [--json]
   vaultsearch show --as USER DOCUMENT-ID
+  vaultsearch mcp --as USER                for an AI assistant on this computer (Model Context Protocol)
 
 Check it:
   vaultsearch audit verify|show
@@ -65,7 +69,7 @@ struct Args {
     explicit Args(const std::vector<std::string>& argv) {
         static const std::set<std::string> kFlags = {"--open", "--sweep", "--secure-cookie", "--json", "--rules", "--help", "--version"};
         static const std::set<std::string> kValues = {"--vault", "--model",   "--threads", "--port",  "--allow-host",
-                                                      "--as",    "--mode",    "--limit",   "--roles", "--clearance",
+                                                      "--as",    "--mode",    "--limit",   "--roles", "--clearance", "--days", "--label",
                                                       "--level", "--display", "--deny",    "--includes", "--max-docs", "--runs", "--min"};
         bool raw = false;
         for (size_t i = 1; i < argv.size(); ++i) {
@@ -237,6 +241,36 @@ void serveUntilStopped(Vault& vault, const std::shared_ptr<const Embedder>& mode
     serve(vault, model, pool, opt);
 }
 
+// One message in each line of the standard input, and nothing but answers on the standard output.
+void answerAssistant(Vault& vault, const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const std::string& name) {
+    std::string policyVersion, indexVersion;
+    std::shared_ptr<const Policy> policy;
+    std::shared_ptr<const SearchEngine> engine;
+    const auto open = [&] {
+        if (const std::string now = vault.policyVersion(); now != policyVersion) {
+            policy = std::make_shared<const Policy>(vault.loadPolicy());
+            policyVersion = now;
+        }
+        if (const std::string now = vault.indexVersion(); now != indexVersion) {
+            engine = std::make_shared<const SearchEngine>(model, vault.loadIndex(pool), pool);
+            indexVersion = now;
+        }
+        return Mcp::Caller{policy->actAs(name), engine};
+    };
+    const auto log = [&](const AccessContext& who, const char* action, nlohmann::json detail) {
+        detail["as"] = who.user();
+        vault.audit().append("operator", action, detail.dump());
+    };
+    open();  // problems show at once, not at the first question
+    std::cerr << "VaultSearch answers an assistant with the rights of " << name << ".\n";
+    Mcp mcp;
+    for (std::string line; std::getline(std::cin, line);) {
+        if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
+        const std::string answer = mcp.answer(line, open, log).message;
+        if (!answer.empty()) std::cout << answer << '\n' << std::flush;
+    }
+}
+
 // False for a demo vault from another version or model. Anything else that is wrong with it,
 // such as tampering, stays an error: showing those errors is part of the demonstration.
 bool demoIsCurrent(const fs::path& dir, const Embedder& model, ThreadPool& pool) {
@@ -395,11 +429,12 @@ int run(const Args& a) {
     }
 
     static const std::set<std::string> kCommands = {"role",  "user",   "policy", "ingest", "import", "remove", "stats",
-                                                    "serve", "search", "show",   "audit",  "eval",   "leaks",   "passphrase"};
+                                                    "serve", "search", "show",   "audit",  "eval",   "leaks",   "passphrase", "mcp"};
     if (!kCommands.contains(cmd)) throw Error("unknown command \"" + cmd + "\" (see vaultsearch --help)");
-    static const std::map<std::string, size_t> kWords = {{"role", 3}, {"user", 3}, {"policy", 1}, {"stats", 1}, {"serve", 1},
+    static const std::map<std::string, size_t> kWords = {{"role", 3}, {"user", 3}, {"policy", 1}, {"stats", 1}, {"serve", 1}, {"mcp", 1},
                                                          {"show", 2}, {"audit", 2}, {"eval", 2}, {"leaks", 2}, {"passphrase", 1}};
     if (const auto most = kWords.find(cmd); most != kWords.end()) a.atMost(most->second);
+    if (cmd == "mcp" && !envVar("VAULTSEARCH_PASSPHRASE")) throw Error("set VAULTSEARCH_PASSPHRASE; an assistant cannot type it in");
     Vault vault(dir, passphrase());
     if (!vault.audit().hasWitness())
         std::cerr << "note: this computer has not seen this vault before, so it cannot tell whether it is the latest copy.\n";
@@ -440,6 +475,22 @@ int run(const Args& a) {
             std::string pw = newPassword(name);
             audited("user.passwd", {{"user", name}}, [&](Policy& p) { p.setPassword(name, pw); });
             wipe(pw);
+        } else if (act == "token") {
+            const auto days = static_cast<int64_t>(a.number("--days", 90, 1, 366));
+            const std::string label = a.get("--label");
+            const int64_t expires = std::time(nullptr) + days * 24 * 60 * 60;
+            std::string token;
+            vault.updatePolicy([&](Policy& p) {
+                token = p.addToken(name, label, expires);
+                vault.audit().append("operator", "user.token", nlohmann::json{{"user", name}, {"days", days}, {"label", label}}.dump());
+            });
+            std::cout << "For programs that search as " << name << " on /mcp of the server, for " << days << " days. It is shown only now:\n\n"
+                      << token << "\n\nWhoever has it may read what " << name << " may read. To end it: vaultsearch user revoke " << name << "\n";
+            wipe(token);
+        } else if (act == "revoke") {
+            audited("user.revoke", {{"user", name}}, [&](Policy& p) {
+                if (!p.removeTokens(name)) throw Error(name + " has no tokens");
+            });
         } else if (act == "disable" || act == "enable") {
             audited("user." + act, {{"user", name}}, [&](Policy& p) { p.setDisabled(name, act == "disable"); });
         } else if (act == "remove") {
@@ -505,6 +556,8 @@ int run(const Args& a) {
         if (const std::string also = match.shown(); !weak && !also.empty() && !a.has("--json"))
             std::cout << "Also looked for: " << also << "\n\n";
         printHits(hits, weak, a.has("--json"));
+    } else if (cmd == "mcp") {
+        answerAssistant(vault, loadModel(a), pool, a.need("--as"));
     } else if (cmd == "show") {
         AccessContext who = vault.loadPolicy().actAs(a.need("--as"));
         const std::string& id = a.word(1, "document id");

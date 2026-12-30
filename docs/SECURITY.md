@@ -27,6 +27,8 @@
 
 **Web.** The server listens on 127.0.0.1 only. It checks the Host header (DNS rebinding), Origin and content type (cross-site requests), and sends a strict Content Security Policy; the page inserts text only as text. Session tokens are random, stored hashed, `HttpOnly` and `SameSite=Strict`, with 15 minutes idle and 8 hours total lifetime. Five failed sign-ins start a growing delay, and unknown names behave like known ones. The table of failed sign-ins has a fixed size, so a flood of invented names cannot exhaust memory. Text printed to a terminal is stripped of control sequences.
 
+**Assistants.** `/mcp` takes a token instead of a password. A token is 256 random bits, stored hashed, belongs to one person and ends after a set time, with a new password, when the account is disabled, or on request. It opens nothing else, and every use is checked against the live policy and audited. [What this does not protect](assistants.md#what-is-protected-and-what-is-not) is mainly what happens to a text after the assistant has read it.
+
 ## Known limits
 
 - The glossary (`models/glossary.txt`) and the model files are not encrypted, and the interface shows matching glossary terms to everyone. Keep confidential names out of it. Whether an entry is used depends only on the question and on documents the user may read.

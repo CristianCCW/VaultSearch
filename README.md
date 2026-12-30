@@ -14,7 +14,7 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 | | Usual design: one index, filtered afterwards | VaultSearch |
 | --- | ---: | ---: |
 | Answers whose scores or documents hidden files changed | 5,242 of 5,278 | **0** |
-| Answers with other documents or another order | 806 of 5,278 | **0** |
+| Answers with other documents or another order | 808 of 5,278 | **0** |
 | One search, 100,000 documents, 1,000 access rules, person who may read half | 7.6 ms | **4.1 ms** |
 
 - **The attack works, but not here.** Against SQLite FTS5 with results filtered afterwards, a reader who sees only the order named all 575 tested words of hidden documents, without a false alarm on 300 others. [The same attack](tools/leak_attack.py) is a test of this engine and learns nothing.
@@ -45,6 +45,17 @@ The browser opens with 1,285 documents of an invented company and seven people t
 | Someone pretended to be a vendor to steal money | Priya (finance), Maya (security) |
 | Known holes in our systems that are not patched yet | Maya only |
 
+## For AI assistants
+
+An assistant that answers from company documents has the same problem, and it can ask thousands of questions. Give each person a token, and their assistant finds what they may read, with the same guarantee, over the [Model Context Protocol](https://modelcontextprotocol.io):
+
+```sh
+vaultsearch user token maya.chen --vault demo-vault       # while the demo runs; passphrase: demo-vault-not-for-real-data
+claude mcp add --transport http vaultsearch http://localhost:8080/mcp --header "Authorization: Bearer vst_..."
+```
+
+[Other assistants, your own programs, and what this does not protect](docs/assistants.md)
+
 ## How documents stay hidden
 
 Many systems rank everything first and remove forbidden results afterwards. But BM25 gives rare words more weight, and to know how rare a word is, it counts the hidden documents too.
@@ -57,6 +68,7 @@ Around that: parsers for PDF, Word, Excel, PowerPoint and web pages, tokenizer a
 | --- | --- |
 | [How it works](docs/how-it-works.md) | The parts, where their code is, and the tests |
 | [Your own documents](docs/using.md) | Set up a vault with people and roles, import, serve |
+| [AI assistants](docs/assistants.md) | Search with one person's rights, over the Model Context Protocol |
 | [Security design](docs/SECURITY.md) | What is protected from whom, and known limits |
 | [Measured results](docs/evaluation.md) | Leaks, search quality, speed |
 

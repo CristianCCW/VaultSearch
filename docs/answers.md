@@ -10,7 +10,7 @@ with a small question-answering model, names the words that answer the question,
 Half of them have no answer: their authors wrote them to look as if the article answered them. The articles were cut into files of four
 paragraphs and imported as one library, so the program first has to find the right one of 154 files.
 
-Settings were chosen on half of the articles. The code was committed (383369d) and then run once on the other half:
+Settings were chosen on half of the articles. The code was committed (fa210cb) and then run once on the other half:
 
 | 500 questions with an answer, 500 without | Before | First run | Now |
 | --- | ---: | ---: | ---: |

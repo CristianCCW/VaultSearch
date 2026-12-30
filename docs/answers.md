@@ -14,10 +14,10 @@ Settings were chosen on half of the articles. The code was committed (383369d) a
 
 | 500 questions with an answer, 500 without | Before | First run | Now |
 | --- | ---: | ---: | ---: |
-| **Called a strong match although there is no answer** | 405 | 93 | **93** |
-| Wrong passage first, called a strong match | 98 | 43 | **36** |
-| Right passage first | 382 | 409 | **438** |
-| ... and called a strong match | 345 | 346 | **369** |
+| **Called a strong match although there is no answer** | 405 | 93 | **95** |
+| Wrong passage first, called a strong match | 98 | 43 | **37** |
+| Right passage first | 382 | 409 | **435** |
+| ... and called a strong match | 345 | 346 | **368** |
 | Time per question, median | 48 ms | 185 ms | 185 ms |
 
 ```sh
@@ -42,7 +42,7 @@ but the test itself was no longer new.
 
 Language models know little about rare names, and a long file has many passages. Whoever typed a name that occurs once got the right file
 and then often a passage without the name, under "No good match". Now the words of the question count too when a passage is chosen, a file
-with every word of a short query comes before files that are merely similar, and a passage with every word is a strong match.
+with every word of a name comes before files that are merely similar, and a passage with every word is a strong match.
 
 17 whole articles of the test half, about 29,000 characters each, and names that occur in one place:
 

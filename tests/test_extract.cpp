@@ -5,6 +5,8 @@
 #include "helpers.hpp"
 #include "text.hpp"
 
+using namespace std::string_view_literals;
+
 TEST_SUITE_BEGIN("extract");
 
 namespace {
@@ -329,7 +331,7 @@ TEST_CASE("says why a file cannot be read") {
 TEST_CASE("reads English text saved in the old Windows encoding") {
     CHECK(extract(bytes("The caf\xe9 on the ground floor charges \x80 4 for lunch \x96 cash only."), ".txt").text ==
           "The caf\u00E9 on the ground floor charges \u20AC 4 for lunch \u2013 cash only.");
-    CHECK_THROWS_AS(extract(bytes(std::string_view("a picture or a program, not text \0\xe9 at all, whatever its name says", 71)), ".txt"), Error);
+    CHECK_THROWS_AS(extract(bytes("a picture or a program, not text \0\xe9 at all, whatever its name says"sv), ".txt"), Error);
 }
 
 TEST_CASE("a small Office file cannot stand for unlimited text") {

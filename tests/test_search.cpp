@@ -83,6 +83,25 @@ TEST_CASE("finds exact identifiers in every spelling") {
     CHECK(r.top("maya.chen", "VULN-318") == "MD-SEC-044");
 }
 
+TEST_CASE("a rare reference inside a document is found among many similar ones") {
+    ThreadPool pool(4);
+    std::vector<Document> docs;
+    for (int i = 0; i < 60; ++i) {
+        Document d;
+        d.id = d.title = "note " + std::to_string(i);
+        d.text = "Site note. Reference ZX-" + std::to_string(500 + i) + ". Inspect the gate before the carrier arrives. Clean the shelf within " + std::to_string(i + 2) + " days.";
+        d.acl = {Level::Public, {"*"}, {}};
+        docs.push_back(std::move(d));
+    }
+    auto index = Index::build(embedAll(std::move(docs), *model(), pool), model()->dim(), model()->digest(), pool);
+    SearchEngine engine(model(), index, pool);
+    const auto who = demoPolicy().actAs("maya.chen");
+    for (int i : {0, 17, 42, 59}) {
+        const auto hits = engine.search(who, "What does note ZX-" + std::to_string(500 + i) + " say?");
+        REQUIRE(!hits.empty());
+        CHECK(hits[0].id == "note " + std::to_string(i));
+    }
+}
 TEST_CASE("a rare number in the question finds the document that states it") {
     RealEngine r;
     const char* q = "Looking to buy a company for 137 million with cash and potential risks involved";

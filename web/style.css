@@ -121,7 +121,7 @@ td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #setup {max-width:520px;padding-top:9vh}
 #setup-form,#setup-new {display:grid;gap:6px}
 #setup-form input:not([type=checkbox]) {margin-bottom:10px}
-#setup-form input[type=checkbox] {width:auto;accent-color:var(--accent);margin:5px 0 0}
+#setup-form input[type=checkbox] {flex:none;width:18px;height:18px;padding:0;accent-color:var(--accent);margin:5px 0 0}
 .check {display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;color:var(--soft)}
 #setup-title:focus {outline:none}
 #status strong {color:var(--ink)}

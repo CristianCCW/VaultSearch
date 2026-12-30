@@ -4,6 +4,8 @@
 #include <fstream>
 #include <cstdio>
 #include <algorithm>
+#include <atomic>
+#include <optional>
 #include <chrono>
 #include <set>
 #ifdef _WIN32
@@ -287,27 +289,54 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
         else if (action == "remove") gone.insert(id);
         else throw Error("Unknown action.");
     }
-    size_t staged = 0;
+    size_t staged = 0, seen = 0, waiting = 0;
+    const auto reject = [](json& row, const std::string& reason, bool kept) {
+        bool unsupported = reason == "unsupported" || reason == "links are skipped";
+        row["status"] = unsupported ? "unsupported" : "failed";
+        row["state"] = unsupported ? "unsupported" :
+            reason.find("contains no text") != std::string::npos ? "no extractable text" :
+            reason.find("exceeds") != std::string::npos || reason.find("more data than allowed") != std::string::npos ||
+            reason.find("too much text") != std::string::npos ? "too large" : "failed";
+        row["reason"] = (reason == "unsupported" ? std::string("file type not supported") : reason) +
+            (kept ? ". Previous indexed copy kept." : "");
+    };
+    // Vectors take nearly all the time of an import, so files are embedded side by side in groups.
+    struct Pending {
+        Document doc;
+        size_t row;
+        bool kept;
+    };
+    std::vector<Pending> todo;
+    const auto embedWaiting = [&] {
+        std::vector<std::optional<EmbeddedDocument>> made(todo.size());
+        std::atomic<bool> go{true};
+        std::atomic<size_t> ready{0};
+        const size_t before = seen - todo.size();
+        pool.parallelFor(todo.size(), [&](size_t i) {
+            if (!go) return;
+            try { made[i] = embedDocument(std::move(todo[i].doc),model,nullptr,&pool); }
+            catch (const Error&) { /* reported below */ }
+            if (!tick("Reading",before + ++ready,keys.size())) go = false;
+        });
+        for (size_t i = 0; go && i < made.size(); ++i) {
+            if (made[i]) put.push_back(std::move(*made[i]));
+            else reject(report[todo[i].row],"could not index this text",todo[i].kept);
+        }
+        todo.clear();
+        waiting = 0;
+        return go.load();
+    };
     for (const auto& key : keys) {
-        if (!tick(preview ? "Comparing" : "Reading",report.size(),keys.size())) return cancelled;
+        if (!tick(preview ? "Comparing" : "Reading",seen - todo.size(),keys.size())) return cancelled;
+        ++seen;
         auto original = readOriginal(root,key);
         auto old = view.find(key);
         const bool same = old && record(*old).at("digest") == original.digest;
         signature.push_back({key,original.digest,original.state});
         json row{{"id",key},{"change",!old ? "new" : same ? "unchanged" : "changed"}};
-        auto reject = [&](const std::string& reason) {
-            bool unsupported = reason == "unsupported" || reason == "links are skipped";
-            row["status"] = unsupported ? "unsupported" : "failed";
-            row["state"] = unsupported ? "unsupported" :
-                reason.find("contains no text") != std::string::npos ? "no extractable text" :
-                reason.find("exceeds") != std::string::npos || reason.find("more data than allowed") != std::string::npos ||
-                reason.find("too much text") != std::string::npos ? "too large" : "failed";
-            row["reason"] = (reason == "unsupported" ? std::string("file type not supported") : reason) +
-                (old ? ". Previous indexed copy kept." : "");
-        };
-        if (original.state != "ok") reject(original.state);
+        if (original.state != "ok") reject(row,original.state,!!old);
         else if (same) row["status"] = "unchanged";
-        else if (staged + original.text.size() > (64u << 20)) reject("batch exceeds 64 MiB of new text, try a smaller folder");
+        else if (staged + original.text.size() > (64u << 20)) reject(row,"batch exceeds 64 MiB of new text, try a smaller folder",!!old);
         else {
             staged += original.text.size();
             row["status"] = old ? "updated" : "added";
@@ -317,13 +346,15 @@ json PersonalLibrary::manage(Vault& vault, const Embedder& model, ThreadPool& po
                 doc.text = std::move(original.text);
                 doc.acl = {Level::Public, {"*"}, {}};
                 doc.source = json{{"schema",1},{"relative",key},{"digest",original.digest},{"indexed",utcNow()},{"modified",original.modified}}.dump();
-                try { put.push_back(embedDocument(std::move(doc),model,nullptr,&pool)); }
-                catch (const Error&) { reject("could not index this text"); }
+                waiting += doc.text.size();
+                todo.push_back({std::move(doc),report.size(),!!old});
             }
         }
         if (!row.contains("state")) row["state"] = preview && !same ? "ready" : "indexed";
         report.push_back(std::move(row));
+        if ((todo.size() >= 96 || waiting > (4u << 20)) && !embedWaiting()) return cancelled;
     }
+    if (!todo.empty() && !embedWaiting()) return cancelled;
     if (batch) {
         for (const auto& shard : view.shards())
             for (uint32_t i = 0; i < shard->docCount(); ++i) {

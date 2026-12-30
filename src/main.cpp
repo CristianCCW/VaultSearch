@@ -252,7 +252,9 @@ int run(const Args& a) {
     }
     const std::string& cmd = a.words[0];
     const size_t cores = std::max(1u, std::thread::hardware_concurrency());
-    ThreadPool pool(static_cast<unsigned>(a.number("--threads", cores, 1, 256)));
+    // A desktop program leaves two threads for whatever else the person is doing.
+    const size_t usual = cmd == "personal" && cores > 3 ? cores - 2 : cores;
+    ThreadPool pool(static_cast<unsigned>(a.number("--threads", usual, 1, 256)));
 
     if (cmd == "bench")
         return runBench(loadModel(a), a.number("--max-docs", 200000, 10000, 5000000), u8path(a.get("--json")));

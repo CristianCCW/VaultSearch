@@ -66,7 +66,69 @@ try {
    console.log('Captured '+name);
  }
  if(screens) await send('Emulation.setDeviceMetricsOverride',{width:1180,height:1050,deviceScaleFactor:1,mobile:false});
- for(let round=1;round<=2;round++){
+ // First run of the windowless program: setup page, wrong entries, evidence and version notes, lock, unlock, quit.
+ async function setup(){
+   const run=join(base,'setup'),folder=join(run,'Client files');
+   mkdirSync(join(folder,'Old'),{recursive:true});
+   const rest=' Visitors sign the register at the east gate. Badges are returned on leaving. Escorts stay with their guests at all times.';
+   writeFileSync(join(folder,'Visitors v2.txt'),'Parking for Kestrel House visitors costs $12 per day.'+rest);
+   writeFileSync(join(folder,'Old','Visitors v1.txt'),'Parking for Kestrel House visitors costs $10 per day.'+rest);
+   writeFileSync(join(folder,"Note' onmouseover='window.hit=1 &lt;b&gt;.txt"),'<script>window.hit=1</script><img src=x onerror="window.hit=1"> Marigold <b>bold</b>');
+   writeFileSync(join(folder,'Travel.txt'),'Obtain written authorization from the security director before carrying a laptop abroad.');
+   app=spawn(join(build,'VaultSearch Desktop.exe'),['personal',folder,'--threads','3'],{cwd:run,
+     env:{...env,VAULTSEARCH_STATE_DIR:join(run,'state')},stdio:['ignore','pipe','inherit']});
+   const [url]=await once(createInterface({input:app.stdout}),'line');
+   const text=sel=>js('document.querySelector('+JSON.stringify(sel)+').textContent');
+   const fill=(id,v)=>js('document.getElementById('+JSON.stringify(id)+').value='+JSON.stringify(v));
+   const shot=async name=>{if(screens)await capture(name)};
+   await send('Page.navigate',{url});
+   await wait('!document.querySelector("#setup").hidden && document.querySelector("#setup-title").textContent');
+   assert.equal(await text('#setup-title'),'Protect your new library');
+   assert(!(await js('location.href')).includes('personal='));
+   await shot('16-setup');
+   const pass='five fictional words '+randomBytes(6).toString('hex');
+   await fill('passphrase',pass);await fill('repeat','something else');await js('document.getElementById("understood").checked=true');
+   await click('#setup-go');
+   await wait('document.querySelector("#setup-error").textContent.includes("differ")');
+   await fill('repeat',pass);
+   await click('#setup-go');
+   await wait('!document.querySelector("#search").hidden && document.querySelector("#library-status").textContent.includes("Ready for manual")');
+   assert(!(await js('location.href')).includes(encodeURIComponent('fictional')));
+   assert.equal(await js('document.getElementById("passphrase").value'),'');
+   await click('#import-files');
+   await wait('document.querySelector("#file-count").textContent.startsWith("4 indexed")');
+   const ask=async q=>{await fill('query',q);await js('document.querySelector("#results").replaceChildren()');await click('#search-form button');await wait('document.querySelector("#results li")')};
+   await ask('How much is parking for Kestrel House visitors?');
+   assert.match(await text('#status'),/^Strong match/);
+   assert.match(await text('#results .versions'),/Visitors v[12]\.txt · dated .* · text differs.*cannot tell which one is in force/);
+   await shot('17-versions');
+   await ask('How much does a replacement travel laptop cost?');
+   assert.match(await text('#status'),/^Related, but may not answer this/);
+   await shot('18-related');
+   await ask('Marigold');
+   await click('#results li button');
+   await wait('document.querySelector("#original").textContent.includes("<script>")');
+   assert.equal(await js('window.hit===undefined && !document.querySelector("#original *") && !document.querySelector("#doc-text img")'),true);
+   await shot('19-text-stays-text');
+   await click('#doc-close');
+   await click('#logout');
+   await wait('document.querySelector("#setup-title").textContent==="Unlock your library"');
+   assert.equal(await js('document.querySelector("#results").children.length+document.querySelector("#files").children.length'),0);
+   await fill('passphrase','not the right passphrase');await click('#setup-go');
+   await wait('document.querySelector("#setup-error").textContent.includes("does not open")');
+   await shot('20-locked');
+   await fill('passphrase',pass);await click('#setup-go');
+   await wait('document.querySelector("#file-count").textContent.startsWith("4 indexed")');
+   const closed=once(app,'exit');
+   await click('#quit');
+   await wait('document.querySelector("#setup-title").textContent==="VaultSearch has stopped"');
+   const [status]=await closed;
+   app=null;
+   assert.equal(status,0);
+   console.log('PASS windowless setup, passphrase checks, evidence and version notes, text stays text, lock, unlock and quit');
+ }
+ if(process.argv.includes('--setup')) await setup();
+ else for(let round=1;round<=2;round++){
    const run=join(base,'run'+round),folder=join(run,'Example Ridge'),doc=join(folder,'Identity.txt');
    mkdirSync(folder,{recursive:true});
    const original="Example Ridge • Section 4.2\nUpon separation, user credentials shall be disabled within four hours.";

@@ -16,6 +16,7 @@ constexpr double kK1 = 1.2, kB = 0.75;
 constexpr double kRrfK = 60;
 constexpr double kMinSemantic = 0.05;  // weaker semantic matches are noise
 constexpr double kNumberBonus = 0.15;  // for a rare number from the question, such as "137 million"
+constexpr double kReferenceBonus = 0.3;  // for a rare reference such as "ZX-0412" in the text of a document
 constexpr size_t kRareShare = 200;     // rare: in at most one of this many documents
 // The second look: a model that reads question and text together can add at most this much,
 // so only documents that close to the best one need it.
@@ -35,6 +36,7 @@ struct QueryTerm {
     double count = 0, idf = 0;
     bool identifier = false;
     bool rareNumber = false;
+    bool rareReference = false;
 };
 
 // Every statistic comes from the view, i.e. only from documents this user may read. With
@@ -66,6 +68,8 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query) {
         for (auto& s : view.shards()) df += s->postings(text).size();
         auto d = static_cast<double>(df);
         q.rareNumber = q.rareNumber && df <= std::max<size_t>(1, view.docCount() / kRareShare);
+        q.rareReference = q.identifier && df <= std::max<size_t>(3, view.docCount() / kRareShare) &&
+                          std::any_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
         q.idf = std::log(1 + (n - d + 0.5) / (d + 0.5));
         out.ceiling += q.count * q.idf * (kK1 + 1);
         if (df > 0) out.terms.push_back(std::move(q));
@@ -165,11 +169,12 @@ void markNamed(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<
     }
 }
 
-// Numbers mean little to the language models, so a rare one that matches gets extra weight.
+// Numbers and references mean little to the language models, so a rare one that matches gets extra weight.
 void markNumbers(const Shard& s, const std::vector<QueryTerm>& terms, std::vector<double>& bonus) {
     for (auto& t : terms)
-        if (t.rareNumber)
-            for (const Posting& p : s.postings(t.text)) bonus[p.doc] = std::max(bonus[p.doc], kNumberBonus);
+        if (t.rareNumber || t.rareReference)
+            for (const Posting& p : s.postings(t.text))
+                bonus[p.doc] = std::max(bonus[p.doc], t.rareReference ? kReferenceBonus : kNumberBonus);
 }
 
 double share(double keyword, double ceiling) { return ceiling > 0 ? keyword / ceiling : 0; }

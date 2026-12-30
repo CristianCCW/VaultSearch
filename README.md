@@ -82,7 +82,7 @@ The same engine as a Windows program for a folder of your own files, without con
 ## Limits
 
 - English only. Scanned PDFs need text recognition first.
-- The whole index is in memory and vector search is exact, which suits up to a few hundred thousand passages.
+- The whole index is in memory and vector search is exact, which suits up to a few hundred thousand passages. With 98,000 on a laptop, [a search takes 0.07 seconds and adding one document 6](docs/evaluation.md#a-large-vault-on-a-laptop).
 - A demonstration project without an independent security audit. Built with AI assistance (Claude, OpenAI Codex), as the commits say.
 
 **Contact:** [open an issue](https://github.com/CristianCCW/VaultSearch/issues/new), about a mistake you found, a question or work. Issues are public.

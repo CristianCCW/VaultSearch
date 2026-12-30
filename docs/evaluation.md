@@ -115,6 +115,25 @@ Search alone, without the second look, on synthetic documents of which the user 
 
 A question that uses the glossary scans the vectors a second time. With 200,000 documents, throughput went from 59 queries per second with one user to 432 with four simultaneous users. Gains above the thread count come from cache effects, so expect other machines to differ.
 
+### A large vault on a laptop
+
+The running web server with 57,600 real documents (the FiQA collection, 97,814 passages, 21 access rules), measured over HTTP on a laptop with an AMD Ryzen 5 5500U, which has 6 cores and AVX2 but no VNNI. 200 questions for each person:
+
+| | |
+| --- | --- |
+| Import of 1,200 more documents, all vectors computed | 50 s |
+| Start of the server | 3.8 s |
+| Memory while running, and at most while loading | 720 MB, 1.5 GB |
+| One search, median and 95th percentile | 71 and 89 ms for someone who may read everything, 63 and 80 ms for someone who may read 5% |
+| Eight people at once | 31 searches a second, half of them within 0.25 s |
+| Adding one document | 5.7 s, and the first search after it takes 3.3 s, because the server reads the vault again |
+
+The index is not what takes the time: keywords and vectors together need 4 to 7 ms. The rest is the language models, above all the second look, which costs about 0.1 s of processor time however large the vault is.
+
+What does grow with the vault is the cost of a change, because the whole index file is written anew. For many small changes, collect them into one import.
+
+This measurement also found a mistake. The language models asked the system for their working memory anew at every step, which cost little in a small process and as much as the work itself in one that holds a large vault. Before each thread kept its memory, a search took 119 ms instead of 71, and the 1,200 documents 88 s instead of 50. The first import of all documents took 52 minutes with that older version and was not repeated.
+
 Run `vaultsearch bench` on your own machine; the figures above are in [benchmark.json](benchmark.json).
 
 What many access rules cost, from 2 to 100,000, is measured in [access-rules.md](access-rules.md). How well the desktop program names an answer, or admits that there is none,

@@ -15,6 +15,7 @@ New since 1.2:
 - **More files.** Excel, PowerPoint and CSV, tables and notes in Word, and the page, slide or sheet where a result stands.
 - **Rare names in long files** are found and shown: 151 of 160 instead of 86.
 - **Many access rules.** The cost is [measured up to 100,000 rules](https://github.com/CristianCCW/VaultSearch/blob/main/docs/access-rules.md), and a person with few roles pays only for those.
+- **Faster in a large vault.** With 98,000 passages on a laptop, a search takes 0.07 seconds instead of 0.12 ([measured](https://github.com/CristianCCW/VaultSearch/blob/main/docs/evaluation.md#a-large-vault-on-a-laptop)).
 - **ARM processors.** Vector code for them, and checks on ARM Linux and macOS. For a Mac, build it from the source for now.
 
 Vaults and libraries from 1.2 open as before. After "Refresh", PDF and Word files are read once more, for pages and tables.

@@ -792,6 +792,7 @@ void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool
     run(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt);
 }
 void servePersonal(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
+    (void)model->answers();  // now, rather than during the first search
     if (opt.personalRoot.empty() || opt.personalVault.empty()) throw Error("a personal library needs a folder");
     run(std::move(vault), std::move(model), pool, opt);
 }

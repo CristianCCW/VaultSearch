@@ -27,7 +27,7 @@ vaultsearch bench --rules          # one minute, needs 2 GB of memory
 - **At 10,000 rules, someone who may read 5,000 of them waits as long as with a shared index.** Someone with ten rules waits a fraction of a millisecond.
 - **The price is memory.** Every index has its own word list, so the keyword part grows to about three times its size at 10,000 rules. The vectors,
   512 MB here, do not grow.
-- **The worst case is a person who may read 50,000 separate rules.** Most of those 44 ms go to the access decision for each rule.
+- **The worst case is a person who may read 50,000 separate rules.** About half of those 44 ms go to the access decision for each rule.
 - Building the index takes the same six seconds in all cases.
 
 The ranking is not affected. Word counts, document counts and lengths are added up over everything the person may read, so the scores are, bit for bit,

@@ -1,4 +1,4 @@
-# Repeats the search-quality and leak measurements of the README on a clean machine.
+# Repeats the search-quality and leak measurements of docs/evaluation.md on a clean machine.
 name: Quality
 on:
   push:

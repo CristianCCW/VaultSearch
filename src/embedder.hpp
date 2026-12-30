@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -171,7 +172,7 @@ public:
     std::vector<float> embedQuestion(std::string_view question, ThreadPool* pool = nullptr) const;  // each part unit length
     void weigh(std::vector<float>& question) const;  // so that one dot product averages the encoders
     const PairModel* secondLook() const { return secondLook_.get(); }  // may be null
-    const AnswerModel* answers() const { return answers_.get(); }      // may be null
+    const AnswerModel* answers() const;                                // may be null; loaded when first asked for
     const Glossary* glossary() const { return glossary_ ? &*glossary_ : nullptr; }
     // Similarity on a 0..1 scale, where 0 means unrelated, from a query-passage dot product.
     double relevance(float dot) const { return std::max(0.0, static_cast<double>(dot) - offset_); }
@@ -183,7 +184,9 @@ private:
     double offset_ = 0;
     std::optional<Glossary> glossary_;
     std::unique_ptr<const PairModel> secondLook_;
-    std::unique_ptr<const AnswerModel> answers_;
+    std::filesystem::path answerFile_;
+    mutable std::once_flag answersLoaded_;
+    mutable std::unique_ptr<const AnswerModel> answers_;
     Digest digest_{};
 };
 

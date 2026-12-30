@@ -419,8 +419,15 @@ Embedder::Embedder(const std::filesystem::path& source) {
     // The digest leaves the glossary out: it affects questions only, so stored vectors stay valid.
     // So does the second look, for the same reason.
     if (std::filesystem::exists(source / kSecondLookFile)) secondLook_ = std::make_unique<const PairModel>(source / kSecondLookFile);
-    if (std::filesystem::exists(source / kAnswerFile)) answers_ = std::make_unique<const AnswerModel>(source / kAnswerFile);
+    if (std::filesystem::exists(source / kAnswerFile)) answerFile_ = source / kAnswerFile;
     if (std::filesystem::exists(source / kGlossaryFile)) glossary_.emplace(source / kGlossaryFile, *this);
+}
+
+const AnswerModel* Embedder::answers() const {
+    std::call_once(answersLoaded_, [&] {
+        if (!answerFile_.empty()) answers_ = std::make_unique<const AnswerModel>(answerFile_);
+    });
+    return answers_.get();
 }
 
 std::vector<float> Embedder::embed(std::string_view text) const {

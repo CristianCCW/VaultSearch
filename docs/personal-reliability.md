@@ -101,6 +101,6 @@ the same Windows user can read the original files and the memory of VaultSearch 
 ## Not tested
 
 Another computer, Windows 10, OneDrive files that are not downloaded, antivirus and SmartScreen, screen readers, real client documents,
-libraries above 3,000 files, and the CMake build of the desktop program.
+and libraries above 3,000 files. (The package built with CMake and Visual C++ is tried in a real browser by the Release workflow.)
 
 Work after 29ef7db was done with Claude (AI assistance), earlier work on this branch with OpenAI Codex (AI assistance).

@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist "build-direct\VaultSearch Desktop.exe" (
-    echo Build VaultSearch first. See DESKTOP.md.
+    echo Build VaultSearch first. See docs\desktop-development.md.
     pause
     exit /b 1
 )

@@ -10,7 +10,7 @@
 namespace vs {
 namespace {
 
-// Chosen on the development half of the questions, see README.
+// Chosen on the development half of the questions, see docs/evaluation.md.
 constexpr double kMargin = 0.05, kRamp = 0.45;
 
 std::string trimmed(std::string_view s) {

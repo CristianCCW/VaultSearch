@@ -75,7 +75,7 @@ try {
    writeFileSync(join(folder,'Old','Visitors v1.txt'),'Parking for Kestrel House visitors costs $10 per day.'+rest);
    writeFileSync(join(folder,"Note' onmouseover='window.hit=1 &lt;b&gt;.txt"),'<script>window.hit=1</script><img src=x onerror="window.hit=1"> Marigold <b>bold</b>');
    writeFileSync(join(folder,'Travel.txt'),'Obtain written authorization from the security director before carrying a laptop abroad.');
-   app=spawn(process.env.VS_DESKTOP_EXE||join(build,'VaultSearch Desktop.exe'),['personal',folder,'--threads','3'],{cwd:run,
+   app=spawn(resolve(process.env.VS_DESKTOP_EXE||join(build,'VaultSearch Desktop.exe')),['personal',folder,'--threads','3'],{cwd:run,
      env:{SystemRoot:process.env.SystemRoot,PATH:join(process.env.SystemRoot,'System32'),TMP:base,TEMP:base,VAULTSEARCH_STATE_DIR:join(run,'state')},stdio:['ignore','pipe','inherit']});
    const [url]=await once(createInterface({input:app.stdout}),'line');
    const text=sel=>js('document.querySelector('+JSON.stringify(sel)+').textContent');

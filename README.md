@@ -76,12 +76,14 @@ Around that: parsers for PDF, Word, Excel, PowerPoint and web pages, tokenizer a
 
 ## For one person: VaultSearch Desktop
 
-The same engine as a Windows program for a folder of your own files, without console or account. It marks the words that answer your question, names the page, slide or sheet, shows when versions of a file disagree, and compares each passage with the original on disk. When no passage has the answer it usually says so: on 500 trick questions without one, wrong "strong matches" fell from 405 to 93. [Guide](DESKTOP.md) · [Test](docs/answers.md) · [Every measured failure](docs/personal-reliability.md)
+The same engine as a Windows program for a folder of your own files, without console or account. It marks the words that answer your question, names the page, slide or sheet, shows when versions of a file disagree, and compares each passage with the original on disk. When no passage has the answer it usually says so: on 500 trick questions without one, wrong "strong matches" fell from 405 to 95. [Guide](DESKTOP.md) · [Test](docs/answers.md) · [Every measured failure](docs/personal-reliability.md)
 
 ## Limits
 
 - English only. Scanned PDFs need text recognition first.
 - The whole index is in memory and vector search is exact, which suits up to a few hundred thousand passages.
 - A demonstration project without an independent security audit. Built with AI assistance (Claude, OpenAI Codex), as the commits say.
+
+**Contact:** [open an issue](https://github.com/CristianCCW/VaultSearch/issues/new), about a mistake you found, a question or work. Issues are public.
 
 VaultSearch's own code, documentation and invented records are under the [MIT License](LICENSE). The bundled language models, libraries and NIST texts [keep their own terms](licenses/NOTICE.md).

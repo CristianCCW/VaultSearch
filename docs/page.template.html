@@ -70,9 +70,9 @@ footer{margin-top:56px;padding:22px 20px 44px;border-top:1px solid var(--l)}
 <li><strong>Check your engine.</strong> With a filter on a shared index, seven of ten search engines leaked, among them Elasticsearch, OpenSearch, Qdrant, Weaviate, Milvus and Redis. <a href="https://github.com/CristianCCW/permleak/blob/main/RESULTS.md">What stopped it in each, tested on real servers</a>.</li>
 <li><strong>Test it.</strong> Search as a low-privilege user, delete the documents they cannot open, search again. Any difference is a leak. <a href="https://github.com/CristianCCW/permleak">permleak</a> does this for your own test system. It is one Python file.</li>
 </ul>
-<p>The price: an index per rule suits organisations with a limited number of rules, not a system in which every document has its own list of readers. Response time is another channel, and it is not covered by the tests above.</p>
+<p>The price is memory for words. <a href="https://github.com/CristianCCW/VaultSearch/blob/main/docs/access-rules.md">With 100,000 documents</a>, a search stayed as fast as in one shared index up to 10,000 different rules, and the word lists grew to three times their size. Response time is another channel, and it is not covered by the tests above.</p>
 </main>
-<footer class="small">From <a href="https://github.com/CristianCCW/VaultSearch">VaultSearch</a>, a document search engine in C++20. All company documents here are invented. Everything runs in this page and nothing you type is sent. Built with AI assistance. Test only systems you are allowed to test.</footer>
+<footer class="small">From <a href="https://github.com/CristianCCW/VaultSearch">VaultSearch</a>, a document search engine in C++20. All company documents here are invented. Everything runs in this page and nothing you type is sent. Built with AI assistance. Test only systems you are allowed to test.<br>Found a mistake, or want to talk about this in your product? <a href="https://github.com/CristianCCW/VaultSearch/issues/new">Open an issue</a>. Issues are public.</footer>
 <script type="application/json" id="docs">@@DOCS@@</script>
 <script>
 const MADE_UP='zzqxv',FILLER='wwkpt',tokens=t=>t.toLowerCase().match(/[a-z0-9]+/g)||[];

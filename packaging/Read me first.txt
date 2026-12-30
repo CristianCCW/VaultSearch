@@ -1,4 +1,4 @@
-VaultSearch Desktop for Windows 10 and 11 (64-bit)
+VaultSearch Desktop for Windows 11 (64-bit). Not tested on Windows 10.
 
 Finds the passage you mean in your own files, even when the file uses other words,
 and shows it next to the original so you can check it.

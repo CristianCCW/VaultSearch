@@ -7,7 +7,7 @@ questions a strong match, so checking the original stays part of the job.
 ## Questions on 300 untidy files
 
 60 questions on 300 invented files with vague names, mixed formats, long documents and conflicting versions.
-[Questions](reliability-key.tsv) and [decision rule](reliability-protocol.md) were committed in 40c84a3 and the files and scoring in the
+[Questions](reliability-key.tsv) and [decision rule](reliability-protocol.md) were committed in 29ef7db and the files and scoring in the
 next commit, before the check existed. [Every ranked list](reliability-results.json).
 
 | | Before | After |
@@ -99,4 +99,4 @@ the same Windows user can read the original files and the memory of VaultSearch 
 Another computer, Windows 10, OneDrive files that are not downloaded, antivirus and SmartScreen, screen readers, real client documents,
 libraries above 3,000 files, and the CMake build of the desktop program.
 
-Work after 40c84a3 was done with Claude (AI assistance), earlier work on this branch with OpenAI Codex (AI assistance).
+Work after 29ef7db was done with Claude (AI assistance), earlier work on this branch with OpenAI Codex (AI assistance).

@@ -65,7 +65,8 @@ TEST_CASE("the answer model matches the reference implementation") {
         const auto got = model()->answers()->find(question, {text}, {0})[0];
         CHECK(text.substr(got.begin, got.end - got.begin) == c["answer"].get<std::string>());
         const double wanted = c["margin"];
-        CHECK(std::abs(got.margin - wanted) < 0.5 + 0.1 * std::abs(wanted));
+        // Over 400 questions, rounding alone moved the margin by 0.6 (standard deviation) from one instruction set to another.
+        CHECK(std::abs(got.margin - wanted) < 1.5 + 0.1 * std::abs(wanted));
         // Neither the texts read at the same time nor the number of threads changes a bit.
         for (ThreadPool* p : {static_cast<ThreadPool*>(nullptr), &pool}) {
             const auto many = model()->answers()->find(question, {"", "Another text.", text, question + text}, {0, 0, 0, 0}, p);

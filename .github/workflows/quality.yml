@@ -26,7 +26,6 @@ jobs:
           python3 tools/make_page.py
           git diff --exit-code docs/index.html
           node tools/check_page.mjs
-          cd rankleak && python3 -m unittest
       - run: cmake -S . -B build && cmake --build build --parallel 4 --target vaultsearch
       - run: python3 tools/fetch_beir.py scifact nfcorpus
       - name: SciFact

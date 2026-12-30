@@ -162,7 +162,7 @@ Original readOriginal(const fs::path& root, const std::string& id) {
         if (name.has_root_path() || PersonalLibrary::folderName(name) != id) return {"invalid path",{},{}};
         if (!available(root)) return {"folder unavailable",{},{}};
         auto file = root;
-        for (auto& part : name) {
+        for (const auto& part : name) {
             if (part.empty() || part == "." || part == ".." || part.native().back() == '.' ||
                 part.native().back() == ' ') return {"invalid path",{},{}};
             file /= part;

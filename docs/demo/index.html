@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaultSearch demo</title>
+<meta name="description" content="A document search that respects permissions completely, running inside this page. Ask one question as two people.">
+<link rel="icon" href="data:,">
+<style id="start-style">
+*{box-sizing:border-box}body{margin:0;font:18px/1.6 "Segoe UI",system-ui,sans-serif;color:#1b1f1d;background:#fff}
+main{max-width:640px;margin:auto;padding:9vh 20px 40px}a{color:#0b5f4b}
+h1{font-size:clamp(28px,5vw,38px);line-height:1.2;letter-spacing:-.02em;margin:0 0 14px}p{margin:0 0 18px}
+button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:8px;background:#0b5f4b;color:#fff;padding:12px 22px}
+button:focus-visible{outline:3px solid #6fcfb2;outline-offset:2px}progress{width:100%;height:10px;accent-color:#0b5f4b}
+.small{font-size:16px;color:#59615d}[hidden]{display:none}
+</style>
+</head>
+<body>
+<main id="start">
+  <h1>Ask one question as two people</h1>
+  <p>Search the documents of an invented company as seven of its people. Each finds only what they may read, and nothing in their results depends on the rest.</p>
+  <p>This is the whole program, server included, compiled for the browser. There is nothing to install, and what you type stays in this page.</p>
+  <p><button id="load" hidden>Load the demo</button></p>
+  <progress id="progress" hidden aria-label="Loading"></progress>
+  <p id="state" class="small" role="status"></p>
+  <noscript><p>The demo needs JavaScript.</p></noscript>
+  <p class="small"><a href="../">Why the order of results gives hidden documents away</a> · <a href="https://github.com/CristianCCW/VaultSearch">Source code and other ways to run it</a></p>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

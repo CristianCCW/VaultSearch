@@ -26,6 +26,10 @@ jobs:
           python3 tools/make_page.py
           git diff --exit-code docs/index.html
           node tools/check_page.mjs
+      - name: The demo inside a web page
+        run: |
+          python3 tools/browser_demo.py --check
+          node tools/check_demo.mjs
       - run: cmake -S . -B build && cmake --build build --parallel 4 --target vaultsearch
       - run: python3 tools/fetch_beir.py scifact nfcorpus
       - name: SciFact

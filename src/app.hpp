@@ -46,6 +46,9 @@ const std::vector<DemoUser>& demoUsers();
 inline constexpr const char* kDemoPassword = "demo-password-only";
 inline constexpr const char* kDemoPassphrase = "demo-vault-not-for-real-data";
 void addDemoPolicy(Policy& policy);
+// A new vault with the documents and people of the demo, from the folder `data` of the repository.
+IngestResult createDemoVault(const std::filesystem::path& vault, const std::filesystem::path& data, const Embedder& model, ThreadPool& pool,
+                             const Progress& progress = {}, const KdfParams& kdf = {});
 
 struct ServerOptions {
     std::filesystem::path personalRoot;
@@ -64,6 +67,16 @@ struct ServerOptions {
 };
 // Serves the web interface on the loopback interface only. Blocks until stopped.
 void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt);
+// The same server without a network, for the demo that runs inside a web page.
+class LocalServer {
+public:
+    LocalServer(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt);
+    ~LocalServer();
+    std::string answer(std::string request);  // a whole HTTP/1.1 request to localhost:<opt.port>, and the whole response
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 // Personal mode. `vault` may be empty: the browser page then asks for the passphrase.
 void servePersonal(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt);
 

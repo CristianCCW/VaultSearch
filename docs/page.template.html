@@ -64,7 +64,7 @@ footer{margin-top:56px;padding:22px 20px 44px;border-top:1px solid var(--l)}
 
 <h2>What to do about it</h2>
 <ul>
-<li><strong>Compute the statistics from what the reader may open.</strong> VaultSearch keeps one small index per access rule and adds up the counts of the ones a person may read. Results are the same as if the hidden documents did not exist, and tests check that, including this attack.</li>
+<li><strong>Compute the statistics from what the reader may open.</strong> VaultSearch keeps one small index per access rule and adds up the counts of the ones a person may read. Results are the same as if the hidden documents did not exist, and tests check that, including this attack. <a href="demo/">Try the whole search engine in your browser</a>, as two people at once.</li>
 <li><strong>Or give each group its own index.</strong> Simple when groups rarely overlap.</li>
 <li><strong>Hiding scores is not enough.</strong> The order gives it away.</li>
 <li><strong>Check your engine.</strong> With a filter on a shared index, seven of ten search engines leaked, among them Elasticsearch, OpenSearch, Qdrant, Weaviate, Milvus and Redis. <a href="https://github.com/CristianCCW/permleak/blob/main/RESULTS.md">What stopped it in each, tested on real servers</a>.</li>

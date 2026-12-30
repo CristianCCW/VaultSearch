@@ -7,7 +7,7 @@
 
 VaultSearch is a document search in C++20 where that does not work. It ranks by meaning and by keywords, runs offline in one process, and gives every person exactly the results they would get if the documents hidden from them did not exist.
 
-![The demo asks one question for a contractor and an executive. Below each list it says what a usual search would have changed](docs/images/same-question.png)
+[![The demo asks one question for a contractor and an executive. Below each list it says what a usual search would have changed](docs/images/same-question.png)](https://cristianccw.github.io/VaultSearch/demo/)
 
 ## What was measured
 
@@ -26,9 +26,11 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 
 ## Try it
 
-[Download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest) for Windows or Linux, unpack it and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer.
+**[Run it in your browser](https://cristianccw.github.io/VaultSearch/demo/).** The whole program, compiled to WebAssembly. Nothing to install; it loads 80 MB, mostly language models.
 
-Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 105 MB, mostly language models.
+Or [download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest) for Windows or Linux, unpack it and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer.
+
+Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 135 MB, mostly language models.
 
 ```sh
 cmake -S . -B build

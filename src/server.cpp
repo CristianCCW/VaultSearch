@@ -821,6 +821,48 @@ static void run(std::shared_ptr<Vault> vault, std::shared_ptr<const Embedder> mo
     s.listen_after_bind();
 }
 
+struct LocalServer::Impl {
+    struct Pipe final : httplib::Stream {
+        std::string in, out;
+        size_t at = 0;
+        bool is_readable() const override { return at < in.size(); }
+        bool wait_readable() const override { return true; }
+        bool wait_writable() const override { return true; }
+        ssize_t read(char* to, size_t size) override {
+            const size_t n = in.copy(to, size, at);
+            at += n;
+            return static_cast<ssize_t>(n);
+        }
+        ssize_t write(const char* from, size_t size) override {
+            out.append(from, size);
+            return static_cast<ssize_t>(size);
+        }
+        void get_remote_ip_and_port(std::string& ip, int& port) const override { ip = "127.0.0.1", port = 0; }
+        void get_local_ip_and_port(std::string& ip, int& port) const override { ip = "127.0.0.1", port = 0; }
+        socket_t socket() const override { return 0; }
+        time_t duration() const override { return 0; }
+    };
+    struct Server : httplib::Server {
+        std::string answer(std::string request) {
+            Pipe pipe;
+            pipe.in = std::move(request);
+            bool closed = false;
+            process_request(pipe, "127.0.0.1", 0, "127.0.0.1", 0, true, closed, {});
+            return std::move(pipe.out);
+        }
+    };
+    App app;
+    Server server;
+};
+LocalServer::LocalServer(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt)
+    : impl_(new Impl{App(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt), {}}) {
+    impl_->server.set_payload_max_length(64 * 1024);
+    impl_->app.routes(impl_->server);
+    impl_->app.setPort(opt.port);
+}
+LocalServer::~LocalServer() = default;
+std::string LocalServer::answer(std::string request) { return impl_->server.answer(std::move(request)); }
+
 void serve(Vault& vault, std::shared_ptr<const Embedder> model, ThreadPool& pool, const ServerOptions& opt) {
     run(std::shared_ptr<Vault>(&vault, [](Vault*) {}), std::move(model), pool, opt);
 }

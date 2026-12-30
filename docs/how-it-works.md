@@ -15,7 +15,7 @@ flowchart LR
 | --- | --- | --- |
 | File reading | PDF (objects, compressed streams, fonts, page layout), Word, Excel, PowerPoint, CSV and HTML, including the decompression. Each row of a table is written with the names of its columns, so that a passage makes sense without the rest. Damaged, encrypted and scanned files are skipped with a reason | `pdf.cpp`, `office.cpp`, `extract.cpp` |
 | Keyword search | Inverted index with BM25, Porter stemming, and identifiers such as `AC-2(1)` kept whole | `text.cpp`, `index.cpp` |
-| Meaning search | Two compact language models, leaf-ir and leaf-mt, averaged. Tokenizer and transformer are implemented from scratch and calculate with whole numbers (AVX-512, AVX2 or portable code, with identical matrix products). An 8-bit scan rules out documents that provably cannot reach the results, and the rest are compared exactly | `embedder.cpp`, `simd.cpp` |
+| Meaning search | Two compact language models, leaf-ir and leaf-mt, averaged. Tokenizer and transformer are implemented from scratch and calculate with whole numbers (AVX-512, AVX2, WebAssembly or portable code, with identical matrix products). An 8-bit scan rules out documents that provably cannot reach the results, and the rest are compared exactly | `embedder.cpp`, `simd.cpp` |
 | Everyday wording | A glossary links the way people talk to the terms documents use: "our files are locked and they want money" also looks for ransomware. It is a plain text file you can extend with your own jargon, without importing anything again | `glossary.cpp`, `models/glossary.txt` |
 | Plain descriptions | A document can carry one sentence that says in everyday words what it is about. It is searched by meaning like the text and shown with the result. 591 of the demo documents have one | `summary` field, `index.cpp` |
 | Hybrid ranking | 0.9 × similarity of meaning + 0.1 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first, a rare number such as "137 million" counts extra, and so does a document that contains every word of a query of up to three words. In a long document, the passage shown is chosen by meaning and by the words of the query, because language models know little about rare names | `engine.cpp` |
@@ -28,6 +28,12 @@ flowchart LR
 | AI assistants | [Two tools](assistants.md) over the Model Context Protocol, for one person at a time, through the same search | `mcp.cpp` |
 
 The corpus is 1,236 entries from NIST SP 800-53, SP 800-171, SP 800-218 and the Cybersecurity Framework 2.0, plus 49 invented records from a fictional company.
+
+## The demo inside a web page
+
+[The page](https://cristianccw.github.io/VaultSearch/demo/) runs this program, not an imitation. `python tools/browser_demo.py` compiles the same sources with [Emscripten](https://emscripten.org) to 1.5 MB of WebAssembly. The page fetches models and documents from this repository, checks their SHA-256, and the program builds the encrypted vault in memory. Requests of the unchanged web app go to the program's own HTTP server in a background thread of the page instead of a network, so sign-in, access rights and the audit log are the real ones. Only password hashing is faster there, because the demo's password is public anyway.
+
+With one thread a search takes about a quarter of a second. On 567 questions the first result was the native program's in 562. The others differ because the last digits of the models' arithmetic depend on the processor. `node tools/check_demo.mjs` tests the compiled program, and the search and security tests of this repository, the comparison with an index without the hidden documents included, passed when they were compiled the same way.
 
 ## Tests
 

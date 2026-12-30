@@ -1,0 +1,46 @@
+{
+ "from": "https://raw.githubusercontent.com/CristianCCW/VaultSearch/v1.2.0/",
+ "source": "869aa16fd4ae11c408661b6555312aa9bf34e2d3661d273986ce27d452397309",
+ "list": [
+  {
+   "path": "models/leaf-ir.vsm",
+   "size": 23915999,
+   "sha256": "b0ef6dc8f6752ad4021520ae4e359e07861d5e01569894cba3b647b837f89c25"
+  },
+  {
+   "path": "models/leaf-mt.vsm",
+   "size": 23915999,
+   "sha256": "98e18faa86b7253e1e17df247d31de06ec04f7cf2bd8e1ac1dfb2f2f15a279f0"
+  },
+  {
+   "path": "models/second-look.pair",
+   "size": 23721886,
+   "sha256": "847cd7ee97199f1e662802cffe8853e1187afcff492ec95f2e2c66f705559ee5"
+  },
+  {
+   "path": "models/glossary.txt",
+   "size": 29026,
+   "sha256": "91d65e0ebab12a6b775ce1cc3b69c13e5e6f9da567d812b05f06ebd5c91dde4b"
+  },
+  {
+   "path": "models/glossary.vectors",
+   "size": 1716044,
+   "sha256": "016ec4d75045e1ff7eaa237c70faa8f946e03a767657901ef0d08558588d5282"
+  },
+  {
+   "path": "data/nist/nist.jsonl",
+   "size": 1456110,
+   "sha256": "9ff0a7042fd8ec241bf49da686781f5cc3f7bb0348af7377764810ede898fc64"
+  },
+  {
+   "path": "data/internal/internal.jsonl",
+   "size": 30190,
+   "sha256": "18911111b524c0b59d98c271085a9fae0d9c392d8c823fe58bdc579e0eb7c97e"
+  },
+  {
+   "path": "data/demo.vectors",
+   "size": 5393484,
+   "sha256": "2b7b82291f369a9b2a2e09e1be04f38e863fc2bd15fa98b5ae8de8f4675d93f4"
+  }
+ ]
+}

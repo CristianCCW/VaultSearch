@@ -397,19 +397,7 @@ int run(const Args& a) {
             if (fs::exists(building)) fs::remove_all(building);
             std::printf("Building the demo vault (first run only)\n");
             std::fflush(stdout);
-            Vault::create(building, kDemoPassphrase, model->digest(), model->dim());
-            Vault v(building, kDemoPassphrase);
-            v.updatePolicy(addDemoPolicy);
-            auto docs = loadJsonl(resource("data/nist/nist.jsonl"));
-            auto internal = loadJsonl(resource("data/internal/internal.jsonl"));
-            docs.insert(docs.end(), std::make_move_iterator(internal.begin()), std::make_move_iterator(internal.end()));
-            // Without matching precomputed vectors this is only slower: the model runs instead.
-            std::optional<VectorCache> cache;
-            try {
-                cache = VectorCache::load(resource("data/demo.vectors"), *model);
-            } catch (const Error&) {
-            }
-            report(ingest(v, *model, pool, std::move(docs), progressLine(), cache ? &*cache : nullptr));
+            report(createDemoVault(building, resource("data"), *model, pool, progressLine()));
             fs::remove(dir, ec);
             fs::rename(building, dir);
         }

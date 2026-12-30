@@ -3,6 +3,7 @@
 *.vsm.* binary
 *.vectors binary
 *.pair binary
+*.wasm binary
 *.pdf binary
 *.docx binary
 *.pptx binary

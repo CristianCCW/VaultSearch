@@ -31,7 +31,15 @@ A desktop package made with `tools/direct.py` is built with MinGW-w64 GCC and co
 | MinGW-w64 runtime | mixed permissive and public domain | `runtime/mingw-w64-runtime.txt` |
 | winpthreads | MIT and BSD-3-Clause | `runtime/winpthreads.txt` |
 
-Neither needs a separately installed redistributable. The models carry the licence that their publishers state. What they were
+`docs/demo/vaultsearch.js` and `.wasm`, the demo inside a web page, are built with Emscripten and contain parts of its runtime:
+
+| Component | Licence | Text |
+| --- | --- | --- |
+| Emscripten | MIT or University of Illinois/NCSA | `runtime/Emscripten.txt` |
+| musl | MIT | `runtime/musl.txt` |
+| LLVM libc++, libc++abi, libunwind and compiler-rt | Apache-2.0 with LLVM exceptions | `runtime/LLVM.txt` |
+
+The packages need no separately installed redistributable. The models carry the licence that their publishers state. What they were
 trained on, for example the MS MARCO collection, has terms of its own, which this project has not had reviewed.
 
 NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`; the libraries' own licences lie in the `third_party` folders, also in the packages.

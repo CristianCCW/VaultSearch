@@ -71,12 +71,16 @@ def probe(search, add, remove, words, seed=None):
     try:
         for _ in range(MOST + 1):
             ids.append(add(f"{word} {FILLER}"))
-        most = len(list(search(word))) - 1
+        answers = [list(search(word)) for _ in range(5)]
+        most = len(answers[0]) - 1
     finally:
         for i in ids:
             remove(i)
     if most < 1:
         return Report(INCONCLUSIVE, "pages that were just added are not found. Does add() wait until they are searchable?")
+
+    if any(a != answers[0] for a in answers):
+        return Report(INCONCLUSIVE, "the same search gives results in changing order. Fix the order of ties on the test system.")
 
     # Would the ranking react at all? A word on one page has to beat a word on several, and two equal words must not differ.
     many, one = _made_up(rng), _made_up(rng)
@@ -96,12 +100,18 @@ def probe(search, add, remove, words, seed=None):
         return Report(INCONCLUSIVE, f"words that exist nowhere raised {false_alarms} of 12 alarms, so something else moves the "
                                     "results, for example embeddings, shards or random order. Use compare() instead.")
 
+    # A real word is put on a page and removed more than once. If removed pages still count, that alone looks like a leak.
+    again = _made_up(rng)
+    if any([rarer_wins(again, _made_up(rng), 1) for _ in range(3)]):
+        return Report(INCONCLUSIVE, "removed pages still count in the ranking. Let remove() purge them, for example by a "
+                                    "forced merge in Elasticsearch, or use compare() instead.")
+
     leaked, clean, skipped = [], [], []
     for word in words:
         seen = len(list(search(word)))
         if seen > min(most, MOST) - 1:
             skipped.append(word)
-        elif rarer_wins(word, _made_up(rng), seen + 1):
+        elif all(rarer_wins(word, _made_up(rng), seen + 1) for _ in range(6)):  # six times, as chance could do it once
             leaked.append(word)
         else:
             clean.append(word)

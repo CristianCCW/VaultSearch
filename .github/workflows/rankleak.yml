@@ -1,0 +1,39 @@
+# Runs rankleak against real search engines.
+name: Rankleak
+on:
+  push:
+    branches: [main, desktop-public]
+    paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]
+  pull_request:
+    paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]
+permissions:
+  contents: read
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Elasticsearch, image: "docker.elastic.co/elasticsearch/elasticsearch:8.15.0", off: "xpack.security.enabled=false" }
+          - { name: OpenSearch, image: "opensearchproject/opensearch:2.17.0", off: "DISABLE_SECURITY_PLUGIN=true" }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Start the engine
+        run: |
+          docker run -d --name engine -p 127.0.0.1:9200:9200 -e discovery.type=single-node -e "${{ matrix.off }}" \
+            -e OPENSEARCH_INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 12)Aa1!" -e "ES_JAVA_OPTS=-Xms1g -Xmx1g" -e "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g" "${{ matrix.image }}"
+          for i in $(seq 60); do curl -sf "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s" && exit 0; sleep 2; done
+          docker logs engine | tail -40; exit 1
+      - run: |
+          cd rankleak
+          python3 -m unittest -v test_rankleak test_elastic 2>&1 | tee test.log ||
+            { grep -E "^(shared|separate|compare|FAIL|ERROR|[A-Za-z.]*Error)" test.log | head -9 | sed 's/^/::error::/'; exit 1; }
+          grep -E "^(shared|separate|compare)" test.log | sed 's/^/::notice::/'
+        shell: bash
+        env:
+          RANKLEAK_URL: http://127.0.0.1:9200

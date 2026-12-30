@@ -1,0 +1,4 @@
+// CMake fills in the version. tools/direct.py passes it to desktop.rc directly.
+#define VS_NUMBERS @VS_NUMBERS@
+#define VS_TEXT "@PROJECT_VERSION@"
+#include "desktop.rc"

@@ -16,10 +16,10 @@ SEEN, SECRET = words(VISIBLE), words(HIDDEN)
 class Toy:
     """BM25 in a few lines, with switches for how real systems differ."""
 
-    def __init__(self, hidden=HIDDEN, ties="oldest", limit=None, idf=True, vectors=False, stats="all"):
+    def __init__(self, hidden=HIDDEN, ties="oldest", limit=None, idf=True, vectors=False, stats="all", ghosts=False):
         self.pages = {i: (t.lower().split(), i < len(VISIBLE)) for i, t in enumerate(VISIBLE + list(hidden))}
         self.next, self.ties, self.limit, self.idf, self.vectors, self.stats = 10_000, ties, limit, idf, vectors, stats
-        self.rng = random.Random(5)
+        self.rng, self.ghosts = random.Random(5), [] if ghosts else None
 
     def add(self, text):
         self.next += 1
@@ -27,10 +27,12 @@ class Toy:
         return self.next
 
     def remove(self, i):
-        del self.pages[i]
+        words, _ = self.pages.pop(i)
+        if self.ghosts is not None:
+            self.ghosts.append(words)
 
     def scored(self, query):
-        counted = [w for w, mine in self.pages.values() if mine or self.stats == "all"]
+        counted = [w for w, mine in self.pages.values() if mine or self.stats == "all"] + (self.ghosts or [])
         n, average = len(counted), sum(map(len, counted)) / len(counted)
         out = {}
         for term in set(query.lower().split()):
@@ -44,7 +46,8 @@ class Toy:
 
     def search(self, query):
         s = self.scored(query)
-        tie = {"oldest": lambda i: i, "newest": lambda i: -i, "random": lambda i: self.rng.random()}[self.ties]
+        tie = {"oldest": lambda i: i, "newest": lambda i: -i, "random": lambda i: self.rng.random(),
+               "by id": lambda i: random.Random(i * 7919).random()}[self.ties]
         order = sorted(s, key=lambda i: (-round(s[i], 12), tie(i)))
         if self.vectors:  # reciprocal rank fusion with an invented, stable "similarity"
             like = sorted((i for i, (w, mine) in self.pages.items() if mine),
@@ -80,10 +83,12 @@ class Probe(unittest.TestCase):
             self.check(Toy(ties=ties, stats="visible"), NOT_FOUND)
 
     def test_random_ties_never_count_as_a_leak(self):
-        for seed in range(20):
-            s = Toy(ties="random", stats="visible")
-            s.rng.seed(seed)
-            self.assertNotEqual(probe(s.search, s.add, s.remove, ["acquisition"], seed=seed).verdict, LEAK)
+        for ties in ("random", "by id"):  # changing with every search, or fixed for each page as with random ids
+            for seed in range(150):
+                s = Toy(hidden=[], ties=ties, stats="visible")
+                s.rng.seed(seed)
+                s.next += seed * 1000
+                self.assertNotEqual(probe(s.search, s.add, s.remove, ["acquisition", "gate"], seed=seed).verdict, LEAK)
 
     def test_short_result_lists_raise_no_false_alarm(self):
         report, _ = self.check(Toy(limit=5, stats="visible"), NOT_FOUND)
@@ -96,6 +101,10 @@ class Probe(unittest.TestCase):
 
     def test_hybrid_is_inconclusive_for_the_probe(self):
         self.check(Toy(vectors=True), INCONCLUSIVE)
+
+    def test_removed_pages_that_still_count_are_not_taken_for_a_leak(self):
+        for ties in ("oldest", "newest"):  # Lucene counts deleted pages until it merges its files
+            self.check(Toy(ties=ties, stats="visible", ghosts=True), INCONCLUSIVE)
 
     def test_pages_that_are_not_searchable_yet(self):
         s = Toy()

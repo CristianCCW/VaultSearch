@@ -48,13 +48,15 @@ Both search as the same person. Every difference is an influence of hidden docum
 
 ## What an answer means
 
-- **LEAK**: the made-up word ranked above the real one in both orders of adding, and twelve control pairs did not.
+- **LEAK**: the made-up word ranked above the real one in both orders of adding, six times in a row, and the control pairs did not.
 - **NO LEAK FOUND**: for these words and this channel only. It does not cover response time, result counts, suggestions or error messages.
 - **INCONCLUSIVE**: the test could not work here. This is not a pass.
 
 ## What it was tested on
 
-SQLite FTS5 and small rankings written for the tests, with ties in several orders, short result lists, random order and a hybrid of keywords and invented vectors. **It has not been tried on Elasticsearch, OpenSearch, Postgres or a hosted service yet.** Reports with an adapter are very welcome.
+SQLite FTS5 and small rankings written for the tests, with ties in several orders, short result lists, random order and a hybrid of keywords and invented vectors. `test_elastic.py` runs it against real Elasticsearch and OpenSearch servers with a filter on a shared index; see the [last results](https://github.com/CristianCCW/VaultSearch/actions/workflows/rankleak.yml). It has not been tried on Postgres extensions or hosted services yet. Reports with an adapter are very welcome.
+
+[elastic.py](elastic.py) is an adapter to copy. Lucene keeps counting deleted pages until it merges its files, so `remove` has to force a merge. If it does not, rankleak notices and says INCONCLUSIVE.
 
 Sharded engines may count words per shard, which can hide a leak or make the probe inconclusive.
 

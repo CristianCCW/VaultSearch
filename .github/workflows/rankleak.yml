@@ -2,7 +2,7 @@
 name: Rankleak
 on:
   push:
-    branches: [main, desktop-public]
+    branches: [main]
     paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]
   pull_request:
     paths: ["rankleak/**", "data/internal/**", ".github/workflows/rankleak.yml"]

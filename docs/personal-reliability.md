@@ -1,8 +1,12 @@
 # Reliability of the personal library
 
 **Verdict: ready for a small supervised trial with people who know its limits, not for unattended reliance.** It is stable
-in these tests and warns about more than half of the questions that the files cannot answer. It still calls 9 of 20 such
+in these tests and warns about most questions that the files cannot answer. It still calls 4 of 20 such
 questions a strong match, so checking the original stays part of the job.
+
+> The tables below describe the first check, which only looked for a kind of fact. Since then the program also reads the best passages
+> for the answer. That lowered false strong matches from 9 to 4 of 20 here, and from 405 to 93 of 500 on questions nobody here
+> had seen before: [docs/answers.md](answers.md).
 
 ## Questions on 300 untidy files
 

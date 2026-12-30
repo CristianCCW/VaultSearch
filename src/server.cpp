@@ -13,6 +13,7 @@
 #include "evidence.hpp"
 #include "personal.hpp"
 #include "shared.hpp"
+#include "text.hpp"
 #include "httplib.h"
 #include "json.hpp"
 #include "web_assets.hpp"
@@ -28,6 +29,17 @@ namespace {
 constexpr size_t kMaxSessionsPerUser = 10;
 constexpr int kFreeFailures = 5;
 constexpr size_t kMaxResults = 50;
+
+// Whether two answers differ only in marks, capitals or detail, as "14 days" and "up to 14 days."
+bool sameWords(std::string_view a, std::string_view b) {
+    const auto plain = [](std::string_view s) {
+        std::string out = " ";
+        for (const Term& t : analyze(s)) out += t.text + " ";
+        return out;
+    };
+    const std::string x = plain(a), y = plain(b);
+    return x.find(y) != std::string::npos || y.find(x) != std::string::npos;
+}
 
 class Sessions {
 public:
@@ -591,8 +603,14 @@ private:
             if (!hits.empty() && hits[0].read && !hits[0].answered() && reason.empty()) reason = "No clear answer stands out in the closest passages.";
             answer["state"] = hits.empty() || weak ? "none" : reason.empty() ? "strong" : "related";
             answer["reason"] = reason;
-            if (answer["state"] == "strong" && hits[0].answered())
-                answer["answer"] = readable.find(hits[0].id)->text.substr(hits[0].answerBegin, hits[0].answerEnd - hits[0].answerBegin);
+            if (answer["state"] == "strong" && hits[0].answered()) {
+                const auto said = [&](const Hit& h) { return readable.find(h.id)->text.substr(h.answerBegin, h.answerEnd - h.answerBegin); };
+                const std::string first = said(hits[0]);
+                answer["answer"] = first;
+                for (auto& v : out[0]["versions"])  // another version of the file may say something else
+                    for (auto& h : hits)
+                        if (v["id"].get<std::string>() == h.id && h.answered() && !sameWords(first, said(h))) answer["others"].push_back({{"id", h.id}, {"answer", said(h)}});
+            }
         }
         send(r, answer);
     }

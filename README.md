@@ -16,7 +16,7 @@ In the demo, an executive searching for “are we buying another company?” see
 ## Evaluation
 
 - **Ranking quality.** Hybrid retrieval improved nDCG@10 over BM25 by 8% on SciFact, 17% on NFCorpus and 54% on FiQA. These benchmarks were held out of tuning.
-- **Access control.** Across 754 queries and seven user profiles, restricted files changed the returned documents or their order in **0 of 5,278 cases** with separate indexes and **812 cases** with post-filtering. Counting score-only changes raised the post-filtering total to 5,242.
+- **Access control.** Across 754 queries and seven user profiles, restricted files changed the returned documents or their order in **0 of 5,278 cases** with separate indexes and **806 cases** with post-filtering. Counting score-only changes raised the post-filtering total to 5,242.
 - **The attack, reproduced.** Against SQLite FTS5 with results filtered afterwards, a reader who sees only the order of results named all 575 tested words of hidden documents and the exact number of documents for each, with no false alarm on 300 others. The same attack is a test of this engine and learns nothing. [Script](tools/leak_attack.py). To check a search of your own, use [permleak](https://github.com/CristianCCW/permleak). It also shows [which of ten search engines leak](https://github.com/CristianCCW/permleak/blob/main/RESULTS.md) and what stopped it in each. The weakness itself has been known [since 2005](https://www.usenix.org/conference/fast-05/security-model-full-text-file-system-search-multi-user-environments).
 - **Reads real files.** PDF, Word, web pages and text, with parsers written for this project.
 - **Can be checked.** The main numbers come from commands in this repository. GitHub repeats the SciFact, NFCorpus and hidden-document measurements on every push.
@@ -25,7 +25,7 @@ In the demo, an executive searching for “are we buying another company?” see
 
 **[Download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest)** for Windows or Linux. `VaultSearch-Desktop` is the Windows program for your own files. The others are the demo: unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer, as in Ubuntu 22.04 and Debian 12. Packages of every change are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml).
 
-To build it yourself, clone the repository (about 71 MB, most of it the language models). You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
+To build it yourself, clone the repository (about 105 MB, most of it the language models). You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 
 **Windows** (in "Developer PowerShell for VS 2022")
 
@@ -67,7 +67,7 @@ vaultsearch import ./my-folder --vault demo-vault --level INTERNAL --roles emplo
 
 ## For one person: VaultSearch Desktop
 
-The same engine as a Windows program for a folder of your own files. No console, no account, an encrypted index, and a button that checks each passage against the original on disk. It says when a passage lacks the amount, date or name you asked for, and it still gets that wrong for 9 of 20 questions without an answer. [Guide](DESKTOP.md) and [every measured failure](docs/personal-reliability.md).
+The same engine as a Windows program for a folder of your own files. No console, no account, an encrypted index, and a button that checks each passage against the original on disk. It marks the words that answer your question and says when there are none: on 500 trick questions without an answer, false matches fell from 405 to 93. [Guide](DESKTOP.md), [test](docs/answers.md) and [every measured failure](docs/personal-reliability.md).
 
 ## What is inside
 
@@ -91,6 +91,7 @@ flowchart LR
 | Plain descriptions | A document can carry one sentence that says in everyday words what it is about. It is searched by meaning like the text and shown with the result. 591 of the demo documents have one | `summary` field, `index.cpp` |
 | Hybrid ranking | 0.9 × similarity of meaning + 0.1 × share of the best possible BM25 score; a document whose title carries the identifier you typed comes first, and a rare number such as "137 million" counts extra | `engine.cpp` |
 | Second look | A third small model reads the question together with each of the best five candidates, if they are close, and can move them by up to 0.1 | `embedder.cpp`, `models/second-look.pair` |
+| Finding the answer | In the desktop program, a fourth small model reads the best five passages, marks the words that answer the question, or reports that there are none ([test](docs/answers.md)) | `embedder.cpp`, `models/answer.span` |
 | Permissions | Classification level, allowed roles (with inheritance) and denied roles | `policy.cpp` |
 | Storage | XChaCha20-Poly1305 files, Argon2id passphrase | `vault.cpp`, `crypto.cpp` |
 | Audit log | Encrypted, chained records; an answer is released only after its record is on disk | `audit.cpp` |
@@ -134,7 +135,7 @@ vaultsearch beir beir/scifact beir/nfcorpus beir/fiqa      # minutes for the fir
 | | One index, results filtered afterwards | VaultSearch |
 | --- | --- | --- |
 | Answers whose scores or documents differ | 5,242 of 5,278 | **0 of 5,278** |
-| Answers with other documents or another order | 812 of 5,278 | **0 of 5,278** |
+| Answers with other documents or another order | 806 of 5,278 | **0 of 5,278** |
 
 Only 17 to 39 of the 1,285 documents are hidden, depending on the person. They still shift nearly every score, because word statistics and document counts include them. The comparison uses the same ranking and filters the best 100 results.
 
@@ -228,7 +229,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-113 test cases in twelve groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Before the desktop part was added they ran about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`; it has not been measured since. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+121 test cases in twelve groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all four models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Before the desktop part was added they ran about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`; it has not been measured since. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

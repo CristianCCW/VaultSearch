@@ -140,7 +140,7 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
   $("status").textContent = "Searching…";
   $("related").textContent = "";
   try {
-    const { results, weak, related, state, reason, answer, filtered = 0 } = await call("/api/search", { query, mode, limit });
+    const { results, weak, related, state, reason, answer, others, filtered = 0 } = await call("/api/search", { query, mode, limit });
     if (mine !== latest) return;
     shown = limit;
     asked = query;
@@ -151,10 +151,12 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
       ? weak ? "No strong match. These are the closest documents you can read." : "Closest matches among the documents you can read"
       : "Nothing you can read matches. Try other words.";
     if (personal) {
-      $("status").dataset.state = state;
+      $("status").dataset.state = others ? "related" : state;
+      const said = (words, id) => [el("strong", words.replace(/\s+/g, " ").trim()), " in " + (id.includes("/") ? id : titleOf(id))];
       $("status").replaceChildren(...!results.length ? [el("strong", "No good match."), " Try a phrase from your files."]
         : state === "none" ? [el("strong", "No good match."), " These are only the closest files."]
         : state === "related" ? [el("strong", "Related, but may not answer this."), " " + reason]
+        : others ? ["Versions of this file differ: ", ...said(answer, results[0].id), ...others.flatMap(o => [", ", ...said(o.answer, o.id)]), ". Check which one is in force."]
         : answer ? ["Likely answer: ", el("strong", answer.replace(/\s+/g, " ").trim()), " · Check the passage before relying on it."]
         : [el("strong", "Strong match."), " Check the passage before relying on it."]);
     }

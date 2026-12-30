@@ -14,8 +14,10 @@ What is measured, and what fails: [docs/personal-reliability.md](docs/personal-r
 
 ## What the labels mean
 
-- **Strong match**: the best passage is close to the question and holds the kind of fact it asks for, such as an amount or a date. It can still be the wrong one.
-- **Related, but may not answer this**: the passage is about the topic but visibly lacks that kind of fact.
+- **Likely answer**: these words in the first result seem to answer the question. They are marked in the passage. Check it, because about one in five questions without an answer still gets a wrong one ([test](docs/answers.md)).
+- **Versions of this file differ**: two versions give different answers. Both are shown.
+- **Strong match**: for keywords and yes-or-no questions. The best passage is close to what you typed. It can still be the wrong one.
+- **Related, but may not answer this**: the passage is about the topic, but no answer stands out or it lacks the kind of fact you asked for, such as an amount.
 - **No good match**: only the closest files are shown.
 - **Similar files in this library**: other versions with their file dates. VaultSearch does not decide which one is in force.
 
@@ -38,6 +40,7 @@ node --experimental-websocket tools/browser-gate.mjs
 node --experimental-websocket tools/browser-gate.mjs --screens
 node --experimental-websocket tools/browser-gate.mjs --setup --screens
 python tools/reliability_bench.py after
+python tools/answers_bench.py test
 python tools/scale.py 1000
 python tools/scale.py 300 --kill
 python tools/package.py   # zip in build-direct/dist

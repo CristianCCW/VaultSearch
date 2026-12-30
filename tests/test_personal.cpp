@@ -351,6 +351,20 @@ TEST_CASE("the words that answer a question are named and marked, and a passage 
     CHECK(found["results"][0]["pages"] == nlohmann::json{2, 2});
     CHECK(ask("Who painted the violet cabinet?") == "related");
     CHECK(!found["reason"].get<std::string>().empty());
+    // Two versions of one file with different answers: both are given.
+    const std::string rest = " The key is kept at the desk. The ladder is returned to the store room after use and signed off by the warden.";
+    put(s.root / "Ladder v1.txt", "The ladder may be borrowed for 14 days." + rest);
+    put(s.root / "Ladder v2.txt", "The ladder may be borrowed for 7 days." + rest);
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    CHECK(ask("How many days may the ladder be borrowed?") == "strong");
+    REQUIRE(found.contains("others"));
+    REQUIRE(found["others"].size() == 1);
+    CHECK(found["others"][0]["id"] != found["results"][0]["id"]);
+    CHECK(found["others"][0]["answer"] != found["answer"]);
+    put(s.root / "Ladder v2.txt", "The ladder may be borrowed for up to 14 days!" + rest);
+    REQUIRE(s.post("/api/library", {{"action", "reindex"}, {"id", "Ladder v2.txt"}}, &done) == 200);
+    CHECK(ask("How many days may the ladder be borrowed?") == "strong");
+    CHECK_FALSE(found.contains("others"));
     // A few keywords are no question. They are judged as before.
     CHECK(ask("violet cabinet") == "strong");
     CHECK(!found["results"][0].contains("margin"));

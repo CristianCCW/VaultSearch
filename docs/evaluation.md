@@ -13,15 +13,32 @@ Except where a note says otherwise, a command next to each figure repeats it. Gi
 
 Only 17 to 39 of the 1,285 documents are hidden, depending on the person. They still shift nearly every score, because word statistics and document counts include them. The comparison uses the same ranking and filters the best 100 results.
 
+### Does the time tell?
+
+Results can be equal and the time they take can still differ. A shared index has one list of documents for each word, and the hidden ones are on it, so the more hidden documents contain a word, the longer a search for it takes. `vaultsearch bench --timing` measures this with 100,000 documents, half of them hidden, and words that are each in 20 visible documents. The percentage says how often a single search for the word took longer than one for a word that no hidden document contains. 50% is chance.
+
+| Hidden documents with the word | One index: median | Took longer | VaultSearch: median | Took longer |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 614 µs | 50% | 425 µs | 50% |
+| 10 | 621 µs | 56% | 425 µs | 51% |
+| 100 | 644 µs | 71% | 425 µs | 50% |
+| 1,000 | 769 µs | 93% | 425 µs | 51% |
+| 10,000 | 1,137 µs | 99% | 425 µs | 50% |
+| 50,000 | 2,471 µs | 100% | 425 µs | 50% |
+
+In four runs, the values for VaultSearch lay between 49.7% and 51.1%, without an order. It never opens the lists of a part that the person may not read.
+
+What this does not show: the times were taken inside the program, on an idle laptop. A network adds noise, which someone can average away by asking often. The time still depends on how much a person may read, and on what other people ask at the same moment. Whether the mere amount of hidden documents can be noticed was not tested.
+
 ## Search quality on public benchmarks
 
 [BEIR](https://github.com/beir-cellar/beir) collects search tests whose relevance judgements were made by people unconnected to this project. Three sets were chosen before measuring, small enough for a laptop and with questions or claims as queries; none was used to set anything in VaultSearch, and all three are reported. nDCG@10 rewards relevant documents near the top of the first ten results (1 is perfect).
 
 | Test set | Documents | Questions | Keywords only (BM25) | Meaning only | VaultSearch | Gain over keywords, 95% interval |
 | --- | --- | --- | --- | --- | --- | --- |
-| SciFact (scientific claims) | 5,183 | 300 | 0.688 | 0.738 | **0.742** | +0.026 to +0.083 |
-| NFCorpus (nutrition) | 3,633 | 323 | 0.327 | 0.377 | **0.383** | +0.040 to +0.071 |
-| FiQA (personal finance) | 57,638 | 648 | 0.257 | 0.385 | **0.395** | +0.117 to +0.159 |
+| SciFact (scientific claims) | 5,183 | 300 | 0.688 | 0.738 | **0.739** | +0.023 to +0.080 |
+| NFCorpus (nutrition) | 3,633 | 323 | 0.327 | 0.377 | **0.383** | +0.042 to +0.071 |
+| FiQA (personal finance) | 57,638 | 648 | 0.257 | 0.386 | **0.396** | +0.118 to +0.160 |
 
 ```sh
 python tools/fetch_beir.py                      # 60 MB; needs only Python
@@ -30,7 +47,7 @@ vaultsearch beir beir/scifact beir/nfcorpus beir/fiqa      # minutes for the fir
 
 - The measurements were checked with trec_eval, the standard tool: all 15 agree to within 0.002. `--runs DIR` writes the result lists for your own check.
 - The language models are pre-trained by others, who may have trained on public collections such as these.
-- The second look changes little here (between -0.002 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. `vaultsearch eval` prints both. The glossary, made for security topics, makes almost no difference here.
+- The second look changes little here (between -0.005 and +0.004). It earns its place on everyday questions, below: without it, the first result is right for 88% instead of 93% of the questions of the nine rounds, which it was chosen on. `vaultsearch eval` prints both. The glossary, made for security topics, makes almost no difference here.
 
 ## The demo's own questions
 

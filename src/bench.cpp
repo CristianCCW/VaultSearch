@@ -89,10 +89,13 @@ AccessContext reader(size_t teams, size_t rules = 8) {
 // Can someone tell from the time an answer takes that hidden documents contain a word? Measured inside the program, where the
 // times are much cleaner than any that arrive over a network.
 int runTimingBench(const std::filesystem::path& jsonOut) {
-    constexpr size_t kDocs = 100000, kVisible = 20, kWordsEach = 10, kRounds = 400;
+    constexpr size_t kDocs = 100000, kVisible = 20, kWordsEach = 12, kRounds = 400;
     const std::vector<size_t> hiddenIn{0, 10, 100, 1000, 10000, 50000};
     ThreadPool builders(std::max(1u, std::thread::hardware_concurrency())), pool(1);
-    const auto probe = [](size_t k, size_t w) { return "probe" + std::to_string(k) + "q" + std::to_string(w) + "x"; };
+    // Names are equally long, and every line has each of the six places among the words of a text equally often. Without that,
+    // the words themselves made a difference of half a microsecond.
+    const auto name = [](size_t place, size_t w) { return "probe" + std::to_string(place) + static_cast<char>('a' + w) + "x"; };
+    const auto lineAt = [&](size_t place, size_t w) { return (place + w) % hiddenIn.size(); };
     std::printf("%zu documents, half of them hidden. Each word is in %zu documents that the person may read, and in more that are hidden.\n"
                 "%zu searches for each line, in random order, one thread. 50%% is guessing.\n\n", kDocs, kVisible, kWordsEach * kRounds);
     std::printf("  %-22s  %22s  %22s\n", "", "one index, filtered", "VaultSearch");
@@ -108,10 +111,12 @@ int runTimingBench(const std::filesystem::path& jsonOut) {
             auto& e = docs[i];
             e.doc.id = "doc-" + std::to_string(i);
             for (int w = 0; w < 40; ++w) e.doc.text += corpus.word() + " ";
-            for (size_t k : hiddenIn)
-                for (size_t w = 0; w < kWordsEach; ++w)
+            for (size_t place = 0; place < hiddenIn.size(); ++place)
+                for (size_t w = 0; w < kWordsEach; ++w) {
+                    const size_t k = hiddenIn[lineAt(place, w)];
                     if (i % 2 == 0 ? (i / 2 + w * 131) % (kDocs / 2 / kVisible) == 0 : k > 0 && (i / 2 + w) % (kDocs / 2 / k) == 0)
-                        e.doc.text += probe(k, w) + " ";
+                        e.doc.text += name(place, w) + " ";
+                }
             e.doc.acl = {Level::Internal, {split && i % 2 ? "team1" : "team0"}, {}};
             e.passages = {{0, static_cast<uint32_t>(e.doc.text.size())}};
             e.vectors.assign(16, 0.25f);
@@ -122,17 +127,17 @@ int runTimingBench(const std::filesystem::path& jsonOut) {
         opt.mode = Mode::Keyword;
         opt.limit = 10;  // always full, so that both designs differ only in what is scored
         std::vector<std::pair<size_t, size_t>> order;
-        for (size_t k = 0; k < hiddenIn.size(); ++k)
-            for (size_t w = 0; w < kWordsEach; ++w) order.emplace_back(k, w);
+        for (size_t place = 0; place < hiddenIn.size(); ++place)
+            for (size_t w = 0; w < kWordsEach; ++w) order.emplace_back(place, w);
         std::vector<std::vector<double>> times(hiddenIn.size());
         for (size_t round = 0; round < kRounds + 20; ++round) {  // the first ones warm up
             std::shuffle(order.begin(), order.end(), corpus.rng);
-            for (auto [k, w] : order) {
-                const std::string word = probe(hiddenIn[k], w);
+            for (auto [place, w] : order) {
+                const std::string word = name(place, w);
                 const auto a = Clock::now();
                 const AuthorizedView view(engine.index(), who);
                 (void)engine.search(view, word, {}, opt);
-                if (round >= 20) times[k].push_back(ms(a, Clock::now()) * 1000);
+                if (round >= 20) times[lineAt(place, w)].push_back(ms(a, Clock::now()) * 1000);
             }
         }
         for (auto& t : times) {

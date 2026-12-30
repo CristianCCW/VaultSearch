@@ -51,7 +51,9 @@ Check it:
   vaultsearch leaks [FILE]                 do hidden documents influence answers? Compares with a usual design
   vaultsearch beir DIR... [--runs DIR] [--min X]    search quality on public benchmarks
   vaultsearch squad FILE [--json FILE]     finding answers in a text, and noticing that there is none
-  vaultsearch bench [--rules] [--max-docs N] [--json FILE]       --rules: the cost of many access rules
+  vaultsearch bench [--rules | --timing] [--max-docs N] [--json FILE]
+                                           --rules: the cost of many access rules
+                                           --timing: does the time tell about hidden documents?
 
 Options for every command:
   --vault DIR      vault directory (default: ./vault)

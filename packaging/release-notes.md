@@ -11,6 +11,7 @@ New since 1.2:
 - **Two people side by side.** The demo answers one question for both and shows what one shared index would have given away.
 - **Assistants with one person's rights.** Claude and other programs that speak the Model Context Protocol can search a vault as a person, and find only what that person may see ([how](https://github.com/CristianCCW/VaultSearch/blob/main/docs/assistants.md)).
 - **The answer, or an honest no.** VaultSearch Desktop marks the words that answer a question. On 500 questions without an answer, wrong "strong matches" fell from 405 to 95 ([the test](https://github.com/CristianCCW/VaultSearch/blob/main/docs/answers.md)).
+- **The clock does not tell either.** In a shared index, one search is enough to notice that hidden documents contain a word, because it takes longer. [Measured](https://github.com/CristianCCW/VaultSearch/blob/main/docs/evaluation.md#does-the-time-tell): not here.
 - **More files.** Excel, PowerPoint and CSV, tables and notes in Word, and the page, slide or sheet where a result stands.
 - **Rare names in long files** are found and shown: 151 of 160 instead of 86.
 - **Many access rules.** The cost is [measured up to 100,000 rules](https://github.com/CristianCCW/VaultSearch/blob/main/docs/access-rules.md), and a person with few roles pays only for those.

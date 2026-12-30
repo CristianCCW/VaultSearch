@@ -15,10 +15,11 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 | --- | ---: | ---: |
 | Answers whose scores or documents hidden files changed | 5,242 of 5,278 | **0** |
 | Answers with other documents or another order | 806 of 5,278 | **0** |
+| Searching for a word in 1,000 hidden documents takes longer than for a word in none | 93% of the time | 51% (chance: 50%) |
 | One search, 100,000 documents, 1,000 access rules, person who may read half | 7.6 ms | **4.1 ms** |
 
 - **The attack works, but not here.** Against SQLite FTS5 with results filtered afterwards, a reader who sees only the order named all 575 tested words of hidden documents, without a false alarm on 300 others. [The same attack](tools/leak_attack.py) is a test of this engine and learns nothing.
-- **It finds things.** Better than BM25 on all three public benchmarks it was tried on, none of them used for tuning: nDCG@10 +8% on SciFact, +17% on NFCorpus, +54% on FiQA.
+- **It finds things.** Better than BM25 on all three public benchmarks it was tried on, none of them used for tuning: nDCG@10 +7% on SciFact, +17% on NFCorpus, +54% on FiQA.
 - **It scales in access rules.** Separate statistics are free up to 1,000 rules and [still fast at 10,000](docs/access-rules.md). The price is memory for words, about three times as much.
 - **It can be checked.** The same comparison as a tool for other search engines, [permleak](https://github.com/CristianCCW/permleak), shows [which of ten leak](https://github.com/CristianCCW/permleak/blob/main/RESULTS.md) and what stopped it in each. The weakness has been known [since 2005](https://www.usenix.org/conference/fast-05/security-model-full-text-file-system-search-multi-user-environments).
 

@@ -1,0 +1,49 @@
+{
+  "documents": 100000,
+  "searches": 4800,
+  "simd": "AVX2+FMA",
+  "words": [
+    {
+      "hidden_documents": 0,
+      "filtered_us": 614.5,
+      "filtered_told": 0.5,
+      "vaultsearch_us": 424.9,
+      "vaultsearch_told": 0.5
+    },
+    {
+      "hidden_documents": 10,
+      "filtered_us": 620.7,
+      "filtered_told": 0.5632922526041667,
+      "vaultsearch_us": 425.09999999999997,
+      "vaultsearch_told": 0.508179296875
+    },
+    {
+      "hidden_documents": 100,
+      "filtered_us": 643.5999999999999,
+      "filtered_told": 0.7126242838541667,
+      "vaultsearch_us": 425.09999999999997,
+      "vaultsearch_told": 0.5041991319444444
+    },
+    {
+      "hidden_documents": 1000,
+      "filtered_us": 768.5999999999999,
+      "filtered_told": 0.9328213541666667,
+      "vaultsearch_us": 425.20000000000005,
+      "vaultsearch_told": 0.5066227430555555
+    },
+    {
+      "hidden_documents": 10000,
+      "filtered_us": 1137.1,
+      "filtered_told": 0.9886901909722222,
+      "vaultsearch_us": 424.8,
+      "vaultsearch_told": 0.49925672743055555
+    },
+    {
+      "hidden_documents": 50000,
+      "filtered_us": 2470.6,
+      "filtered_told": 0.9955979383680555,
+      "vaultsearch_us": 425.0,
+      "vaultsearch_told": 0.5021187065972222
+    }
+  ]
+}

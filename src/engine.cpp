@@ -18,7 +18,7 @@ constexpr double kRrfK = 60;
 constexpr double kMinSemantic = 0.05;  // weaker semantic matches are noise
 constexpr double kNumberBonus = 0.15;  // for a rare number from the question, such as "137 million"
 constexpr double kReferenceBonus = 0.3;  // for a rare reference such as "ZX-0412" in the text of a document
-constexpr double kWholeBonus = 0.15;   // for a document that contains every word of a query of at most kFewWords
+constexpr double kWholeBonus = 0.15;   // for a document that contains every word of a name, see PreparedQuery::name
 constexpr size_t kFewWords = 3;
 constexpr double kPassageWords = 1;    // weight of the question's words, next to its meaning, when choosing a passage
 constexpr size_t kRareShare = 200;     // rare: in at most one of this many documents
@@ -54,6 +54,7 @@ struct PreparedQuery {
     std::vector<QueryTerm> terms;  // those that occur in the view
     double ceiling = 0;            // BM25 limit for a document that contains every query term
     double weight = 0;             // of all words of the query, by how rare each is
+    bool name = false;             // at most kFewWords and nothing else, such as "Mira Kowalczyk", but not "Who is Mira?"
     std::vector<std::span<const Posting>> found;  // for each shard, one after the other for each term
     size_t columns = 0;
     std::span<const Posting> postings(size_t shard, const QueryTerm& t) const { return found[shard * columns + t.column]; }
@@ -89,6 +90,12 @@ PreparedQuery prepareTerms(const AuthorizedView& view, std::string_view query, c
     }
     PreparedQuery out;
     out.columns = unique.size();
+    out.name = !unique.empty() && unique.size() <= kFewWords;
+    for (size_t i = 0; out.name && i < query.size();) {  // a word that analyze() left out, such as "who"
+        const size_t at = i;
+        if (uni::isAlnum(uni::next(query, i)))
+            out.name = std::any_of(found.begin(), found.end(), [&](const Term& t) { return t.begin <= at && at < t.end; });
+    }
     out.found.resize(view.shards().size() * out.columns);
     std::vector<std::pair<std::string_view, uint64_t>> wanted;
     for (auto& [text, q] : unique) wanted.emplace_back(text, Shard::hash(text));
@@ -228,7 +235,7 @@ void markNumbers(size_t shard, const PreparedQuery& query, double* bonus) {
 
 // Someone who types only a name wants the documents that contain it, before others that are merely similar in meaning.
 void markWhole(size_t shard, const PreparedQuery& query, double* bonus) {
-    if (query.columns > kFewWords || query.terms.size() < query.columns || query.terms.empty()) return;
+    if (!query.name || query.terms.size() < query.columns) return;
     const auto rarest = std::min_element(query.terms.begin(), query.terms.end(), [](auto& a, auto& b) { return a.idf > b.idf; });
     for (const Posting& p : query.postings(shard, *rarest)) {
         const bool all = std::all_of(query.terms.begin(), query.terms.end(), [&](const QueryTerm& t) {
@@ -537,9 +544,10 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         addReciprocalRanks(docs, &Scored::semantic, kMinSemantic, byId);
     }
     keepBest(docs);
-    if (useVectors && opt.mode == Mode::Hybrid && !prepared.terms.empty()) {
-        // Which passage of a document to show, and to look at again. The language models know nothing about rare names and
-        // numbers, so in a long document the words of the question count as well.
+    const auto choosePassages = [&] {
+        // Which passage of a document to show. The language models know nothing about rare names and numbers, so in a long
+        // document the words of the question count as well.
+        if (!useVectors || opt.mode != Mode::Hybrid || prepared.terms.empty()) return;
         struct Choice {
             size_t doc, passage;
             double score = 0;
@@ -562,7 +570,10 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         std::vector<double> best(docs.size(), -1);
         for (auto& c : choices)
             if (c.score > best[c.doc]) best[c.doc] = c.score, docs[c.doc].passage = c.passage;
-    }
+    };
+    // The second look reads the passage closest in meaning. Only for a name, and where an answer is looked for, the one shown.
+    const bool showFirst = opt.read || prepared.name;
+    if (showFirst) choosePassages();
     if (judge) {
         size_t n = 0;
         while (n < std::min(docs.size(), kCandidates) && docs[n].score > docs[0].score - kSecondLook) ++n;
@@ -581,6 +592,7 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         keepBest(docs);
     }
     if (docs.size() > wanted) docs.resize(wanted);
+    if (!showFirst) choosePassages();
 
     std::set<std::string> termSet;
     for (auto& t : prepared.terms) termSet.insert(t.text);

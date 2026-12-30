@@ -14,7 +14,7 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 | | Usual design: one index, filtered afterwards | VaultSearch |
 | --- | ---: | ---: |
 | Answers whose scores or documents hidden files changed | 5,242 of 5,278 | **0** |
-| Answers with other documents or another order | 808 of 5,278 | **0** |
+| Answers with other documents or another order | 806 of 5,278 | **0** |
 | One search, 100,000 documents, 1,000 access rules, person who may read half | 7.6 ms | **4.1 ms** |
 
 - **The attack works, but not here.** Against SQLite FTS5 with results filtered afterwards, a reader who sees only the order named all 575 tested words of hidden documents, without a false alarm on 300 others. [The same attack](tools/leak_attack.py) is a test of this engine and learns nothing.
@@ -30,7 +30,7 @@ VaultSearch is a document search in C++20 where that does not work. It ranks by 
 
 Or [download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest) for Windows or Linux, unpack it and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer.
 
-Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 105 MB, mostly language models.
+Or build it, with CMake 3.20 and Visual Studio 2022, GCC 12 or Clang 16 (or newer). The clone is about 105 MB, mostly language models. Macs and ARM processors are new in this version: there is no ready program for them yet, so build it.
 
 ```sh
 cmake -S . -B build

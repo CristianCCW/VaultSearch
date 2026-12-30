@@ -3,6 +3,8 @@
 [![CI](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/ci.yml)
 [![Quality](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml/badge.svg)](https://github.com/CristianCCW/VaultSearch/actions/workflows/quality.yml)
 
+**Search that hides a forbidden document can still tell you what is in it.** With one shared index, the order of the visible results is enough to find out which words hidden documents contain, and how many of them. [Try the attack in your browser](https://cristianccw.github.io/VaultSearch/), then see how this engine stops it.
+
 VaultSearch combines BM25 keyword ranking with transformer embeddings to search local documents. It keeps indexes separate by permission so restricted files cannot skew the ranking of visible results.
 
 **C++20 · CMake · Linux and Windows · GitHub Actions**
@@ -15,6 +17,7 @@ In the demo, an executive searching for “are we buying another company?” see
 
 - **Ranking quality.** Hybrid retrieval improved nDCG@10 over BM25 by 8% on SciFact, 17% on NFCorpus and 54% on FiQA. These benchmarks were held out of tuning.
 - **Access control.** Across 754 queries and seven user profiles, restricted files changed the returned documents or their order in **0 of 5,278 cases** with separate indexes and **812 cases** with post-filtering. Counting score-only changes raised the post-filtering total to 5,242.
+- **The attack, reproduced.** Against SQLite FTS5 with results filtered afterwards, a reader who sees only the order of results named all 575 tested words of hidden documents and the exact number of documents for each, with no false alarm on 300 others. The same attack is a test of this engine and learns nothing. [Script](tools/leak_attack.py). The weakness itself has been known [since 2005](https://www.usenix.org/conference/fast-05/security-model-full-text-file-system-search-multi-user-environments).
 - **Reads real files.** PDF, Word, web pages and text, with parsers written for this project.
 - **Can be checked.** The main numbers come from commands in this repository. GitHub repeats the SciFact, NFCorpus and hidden-document measurements on every push.
 
@@ -61,6 +64,10 @@ To see your own files in the demo, leave it running and import some in a second 
 ```sh
 vaultsearch import ./my-folder --vault demo-vault --level INTERNAL --roles employee    # passphrase: demo-vault-not-for-real-data
 ```
+
+## For one person: VaultSearch Desktop
+
+The same engine as a Windows program for a folder of your own files. No console, no account, an encrypted index, and a button that checks each passage against the original on disk. It says when a passage lacks the amount, date or name you asked for, and it still gets that wrong for 9 of 20 questions without an answer. [Guide](DESKTOP.md) and [every measured failure](docs/personal-reliability.md).
 
 ## What is inside
 
@@ -221,7 +228,7 @@ To teach it your organisation's own expressions, add lines to `models/glossary.t
 ctest --test-dir build --output-on-failure        # add -C Release on Windows
 ```
 
-96 test cases in ten groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. They run about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
+113 test cases in twelve groups cover the ranking maths, reading files (including damaged and hostile ones), agreement of all three models with an independent reference, identical arithmetic on every CPU path, the glossary, the access rules, non-interference of hidden documents, tampering with every file, the web API over real HTTP, and concurrency. Before the desktop part was added they ran about 87% of the program's lines, or 94% without the two measuring commands `eval` and `bench`; it has not been measured since. Sanitizer builds: `-DVS_SANITIZE=address,undefined` or `-DVS_SANITIZE=thread`. For fuzzing, configure with Clang and `-DVS_FUZZ=ON`, then build only that target: `cmake --build build --target fuzz_parsers`. In version 1.1 the parsers took 350,000 generated inputs with the address and undefined-behaviour checkers and a million more without them, and the PDF reader the 1,136 deliberately difficult files of the pdf.js project, without a crash or a hang.
 
 ## Limits
 

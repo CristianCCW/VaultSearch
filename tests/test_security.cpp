@@ -1,5 +1,6 @@
 // The central promise: a user's results are exactly what they would be if the documents they
 // may not read did not exist.
+#include <map>
 #include <set>
 
 #include "helpers.hpp"
@@ -61,6 +62,56 @@ TEST_CASE("every word that occurs only in hidden documents behaves like a word t
         }
         CHECK(probed > 100);
     }
+}
+
+TEST_CASE("the order of results does not tell what hidden documents say") {
+    // The attack of tools/leak_attack.py. The reader adds a page with the word they are curious about and as many equal pages
+    // with a made-up word as they can see the real one on. Ranking may only tell the two apart if it counts hidden documents.
+    ThreadPool pool(4);
+    Policy policy = demoPolicy();
+    const auto who = policy.actAs("sam.okafor");
+    std::map<std::string, size_t> visible, hidden;
+    for (auto& d : corpus()) {
+        std::set<std::string> words;
+        for (auto& t : analyze(d.doc.title + "\n" + d.doc.text)) words.insert(t.text);
+        for (auto& w : words) ++(who.canRead(d.doc.acl) ? visible : hidden)[w];
+    }
+    auto page = [](std::string id, const std::string& word) {
+        EmbeddedDocument e;
+        e.doc = {std::move(id), "wwkpt", "", word + " wwkpt", Acl{Level::Public, {"*"}, {}}};
+        e.passages = {{0, static_cast<uint32_t>(e.doc.text.size())}};
+        e.vectors.assign(model()->dim(), 0);
+        return e;
+    };
+    // One statistic for everybody and forbidden results removed at the end is the same as ranking with every document open.
+    auto open = corpus();
+    for (auto& d : open) d.doc.acl = Acl{Level::Public, {"*"}, {}};
+    SearchOptions o;
+    o.mode = Mode::Keyword;
+    o.limit = 100;
+    size_t probed = 0, naiveTells = 0;
+    for (auto& [word, count] : hidden) {
+        auto again = analyze(word);  // stemming is not idempotent; the probe has to stay the same word
+        if (again.size() != 1 || again[0].text != word || visible[word] > 5) continue;
+        if (++probed % 4) continue;
+        auto tells = [&](std::vector<EmbeddedDocument> docs) {
+            docs.push_back(page("real", word));
+            for (size_t i = 0; i <= visible[word]; ++i) docs.push_back(page("fake" + std::to_string(i), "zzqxv"));
+            SearchEngine engine(nullptr, Index::build(std::move(docs), model()->dim(), Digest{}, pool), pool);
+            double real = -1, fake = -1;
+            for (auto& h : engine.search(who, word + " zzqxv", o)) {
+                if (h.id == "real") real = h.score;
+                if (h.id == "fake0") fake = h.score;
+            }
+            REQUIRE(real > 0);
+            REQUIRE(fake > 0);
+            return real != fake;
+        };
+        CHECK_MESSAGE(!tells(corpus()), word);
+        naiveTells += tells(open);
+    }
+    CHECK(probed > 200);
+    CHECK(naiveTells == probed / 4);
 }
 
 TEST_CASE("randomized access rules never leak a document") {

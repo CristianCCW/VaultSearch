@@ -1,0 +1,39 @@
+{
+ "documents": 1285,
+ "hidden": 39,
+ "sqlite": "3.45.3",
+ "one index, results filtered": {
+  "only in hidden documents": {
+   "words": 275,
+   "said_hidden": 275,
+   "exact_count": 275
+  },
+  "in hidden and visible documents": {
+   "words": 300,
+   "said_hidden": 300,
+   "exact_count": 300
+  },
+  "in no hidden document": {
+   "words": 300,
+   "said_hidden": 0,
+   "exact_count": 300
+  }
+ },
+ "separate index per reader": {
+  "only in hidden documents": {
+   "words": 275,
+   "said_hidden": 0,
+   "exact_count": 0
+  },
+  "in hidden and visible documents": {
+   "words": 300,
+   "said_hidden": 0,
+   "exact_count": 0
+  },
+  "in no hidden document": {
+   "words": 300,
+   "said_hidden": 0,
+   "exact_count": 300
+  }
+ }
+}

@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: The published attack and the web page still agree with the truth
+        run: python3 tools/leak_attack.py && python3 tools/make_page.py && git diff --exit-code docs/index.html && node tools/check_page.mjs
       - run: cmake -S . -B build && cmake --build build --parallel 4 --target vaultsearch
       - run: python3 tools/fetch_beir.py scifact nfcorpus
       - name: SciFact

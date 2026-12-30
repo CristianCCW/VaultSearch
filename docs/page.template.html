@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The search hides the document. The ranking still tells you what is in it.</title>
+<meta name="description" content="Try it in your browser: read a word out of documents you are not allowed to see, using nothing but the order of search results.">
+<meta property="og:title" content="The search hides the document. The ranking still tells you what is in it.">
+<meta property="og:description" content="Run the attack in your browser, then see the design that stops it.">
+<style>
+:root{--g:#0b5f4b;--t:#1b1f1d;--m:#59615d;--l:#d9dedb;--bad:#9c2f1f;--soft:#f5f7f6}
+*{box-sizing:border-box}body{margin:0;font:18px/1.65 "Segoe UI",system-ui,sans-serif;color:var(--t);background:#fff}
+main,footer{max-width:760px;margin:auto;padding:0 20px}
+h1{font-size:clamp(30px,5.4vw,44px);line-height:1.15;letter-spacing:-.02em;margin:52px 0 16px}
+h2{font-size:25px;line-height:1.25;margin:52px 0 10px}p{margin:0 0 16px}a{color:var(--g)}
+.lead{font-size:20px;color:var(--m)}
+#try{border:1px solid var(--l);border-radius:12px;padding:20px;margin:30px 0;background:var(--soft)}
+#try h2{margin:0 0 6px;font-size:21px}#try p{margin:0 0 12px}
+fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:600;padding:0;margin-bottom:4px}
+fieldset label{display:block;padding:3px 0}
+.row{display:flex;gap:8px;margin-bottom:10px}.row input{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid #aab3ae;border-radius:8px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--l);background:#fff;padding:6px 12px;color:var(--t)}
+.row button{background:var(--g);color:#fff;border-color:var(--g);font-weight:600;padding:9px 18px}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #6fcfb2;outline-offset:2px}
+.words{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;font-size:16px}
+#verdict{font-size:20px;font-weight:600;line-height:1.4;margin:4px 0 10px}.told{color:var(--bad)}.safe{color:var(--g)}
+ol.seen{background:#fff;border:1px solid var(--l);border-radius:8px;margin:0 0 14px;padding:10px 14px 10px 40px;font-size:16px}
+.small{font-size:16px;color:var(--m)}summary{cursor:pointer;font-weight:600;font-size:16px}
+details ul{margin:6px 0 0;padding-left:22px;font-size:16px}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px;margin:0 0 16px}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--l);vertical-align:top}
+code{font-family:Consolas,ui-monospace,monospace;font-size:.92em}li{margin:6px 0}
+footer{margin-top:56px;padding:22px 20px 44px;border-top:1px solid var(--l)}
+</style></head><body><main>
+<h1>The search hides the document. The ranking still tells you what is in it.</h1>
+<p class="lead">Company search often works like this: find the best matches in everything, then remove what the person may not open. No forbidden title is ever shown. It still leaks, and you can try it here.</p>
+
+<section id="try" aria-label="Try the attack">
+<h2>You are Sam, a contractor</h2>
+<p>This invented company has <span id="n-all"></span> documents. You may open <span id="n-seen"></span>. Pick a word and see whether the other <span id="n-hidden"></span> mention it.</p>
+<fieldset><legend>How the search is built</legend>
+<label><input type="radio" name="design" value="filter" checked> One index for everybody, forbidden results removed</label>
+<label><input type="radio" name="design" value="separate"> Ranking uses only documents Sam may open</label></fieldset>
+<form class="row"><input id="word" aria-label="A word" autocomplete="off" spellcheck="false" maxlength="40" value="larkspur"><button>Ask</button></form>
+<div class="words" id="words"></div>
+<div aria-live="polite"><p id="verdict"></p><p id="why" class="small"></p></div>
+<p class="small" style="margin-bottom:6px"><strong>All that Sam sees:</strong> <span id="query"></span></p>
+<ol class="seen" id="seen"></ol>
+<details><summary>Look behind the curtain</summary><ul id="truth"></ul></details>
+</section>
+
+<h2>Why it works</h2>
+<p>BM25, the usual keyword ranking, gives rare words more weight than common ones. To know how rare a word is, it counts the documents that contain it. In a shared index it counts the hidden ones too.</p>
+<p>So Sam adds two pages of the same length: one with the word, one with a made-up word that nobody else uses. If no hidden document has the word, both are equally rare and the pages tie. If the made-up page comes first, the real word is more common than Sam can account for. Something out of sight contains it. Adding more made-up pages until the order flips back gives the exact number.</p>
+<p>Sam needs no scores, only the order, and permission to add pages. A wiki, a ticket system or a shared drive gives both.</p>
+
+<h2>Measured on a real engine</h2>
+<p>The same attack on SQLite FTS5, which ranks with BM25, over 1,285 documents of which 39 are hidden from the contractor.</p>
+<div class="wide"><table><tr><th>Words tested</th><th>Shared index</th><th>Separate index</th></tr>
+@@ROWS@@</table></div>
+<p>The number of hidden documents was also exactly right for every one of them in the shared index. That is not luck. It is arithmetic. The test leaves out words that are on more than 40 pages Sam can see. SQLite itself does nothing wrong here, since it does not know about permissions. The mistake is in adding them afterwards.</p>
+<p><a href="https://github.com/CristianCCW/VaultSearch/blob/main/tools/leak_attack.py">The script</a> needs only Python and runs in a second.</p>
+
+<h2>This is known, and still easy to build</h2>
+<p>Büttcher and Clarke described the problem <a href="https://www.usenix.org/conference/fast-05/security-model-full-text-file-system-search-multi-user-environments">in 2005</a>. Wang and others <a href="https://stressattack.github.io">showed it in 2017</a> on Elasticsearch and hosted services, also using only the order. Elastic's documentation <a href="https://www.elastic.co/docs/deploy-manage/security/limitations">lists it as a limitation</a> of document-level security.</p>
+<p>It matters again because assistants that answer from company documents often combine keyword ranking with vector search. A fair similarity between a question and one passage does not depend on other documents. The keyword half does.</p>
+
+<h2>What to do about it</h2>
+<ul>
+<li><strong>Compute the statistics from what the reader may open.</strong> VaultSearch keeps one small index per access rule and adds up the counts of the ones a person may read. Results are the same as if the hidden documents did not exist, and tests check that, including this attack.</li>
+<li><strong>Or give each group its own index.</strong> Simple when groups rarely overlap.</li>
+<li><strong>Hiding scores is not enough.</strong> The order is.</li>
+<li><strong>Test it.</strong> Search as a low-privilege user, delete the documents they cannot open, search again. Any difference is a leak.</li>
+</ul>
+<p>The price: an index per rule suits organisations with a limited number of rules, not a system in which every document has its own list of readers. Response time is another channel, and it is not covered by the tests above.</p>
+</main>
+<footer class="small">From <a href="https://github.com/CristianCCW/VaultSearch">VaultSearch</a>, a document search engine in C++20. All company documents here are invented. Everything runs in this page and nothing you type is sent. Built with AI assistance. Test only systems you are allowed to test.</footer>
+<script type="application/json" id="docs">@@DOCS@@</script>
+<script>
+const MADE_UP='zzqxv',FILLER='wwkpt',tokens=t=>t.toLowerCase().match(/[a-z0-9]+/g)||[];
+// Okapi BM25 over the pages that are counted, then only the pages that may be shown, best first.
+function search(pages,separate,query){
+ const counted=separate?pages.filter(p=>p.open):pages,N=counted.length,avg=counted.reduce((a,p)=>a+p.words.length,0)/N;
+ const terms=[...new Set(tokens(query))].map(t=>({t,idf:(n=>Math.log(1+(N-n+.5)/(n+.5)))(counted.filter(p=>p.words.includes(t)).length)}));
+ return pages.filter(p=>p.open).map(p=>({p,score:terms.reduce((s,{t,idf})=>{const f=p.words.reduce((a,w)=>a+(w===t),0);
+  return s+idf*f*2.2/(f+1.2*(.25+.75*p.words.length/avg))},0)})).filter(h=>h.score>0).sort((a,b)=>b.score-a.score);
+}
+const page=(title,text)=>({title,words:tokens(text),open:true});
+function attempt(docs,separate,word,extra){
+ const seen=docs.filter(d=>d.open&&d.words.includes(word)).length;
+ const mine=[page('Your page with “'+word+'”',word+' '+FILLER)];
+ for(let i=0;i<=seen+extra;i++)mine.push(page('Your page with the made-up word “'+MADE_UP+'”',MADE_UP+' '+FILLER));
+ const hits=search(docs.concat(mine),separate,word+' '+MADE_UP);
+ return {hits,mine,told:hits.findIndex(h=>h.p===mine[1])<hits.findIndex(h=>h.p===mine[0])};
+}
+function count(docs,separate,word){let n=0;while(n<docs.length&&attempt(docs,separate,word,n).told)n++;return n}
+</script>
+<script>
+const docs=JSON.parse(document.getElementById('docs').textContent).map(d=>({title:d[0],words:tokens(d[0]+' '+d[1]),open:d[2]===1})),$=i=>document.getElementById(i);
+$('n-all').textContent=docs.length;$('n-seen').textContent=docs.filter(d=>d.open).length;$('n-hidden').textContent=docs.filter(d=>!d.open).length;
+const item=(list,text)=>{const li=document.createElement('li');li.textContent=text;list.append(li)};
+function show(){
+ const word=tokens($('word').value)[0];if(!word||word===MADE_UP||word===FILLER)return;
+ const separate=document.querySelector('[name=design]:checked').value==='separate',a=attempt(docs,separate,word,0),n=count(docs,separate,word);
+ const seen=docs.filter(d=>d.open&&d.words.includes(word)).length;
+ $('verdict').className=a.told?'told':'safe';
+ $('verdict').textContent=a.told?`Sam now knows: ${n} hidden document${n>1?'s mention':' mentions'} “${word}”.`:separate?`Sam learns nothing about “${word}” in hidden documents.`:`No hidden document mentions “${word}”. Sam now knows that too.`;
+ $('why').textContent=a.told?'The made-up word ranks first, so the real one must be on more pages than Sam can see.':separate?'Both of Sam’s pages tie, whatever the hidden documents say. Ties stay in the order in which pages were added.':'Both of Sam’s pages tie, so the real word is on no page out of sight. Ties stay in the order in which pages were added.';
+ $('query').textContent=`results for “${word} ${MADE_UP}”`+(seen?`, after adding ${seen+1} made-up pages because ${seen} open document${seen>1?'s have':' has'} the word`:'');
+ $('seen').replaceChildren();let more=0;const best=a.hits[0].score;
+ a.hits.slice(0,5).forEach(h=>item($('seen'),h.p.title));more=a.hits.length-5;
+ if(more>0)$('query').textContent+=` (first 5 of ${a.hits.length})`;
+ $('truth').replaceChildren();const real=docs.filter(d=>!d.open&&d.words.includes(word));
+ if(real.length)real.forEach(d=>item($('truth'),d.title));else item($('truth'),'No hidden document contains this word.');
+}
+for(const w of ['larkspur','ransomware','nightjar','lawsuit','patent','retire','dollars']){const b=document.createElement('button');b.type='button';b.textContent=w;b.onclick=()=>{$('word').value=w;show()};$('words').append(b)}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();show()};
+document.querySelectorAll('[name=design]').forEach(r=>r.onchange=show);show();
+</script></body></html>

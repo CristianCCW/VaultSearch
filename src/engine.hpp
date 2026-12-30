@@ -16,6 +16,7 @@ const char* modeName(Mode m);
 struct SearchOptions {
     bool exhaustive = false;  // computes every similarity exactly; same results, slower (for tests)
     bool secondLook = true;   // lets a model that reads question and text together reorder close results
+    bool read = false;        // looks for the answer in the best passages; those that hold one move up
     Mode mode = Mode::Hybrid;
     size_t limit = 10;
     Fusion fusion = Fusion::Weighted;
@@ -26,6 +27,7 @@ struct SearchOptions {
 
 struct Highlight {
     uint32_t begin, end;  // byte range in Hit::snippet
+    bool answer = false;  // these words answer the question, rather than repeat it
 };
 
 struct Hit {
@@ -39,6 +41,10 @@ struct Hit {
     Pages pages = {};             // of the marked words, in a PDF
     std::string snippet;
     std::vector<Highlight> highlights;
+    bool read = false;                          // whether an answer was looked for
+    uint32_t answerBegin = 0, answerEnd = 0;    // the words that fit the question best, in the document's text
+    double margin = 0;                          // how much better they fit than "no answer here"
+    bool answered() const { return read && margin > 4; }  // chosen on separate questions, see docs/answers.md
 };
 
 // True when even the best result is probably not an answer. A question that no document fits in its

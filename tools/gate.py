@@ -19,7 +19,7 @@ QUESTION = "How long can former employees retain access?"
 
 @contextmanager
 def server(base, folder, env):
-    child = subprocess.Popen([EXE, "personal", folder, "--threads", "3"], cwd=base, env=env,
+    child = subprocess.Popen([EXE, "personal", folder, "--threads", os.environ.get("VS_TEST_THREADS", "3")], cwd=base, env=env,
                              stdout=subprocess.PIPE, text=True)
     try:
         url = urlsplit(child.stdout.readline().strip())

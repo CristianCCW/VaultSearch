@@ -48,7 +48,7 @@ add_custom_command(OUTPUT ${ASSETS}
 
 add_library(vault_core STATIC
   src/app.cpp src/personal.cpp src/audit.cpp src/beir.cpp src/bench.cpp src/crypto.cpp src/embedder.cpp src/engine.cpp src/eval.cpp src/evidence.cpp src/extract.cpp src/glossary.cpp
-  src/index.cpp src/pdf.cpp src/platform.cpp src/policy.cpp src/server.cpp src/shared.cpp src/simd.cpp src/text.cpp src/vault.cpp ${ASSETS})
+  src/index.cpp src/pdf.cpp src/platform.cpp src/policy.cpp src/server.cpp src/shared.cpp src/simd.cpp src/squad.cpp src/text.cpp src/vault.cpp ${ASSETS})
 target_include_directories(vault_core PUBLIC src)
 target_include_directories(vault_core SYSTEM PUBLIC third_party/json third_party/httplib)
 target_link_libraries(vault_core PUBLIC monocypher Threads::Threads)

@@ -7,6 +7,7 @@
 #include <queue>
 #include <set>
 
+#include "evidence.hpp"
 #include "text.hpp"
 
 namespace vs {
@@ -22,6 +23,10 @@ constexpr size_t kRareShare = 200;     // rare: in at most one of this many docu
 // so only documents that close to the best one need it.
 constexpr double kSecondLook = 0.1;
 constexpr size_t kCandidates = 5;
+// Reading for an answer. Chosen on whole libraries made of SQuAD 2.0 articles, see docs/answers.md.
+constexpr size_t kRead = 5;             // passages
+constexpr double kReadWeight = 0.02;    // added to the score for each point by which the answer beats "none"
+constexpr double kReadCap = 15;
 constexpr size_t kBlock = 2048;        // vectors per parallel work item
 constexpr double kFloatSlack = 1e-5;   // generous allowance for rounding in the exact products
 
@@ -197,9 +202,10 @@ void addReciprocalRanks(std::vector<Scored>& docs, double Scored::*field, double
         docs[r].score += 1 / (kRrfK + static_cast<double>(r) + 1);
 }
 
-// Picks the stretch of the passage covering the most distinct query terms.
+// Picks the stretch of the passage covering the most distinct query terms, or the one around the answer.
 void makeSnippet(const Document& d, const Passage& p, const std::set<std::string>& terms, Hit& hit) {
     constexpr size_t kLength = 280;
+    hit.highlights.clear();
     std::string_view text = std::string_view(d.text).substr(p.begin, p.end - p.begin);
     std::vector<Term> found;
     for (Term& t : analyze(text))
@@ -218,11 +224,16 @@ void makeSnippet(const Document& d, const Passage& p, const std::set<std::string
         }
     }
     begin = begin > 40 ? begin - 40 : 0;
+    const size_t first = hit.answerBegin - p.begin, last = hit.answerEnd - p.begin;  // only used if answered
+    if (hit.answered() && (first < begin + 10 || last + 10 > begin + kLength)) {
+        const size_t room = kLength > last - first ? (kLength - (last - first)) / 2 : 0;
+        begin = first > room ? first - room : 0;
+    }
     if (text.size() <= kLength) begin = 0;
     else begin = std::min(begin, text.size() - kLength);
     if (begin > 0) {
         size_t sp = text.find_first_of(" \n", begin);
-        if (sp != std::string_view::npos && sp < begin + 40) begin = sp + 1;
+        if (sp != std::string_view::npos && sp < begin + 40 && !(hit.answered() && sp >= first)) begin = sp + 1;
         while (begin < text.size() && (text[begin] & 0xC0) == 0x80) ++begin;
     }
     size_t end = std::min(text.size(), begin + kLength);
@@ -234,20 +245,36 @@ void makeSnippet(const Document& d, const Passage& p, const std::set<std::string
     const std::string lead = begin > 0 ? "… " : "";
     hit.snippet = lead + std::string(text.substr(begin, end - begin)) + (end < text.size() ? " …" : "");
     std::replace_if(hit.snippet.begin(), hit.snippet.end(), [](char c) { return c == '\n' || c == '\f'; }, ' ');
-    // The page of the marked words, or of the whole snippet if there are none.
+    // The page of the answer, of the marked words, or of the whole snippet if there are none.
     size_t from = end, to = begin;
+    if (hit.answered() && first < end) {
+        const size_t stop = std::min(last, end);
+        hit.highlights.push_back({static_cast<uint32_t>(first - begin + lead.size()), static_cast<uint32_t>(stop - begin + lead.size()), true});
+        std::erase_if(found, [&](const Term& t) { return t.begin < stop && t.end > first; });
+    }
     for (auto& t : found) {
         if (t.begin < begin || t.end > end) continue;
         from = std::min<size_t>(from, t.begin);
         to = std::max<size_t>(to, t.end);
         auto b = static_cast<uint32_t>(t.begin - begin + lead.size()), e = static_cast<uint32_t>(t.end - begin + lead.size());
-        if (!hit.highlights.empty() && b < hit.highlights.back().end)
+        if (!hit.highlights.empty() && !hit.highlights.back().answer && b < hit.highlights.back().end)
             hit.highlights.back().end = std::max(hit.highlights.back().end, e);
         else
             hit.highlights.push_back({b, e});
     }
+    std::sort(hit.highlights.begin(), hit.highlights.end(), [](const Highlight& a, const Highlight& b) { return a.begin < b.begin; });
     if (from >= to) from = begin, to = end;
+    if (hit.answered()) from = first, to = last;
     hit.pages = pagesOf(d.text, {p.begin + static_cast<uint32_t>(from), p.begin + static_cast<uint32_t>(to)});
+}
+
+// What a reader would call the document. A file is known by its path only: "Travel rules" for "HR/Travel_rules.pdf".
+std::string spokenName(const Document& d) {
+    if (d.title != d.id) return d.title;
+    std::string name = d.id.substr(d.id.rfind('/') + 1);
+    if (const auto dot = name.rfind('.'); dot != std::string::npos && dot > 0) name.resize(dot);
+    std::replace(name.begin(), name.end(), '_', ' ');
+    return name;
 }
 
 }  // namespace
@@ -465,6 +492,28 @@ std::vector<Hit> SearchEngine::search(const AuthorizedView& view, std::string_vi
         h.end = sh.passage(r.passage).end;
         makeSnippet(d, sh.passage(r.passage), termSet, h);
         hits.push_back(std::move(h));
+    }
+    if (opt.read && judge && model_->answers() && asksForFact(query)) {
+        const size_t n = std::min(hits.size(), kRead);
+        std::vector<std::string> texts;
+        std::vector<size_t> names;
+        for (size_t i = 0; i < n; ++i) {
+            const Document& d = shards[docs[i].shard]->doc(docs[i].doc);
+            const std::string name = spokenName(d) + ". ";
+            names.push_back(name.size());
+            texts.push_back(name + d.text.substr(hits[i].begin, hits[i].end - hits[i].begin));
+        }
+        const auto answers = model_->answers()->find(query, texts, names, &pool_);
+        for (size_t i = 0; i < n; ++i) {
+            Hit& h = hits[i];
+            h.read = true;
+            h.margin = answers[i].margin;
+            h.answerBegin = h.begin + answers[i].begin - static_cast<uint32_t>(names[i]);
+            h.answerEnd = h.begin + answers[i].end - static_cast<uint32_t>(names[i]);
+            h.score += kReadWeight * std::clamp(h.margin, 0.0, kReadCap);
+            if (h.answered()) makeSnippet(shards[docs[i].shard]->doc(docs[i].doc), {h.begin, h.end}, termSet, h);
+        }
+        std::stable_sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.score > b.score; });
     }
     return hits;
 }

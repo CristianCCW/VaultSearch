@@ -7,6 +7,7 @@ The MIT License in the main folder covers VaultSearch's own work only. The mater
 | mdbr-leaf-ir weights and vocabulary (MongoDB), rounded to 8 bits, output cut to 512 numbers | 2025 | Apache-2.0 | `models/leaf-ir.vsm` |
 | mdbr-leaf-mt weights and vocabulary (MongoDB), rounded to 8 bits, output cut to 512 numbers | 2025 | Apache-2.0 | `models/leaf-mt.vsm` |
 | ms-marco-MiniLM-L6-v2 weights and vocabulary (cross-encoder), rounded to 8 bits | 2021 | Apache-2.0 | `models/second-look.pair` |
+| minilm-uncased-squad2 weights and vocabulary (deepset, trained on SQuAD 2.0), rounded to 8 bits; the base model is MiniLM (Microsoft, MIT) | 2020 | CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/> | `models/answer.span` |
 | Monocypher | 4.0.2 | BSD-2-Clause or CC0-1.0 | `third_party/monocypher` |
 | JSON for Modern C++ | 3.11.3 | MIT | `third_party/json` |
 | cpp-httplib | 0.72.0 | MIT | `third_party/httplib` |

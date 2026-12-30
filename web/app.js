@@ -140,7 +140,7 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
   $("status").textContent = "Searching…";
   $("related").textContent = "";
   try {
-    const { results, weak, related, state, reason, filtered = 0 } = await call("/api/search", { query, mode, limit });
+    const { results, weak, related, state, reason, answer, filtered = 0 } = await call("/api/search", { query, mode, limit });
     if (mine !== latest) return;
     shown = limit;
     asked = query;
@@ -155,6 +155,7 @@ async function search(limit = PAGE, query = $("query").value.trim()) {
       $("status").replaceChildren(...!results.length ? [el("strong", "No good match."), " Try a phrase from your files."]
         : state === "none" ? [el("strong", "No good match."), " These are only the closest files."]
         : state === "related" ? [el("strong", "Related, but may not answer this."), " " + reason]
+        : answer ? ["Likely answer: ", el("strong", answer.replace(/\s+/g, " ").trim()), " · Check the passage before relying on it."]
         : [el("strong", "Strong match."), " Check the passage before relying on it."]);
     }
     $("related").textContent = related ? "Also looked for: " + related.replaceAll("; ", ", ") : "";
@@ -213,7 +214,7 @@ function row(hit) {
   const p = el("p", undefined, "snippet");
   for (const part of hit.snippet) {
     const text = personal ? displayText(hit.id,part.text) : part.text;
-    p.append(part.mark ? el("mark", text) : text);
+    p.append(part.mark ? el("mark", text, part.answer ? "answer" : undefined) : text);
   }
   if (personal) li.append(open);
   li.append(h, meta);
@@ -237,7 +238,7 @@ function row(hit) {
   return li;
 }
 
-async function view({ id, passage, pages }) {
+async function view({ id, passage, pages, answer }) {
   const mine = latest;
   try {
     const d = await call("/api/document", { id });
@@ -250,9 +251,12 @@ async function view({ id, passage, pages }) {
     const shownPart = (a,b) => personal ? displayText(id,part(a,b)) : part(a,b);
     const match = el("span", undefined, "match"), whole = passage[1] - passage[0] >= bytes.length;
     const page = (at) => part(0, at).split("\f").length;
-    match.append(...withPages(shownPart(...passage), page(passage[0]), false));
+    const cut = (a, b, isEnd) => withPages(shownPart(a, b), page(a), isEnd);
+    const inside = (a, b, isEnd) => !answer ? cut(a, b, isEnd)
+      : [...cut(a, answer[0], false), el("mark", shownPart(...answer).replaceAll("\f", " "), "answer"), ...cut(answer[1], b, isEnd)];
+    match.append(...inside(...passage, false));
     $("doc-text").replaceChildren(...(d.text.includes("\f") ? [el("span", "Page 1", "page-mark")] : []),
-      ...(whole ? withPages(shownPart(0)) : [...withPages(shownPart(0, passage[0]), 1, false), match, ...withPages(shownPart(passage[1]), page(passage[1]))]));
+      ...(whole ? inside(0, bytes.length, true) : [...cut(0, passage[0], false), match, ...cut(passage[1], bytes.length, true)]));
     if (personal) {
       selected = id;
       $("doc-title").textContent = titleOf(id);

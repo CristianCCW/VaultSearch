@@ -320,6 +320,41 @@ TEST_CASE("a result in a PDF names its page, and a library from before page numb
     REQUIRE(s.post("/api/library", {{"action", "preview"}}, &done) == 200);
     for (auto& row : done["report"]) CHECK(row["change"] == "unchanged");
 }
+TEST_CASE("the words that answer a question are named and marked, and a passage without an answer is not called strong") {
+    Local s({}, true);
+    REQUIRE(s.unlock(kPass) == 200);
+    std::string filler;
+    for (int i = 0; i < 25; ++i) filler += "Visitors sign the register at gate " + std::to_string(i) + ". ";
+    const std::string sentence = "The boiler is serviced by Hartwell Heating every October.";
+    put(s.root / "Building.txt", filler + sentence + " " + filler);
+    put(s.root / "Boiler_room.txt", "The boiler room is locked. The boiler is loud. Ask before you enter the boiler room.");
+    put(s.root / "Plan.pdf", pdfOf({filler, "The violet cabinet was bought in March 2021."}));
+    nlohmann::json done, found, doc;
+    REQUIRE(s.post("/api/library", {{"action", "import"}}, &done) == 200);
+    const auto ask = [&](const char* q) {
+        REQUIRE(s.post("/api/search", {{"query", q}}, &found) == 200);
+        REQUIRE(!found["results"].empty());
+        std::string marked;
+        for (auto& part : found["results"][0]["snippet"])
+            if (part.value("answer", false)) marked += part["text"];
+        CHECK(marked == (found.contains("answer") ? found["answer"].get<std::string>() : std::string()));
+        return found["state"].get<std::string>();
+    };
+    CHECK(ask("Which company services the boiler?") == "strong");
+    CHECK(found["results"][0]["id"] == "Building.txt");
+    CHECK(found["answer"] == "Hartwell Heating");
+    REQUIRE(s.post("/api/document", {{"id", "Building.txt"}}, &doc) == 200);
+    const auto range = found["results"][0]["answer"].get<std::vector<size_t>>();
+    CHECK(doc["text"].get<std::string>().substr(range[0], range[1] - range[0]) == "Hartwell Heating");
+    CHECK(ask("When was the violet cabinet bought?") == "strong");
+    CHECK(found["answer"] == "March 2021");
+    CHECK(found["results"][0]["pages"] == nlohmann::json{2, 2});
+    CHECK(ask("Who painted the violet cabinet?") == "related");
+    CHECK(!found["reason"].get<std::string>().empty());
+    // A few keywords are no question. They are judged as before.
+    CHECK(ask("violet cabinet") == "strong");
+    CHECK(!found["results"][0].contains("margin"));
+}
 TEST_CASE("other versions of a result are shown with dates, unrelated files are not") {
     Local s({}, true);
     REQUIRE(s.unlock(kPass) == 200);

@@ -78,6 +78,7 @@ fieldset input { accent-color: var(--accent); }
 .summary { margin: 0 0 4px; overflow-wrap: anywhere; }
 .snippet { margin: 0; overflow-wrap: anywhere; }
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
+mark.answer { font-weight: 700; padding: 1px 3px; outline: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
 .level { font-size: .8125rem; font-weight: 650; }
 .PUBLIC { color: var(--public); } .INTERNAL { color: var(--internal); }
 .CONFIDENTIAL { color: var(--confidential); } .SECRET { color: var(--secret); }

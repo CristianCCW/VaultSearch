@@ -76,6 +76,8 @@ int runLeakCheck(Vault& vault, const std::shared_ptr<const Embedder>& model, Thr
 // and returns 1 if nDCG@10 is below `atLeast`.
 int runBeir(const std::shared_ptr<const Embedder>& model, ThreadPool& pool, const std::filesystem::path& dir,
             const std::filesystem::path& runs, double atLeast, const Progress& progress);
+// How well answers are found in a text, and noticed to be missing, on SQuAD 2.0. Writes every answer to `out` if given.
+int runSquad(const Embedder& model, ThreadPool& pool, const std::filesystem::path& file, const std::filesystem::path& out);
 int runBench(const std::shared_ptr<const Embedder>& model, size_t maxDocs, const std::filesystem::path& jsonOut);
 
 }  // namespace vs

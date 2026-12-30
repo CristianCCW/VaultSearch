@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -504,6 +505,7 @@ private:
         const auto snap = snapshot();
         const size_t asked = opt.limit;
         if (personal()) opt.limit = kMaxResults;  // other versions of a result may rank below it
+        opt.read = personal();
         auto hits = snap->engine->search(*who, *query, opt, &match);
         const auto nearby = personal() ? hits : std::vector<Hit>{};
         if (hits.size() > asked) hits.resize(asked);
@@ -520,7 +522,7 @@ private:
         const AuthorizedView readable(snap->engine->index(), *who);
         const auto missing = [&](const Hit& h) -> std::string {  // what the best passage visibly lacks
             const Document* d = personal() ? readable.find(h.id) : nullptr;
-            return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id) : "";
+            return d ? missingEvidence(*query, std::string_view(d->text).substr(h.begin, h.end - h.begin), h.id, h.margin > 8) : "";
         };
         std::string reason;
         std::vector<std::vector<uint64_t>> outlines;
@@ -549,12 +551,13 @@ private:
             ids.push_back(h.id);
             json parts = json::array();
             size_t at = 0;
-            auto add = [&](size_t b, size_t e, bool mark) {
+            auto add = [&](size_t b, size_t e, bool mark, bool answer = false) {
                 if (b < e) parts.push_back({{"text", h.snippet.substr(b, e - b)}, {"mark", mark}});
+                if (b < e && answer) parts.back()["answer"] = true;
             };
             for (auto& m : h.highlights) {
                 add(at, m.begin, false);
-                add(m.begin, m.end, true);
+                add(m.begin, m.end, true, m.answer);
                 at = m.end;
             }
             add(at, h.snippet.size(), false);
@@ -568,6 +571,8 @@ private:
                            {"semantic", h.semantic},
                            {"passage", {h.begin, h.end}},
                            {"snippet", parts}});
+            if (h.read) out.back()["margin"] = std::round(h.margin * 100) / 100;
+            if (h.answered()) out.back()["answer"] = {h.answerBegin, h.answerEnd};
             if (h.pages.first) out.back()["pages"] = {h.pages.first, h.pages.last};
             if (personal()) {
                 out.back()["modified"] = modified(h.id);
@@ -583,8 +588,11 @@ private:
         const bool weak = isWeakMatch(hits, match);
         json answer = {{"results", out}, {"filtered", candidates - hits.size()}, {"weak", weak}, {"related", weak ? "" : match.shown()}};
         if (personal()) {
+            if (!hits.empty() && hits[0].read && !hits[0].answered() && reason.empty()) reason = "No clear answer stands out in the closest passages.";
             answer["state"] = hits.empty() || weak ? "none" : reason.empty() ? "strong" : "related";
             answer["reason"] = reason;
+            if (answer["state"] == "strong" && hits[0].answered())
+                answer["answer"] = readable.find(hits[0].id)->text.substr(hits[0].answerBegin, hits[0].answerEnd - hits[0].answerBegin);
         }
         send(r, answer);
     }

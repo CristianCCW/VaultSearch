@@ -46,6 +46,7 @@ Check it:
   vaultsearch eval [FILE] [--sweep]        search quality on the demo vault
   vaultsearch leaks [FILE]                 do hidden documents influence answers? Compares with a usual design
   vaultsearch beir DIR... [--runs DIR] [--min X]    search quality on public benchmarks
+  vaultsearch squad FILE [--json FILE]     finding answers in a text, and noticing that there is none
   vaultsearch bench [--max-docs N] [--json FILE]
 
 Options for every command:
@@ -270,6 +271,8 @@ int run(const Args& a) {
             failed |= runBeir(model, pool, u8path(a.words[i]), u8path(a.get("--runs")), std::stod(a.get("--min", "0")), progressLine());
         return failed;
     }
+
+    if (cmd == "squad") return runSquad(*loadModel(a), pool, u8path(a.word(1, "file dev-v2.0.json")), u8path(a.get("--json")));
 
     if (cmd == "pack-glossary") {  // developer tool: refreshes models/glossary.vectors
         const fs::path file = resource("models") / kGlossaryFile;

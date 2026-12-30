@@ -99,7 +99,8 @@ try {
    await wait('document.querySelector("#file-count").textContent.startsWith("4 indexed")');
    const ask=async q=>{await fill('query',q);await js('document.querySelector("#results").replaceChildren()');await click('#search-form button');await wait('document.querySelector("#results li")')};
    await ask('How much is parking for Kestrel House visitors?');
-   assert.match(await text('#status'),/^Strong match/);
+   assert.match(await text('#status'),/^Likely answer: [^·]*\d[^·]* · Check the passage/);
+   assert.equal(await js('document.querySelector("#results li mark.answer").textContent.length>0'),true);
    assert.match(await text('#results .versions'),/Visitors v[12]\.txt · dated .* · text differs.*cannot tell which one is in force/);
    await shot('17-versions');
    await ask('How much does a replacement travel laptop cost?');

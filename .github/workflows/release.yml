@@ -65,6 +65,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
@@ -72,7 +75,7 @@ jobs:
       - run: |
           gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "VaultSearch ${GITHUB_REF_NAME#v}" \
-              --notes 'Unpack, then open "Start demo.bat" (Windows) or run ./vaultsearch demo --open (Linux).'
+              --notes-file packaging/release-notes.md
           gh release upload "$GITHUB_REF_NAME" --clobber VaultSearch-* SHA256SUMS.txt
         env:
           GH_REPO: ${{ github.repository }}

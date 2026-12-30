@@ -23,7 +23,7 @@ In the demo, an executive searching for “are we buying another company?” see
 
 ## Try it
 
-GitHub builds ready-to-run packages for Windows and Linux on every change; they are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml) (GitHub asks you to sign in, and deletes them after 90 days). The Linux one needs glibc 2.35 or newer, as in Ubuntu 22.04 and Debian 12. `VaultSearch-Desktop` is the Windows program for your own files. The other one is the demo: unpack it and open `Start demo.bat`, or run `./vaultsearch demo --open`.
+**[Download the latest release](https://github.com/CristianCCW/VaultSearch/releases/latest)** for Windows or Linux. `VaultSearch-Desktop` is the Windows program for your own files. The others are the demo: unpack one and open `Start demo.bat`, or run `./vaultsearch demo --open`. The programs are not code-signed, so Windows may warn you. The Linux one needs glibc 2.35 or newer, as in Ubuntu 22.04 and Debian 12. Packages of every change are at the end of each run of the [Release workflow](https://github.com/CristianCCW/VaultSearch/actions/workflows/release.yml).
 
 To build it yourself, clone the repository (about 71 MB, most of it the language models). You need CMake 3.20 or newer and a C++20 compiler (Visual Studio 2022, GCC 12+ or Clang 16+).
 

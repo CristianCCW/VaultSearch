@@ -1,4 +1,4 @@
-"""python tools/package.py: collects the Windows desktop package in build-direct/dist. Publishes nothing."""
+"""python tools/package.py [program]: collects the Windows desktop package in build-direct/dist. Publishes nothing."""
 import getpass, hashlib, re, shutil, subprocess, sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -12,8 +12,10 @@ out = dist / name
 if out.exists(): shutil.rmtree(out)
 out.mkdir(parents=True)
 exe = out / "VaultSearch Desktop.exe"
-shutil.copy2(BUILD / exe.name, exe)
-subprocess.run(["strip", str(exe)], check=True)
+if len(sys.argv) > 1: shutil.copy2(sys.argv[1], exe)
+else:
+    shutil.copy2(BUILD / exe.name, exe)
+    subprocess.run(["strip", str(exe)], check=True)
 shutil.copy2(ROOT / "LICENSE", out)
 shutil.copy2(ROOT / "packaging/Read me first.txt", out)
 shutil.copytree(ROOT / "licenses", out / "licenses")
@@ -46,9 +48,9 @@ for f in out.rglob("*"):
     if f.is_file():
         data = f.read_bytes().lower()
         for t in traces: assert t.encode() not in data and t.encode("utf-16-le") not in data, (f, t)
-imports = subprocess.run(["objdump", "-p", str(exe)], capture_output=True, text=True, check=True).stdout
-dlls = sorted(set(re.findall(r"DLL Name: (\S+)", imports)))
-assert not [d for d in dlls if re.search(r"libgcc|libstdc|winpthread|vcruntime|msvcp", d, re.I)], dlls
+# It has to start on a clean PC: no DLL beyond those of Windows.
+needs = [n for n in (b"vcruntime", b"msvcp", b"libgcc", b"libstdc++", b"winpthread") if re.search(re.escape(n) + rb"[\w.+-]*\.dll", exe.read_bytes().lower())]
+assert not needs, needs
 archive = dist / (name + ".zip")
 with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
     for f in sorted(out.rglob("*")):
@@ -56,4 +58,3 @@ with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 (dist / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", newline="\n")
 print(archive.name, round(archive.stat().st_size / 2**20, 1), "MB", digest)
-print("Needs only:", ", ".join(dlls))

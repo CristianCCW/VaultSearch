@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(VaultSearch VERSION 1.1.0 LANGUAGES C CXX)
+project(VaultSearch VERSION 1.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,8 @@ option(VS_FUZZ "Build libFuzzer targets (Clang only)" OFF)
 set(VS_SANITIZE "" CACHE STRING "Sanitizers, e.g. address,undefined or thread")
 
 if(MSVC)
+  # The runtime becomes part of the program, so that it also starts on a PC without the Visual C++ redistributable.
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
   add_compile_options(/utf-8 /bigobj)
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 else()

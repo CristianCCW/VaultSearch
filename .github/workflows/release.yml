@@ -2,7 +2,7 @@
 name: Release
 on:
   push:
-    branches: [main]
+    branches: [main, desktop-public]
     tags: ["v*"]
 permissions:
   contents: read
@@ -45,6 +45,15 @@ jobs:
           else
             tar czf "$out.tar.gz" "$out"
           fi
+      - name: Package the desktop program and use it in a real browser
+        if: runner.os == 'Windows'
+        run: |
+          if grep -qiE 'vcruntime[0-9_]*\.dll|msvcp[0-9_]*\.dll' build/Release/vaultsearch.exe; then echo "::error::needs the Visual C++ redistributable"; exit 1; fi
+          mkdir -p build-direct
+          python tools/package.py "build/Release/VaultSearch Desktop.exe"
+          export VS_DESKTOP_EXE="$(cygpath -w "$(ls -d build-direct/dist/VaultSearch-Desktop-*/)")VaultSearch Desktop.exe"
+          node --experimental-websocket tools/browser-gate.mjs --setup 2>&1 | tee gate.log || { grep -v '^$' gate.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          cp build-direct/dist/*.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}

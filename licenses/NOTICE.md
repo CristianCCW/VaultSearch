@@ -19,7 +19,10 @@ The benchmarks fetched by `tools/fetch_beir.py` are not included; they have thei
 (terms in `Adobe-Glyph-List.txt`), taken from pdfminer.six (MIT).
 `src/unicode_tables.inc` is derived from the Unicode Character Database 15.1 (terms in `Unicode-3.0.txt`).
 
-The Windows desktop package is built with MinGW-w64 GCC 13.2 and contains parts of its runtime:
+The packages of the Release workflow for Windows are built with Microsoft Visual C++ and contain parts of its runtime library,
+which Microsoft allows to distribute as part of a program.
+
+A desktop package made with `tools/direct.py` is built with MinGW-w64 GCC and contains parts of its runtime:
 
 | Component | Licence | Text |
 | --- | --- | --- |
@@ -27,7 +30,7 @@ The Windows desktop package is built with MinGW-w64 GCC 13.2 and contains parts 
 | MinGW-w64 runtime | mixed permissive and public domain | `runtime/mingw-w64-runtime.txt` |
 | winpthreads | MIT and BSD-3-Clause | `runtime/winpthreads.txt` |
 
-It needs no Microsoft redistributable. The models carry the licence that their publishers state. What they were
+Neither needs a separately installed redistributable. The models carry the licence that their publishers state. What they were
 trained on, for example the MS MARCO collection, has terms of its own, which this project has not had reviewed.
 
 NIST does not endorse this project. The Apache-2.0 and MIT texts are in `Apache-2.0.txt` and `MIT.txt`; the libraries' own licences lie in the `third_party` folders, also in the packages.

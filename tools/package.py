@@ -54,6 +54,6 @@ with ZipFile(archive, "w", ZIP_DEFLATED, compresslevel=9) as z:
     for f in sorted(out.rglob("*")):
         if f.is_file(): z.write(f, f"{name}/{f.relative_to(out).as_posix()}")
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-(dist / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n")
+(dist / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", newline="\n")
 print(archive.name, round(archive.stat().st_size / 2**20, 1), "MB", digest)
 print("Needs only:", ", ".join(dlls))

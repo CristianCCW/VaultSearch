@@ -2,7 +2,7 @@
 name: Quality
 on:
   push:
-    branches: [main]
+    branches: [main, desktop-public]
   workflow_dispatch:
 permissions:
   contents: read

@@ -11,6 +11,7 @@
 #include "app.hpp"
 #include "evidence.hpp"
 #include "personal.hpp"
+#include "shared.hpp"
 #include "httplib.h"
 #include "json.hpp"
 #include "web_assets.hpp"
@@ -232,6 +233,7 @@ public:
                 progress_.cancel = false;
             });
         }
+        if (opt_.demo) s.Post("/api/demo/compare", [this](const httplib::Request& q, httplib::Response& r) { compare(q, r); });
         s.Post("/api/login", [this](const httplib::Request& q, httplib::Response& r) { login(q, r); });
         s.Post("/api/logout", [this](const httplib::Request& q, httplib::Response& r) {
             if (auto who = user(q); who && isOpen()) vault()->audit().append(who->user(), "logout");
@@ -586,6 +588,58 @@ private:
         send(r, answer);
     }
 
+    // Demo only: one question for two demo people, here and in a design that filters afterwards. It needs no
+    // sign-in, because the page already shows the password of these accounts, but it checks that this still works.
+    void compare(const httplib::Request& q, httplib::Response& r) {
+        auto j = body(q);
+        const auto query = j ? text(*j, "query") : std::nullopt;
+        if (!query) return fail(r, 400, "Enter a question.");
+        if (query->size() > SearchOptions::kMaxQueryBytes) return fail(r, 400, "The question is too long.");
+        const std::optional<std::string> names[] = {text(*j, "left"), text(*j, "right")};
+        const auto snap = snapshot();
+        std::vector<AccessContext> people;
+        std::shared_ptr<const SharedIndex> shared;
+        {
+            std::lock_guard lk(compareMutex_);
+            if (demoPolicy_ != snap->policyVersion) {
+                demoPeople_.clear();
+                for (auto& u : demoUsers())
+                    if (auto who = snap->policy->authenticate(u.name, kDemoPassword)) demoPeople_.push_back(*who);
+                demoPolicy_ = snap->policyVersion;
+            }
+            for (auto& name : names)
+                for (auto& who : demoPeople_)
+                    if (name && who.user() == *name) people.push_back(who);
+            if (people.size() != 2) return fail(r, 400, "Choose two demo people.");
+            if (!shared_ || sharedVersion_ != snap->indexVersion) {
+                shared_ = std::make_shared<const SharedIndex>(model_, snap->engine->index(), pool_);
+                sharedVersion_ = snap->indexVersion;
+            }
+            shared = shared_;
+        }
+        const auto list = [](const std::vector<Hit>& hits) {
+            json out = json::array();
+            for (auto& h : hits)
+                out.push_back({{"id", h.id}, {"title", h.title}, {"summary", h.summary}, {"classification", levelName(h.level)}, {"score", h.score}});
+            return out;
+        };
+        json out = json::array();
+        for (auto& who : people) {
+            Glossary::Match match;
+            const auto ours = snap->engine->search(who, *query, {}, &match);
+            json ids = json::array();
+            for (auto& h : ours) ids.push_back(h.id);
+            vault()->audit().append(who.user(), "compare", json{{"query", *query}, {"results", ids}}.dump());
+            out.push_back({{"user", who.user()},
+                           {"clearance", levelName(who.clearance())},
+                           {"readable", AuthorizedView(snap->engine->index(), who).docCount()},
+                           {"weak", isWeakMatch(ours, match)},
+                           {"results", list(ours)},
+                           {"filtered", list(shared->search(who, *query))}});
+        }
+        send(r, {{"documents", snap->engine->index().docCount()}, {"people", out}});
+    }
+
     void document(const httplib::Request& q, httplib::Response& r) {
         auto who = user(q);
         if (!who) return fail(r, 401, "Sign in first.");
@@ -650,6 +704,10 @@ private:
     LoginThrottle throttle_;
     std::mutex loginMutex_, snapMutex_;
     std::shared_ptr<const Snapshot> snap_;
+    std::mutex compareMutex_;  // guards the rest, for compare()
+    std::string demoPolicy_, sharedVersion_;
+    std::vector<AccessContext> demoPeople_;
+    std::shared_ptr<const SharedIndex> shared_;
 };
 
 }  // namespace

@@ -18,7 +18,7 @@ namespace {
 constexpr const char* kUsage = R"(VaultSearch - offline, permission-aware semantic search
 
 Try it:
-  vaultsearch personal [FOLDER] [--open]   personal UTF-8 .txt library (Windows picker if omitted)
+  vaultsearch personal [FOLDER] [--open]   search one folder of your own files (asks for it on Windows)
   vaultsearch demo [--port N] [--open]     sample documents and people; --open starts your browser
 
 Set up a vault (operator):

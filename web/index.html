@@ -28,9 +28,11 @@
     <p id="login-error" class="error" role="alert"></p>
   </form>
   <section id="demo" hidden>
-    <h2>Demo people</h2>
-    <p>Sign in as different people and ask the same question to see how the answers change.</p>
+    <button id="compare-open">Compare two people side by side</button>
+    <h2>Or sign in as one of them</h2>
+    <p>The company and its people are invented. Each may open a different part of the documents.</p>
     <ul id="demo-list"></ul>
+    <h2 id="own-name">Or type a name and password</h2>
   </section>
 </main>
 
@@ -93,6 +95,23 @@
   <p id="related"></p>
   <ol id="results"></ol>
   <button id="more" class="quiet" hidden>Show more results</button>
+</main>
+
+<main id="compare" hidden>
+  <button id="compare-close" class="quiet">Back</button>
+  <h1 id="compare-title" tabindex="-1">One question, two people</h1>
+  <p class="lede">Nobody sees a document they may not open. Most searches manage that. But in many of them the hidden documents still change the order of the others, and that order <a href="https://cristianccw.github.io/VaultSearch/" target="_blank" rel="noopener noreferrer">gives away what is in them</a>. Here they change nothing.</p>
+  <form id="compare-form" role="search">
+    <label for="compare-query" class="visually-hidden">Question</label>
+    <input id="compare-query" type="search" maxlength="500" autocomplete="off">
+    <button type="submit">Ask both</button>
+  </form>
+  <div id="compare-examples"></div>
+  <p id="compare-status" role="status"></p>
+  <div class="sides">
+    <section class="side" aria-label="First person"></section>
+    <section class="side" aria-label="Second person"></section>
+  </div>
 </main>
 
 <main id="audit" hidden>

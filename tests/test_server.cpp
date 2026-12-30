@@ -138,6 +138,62 @@ TEST_CASE("answers contain only what the user may read") {
     CHECK(forbidden->headers.size() == missing->headers.size());
 }
 
+TEST_CASE("the demo compares two people without showing either more than they may read") {
+    const auto ask = [](Browser& b, const json& q, const char* left = "sam.okafor", const char* right = "victoria.reyes") {
+        return b.post("/api/demo/compare", {{"query", q}, {"left", left}, {"right", right}});
+    };
+    Running plain;
+    Browser stranger(plain);
+    CHECK(ask(stranger, "salary")->status == 404);  // only in the demo
+
+    ServerOptions opt;
+    opt.demo = true;
+    Running s(opt);
+    Browser b(s);
+    const Policy policy = demoPolicy();
+    size_t influenced = 0;
+    for (const char* q : {"What do engineers earn here?", "Brightwater", "someone pretended to be a vendor to steal money", "salary bands"}) {
+        auto r = ask(b, q);
+        REQUIRE(r->status == 200);
+        const json j = json::parse(r->body);
+        CHECK(j["documents"] == corpus().size());
+        REQUIRE(j["people"].size() == 2);
+        for (auto& p : j["people"]) {
+            const std::string name = p["user"];
+            const AccessContext who = policy.actAs(name);
+            size_t readable = 0;
+            for (auto& d : corpus()) {
+                readable += who.canRead(d.doc.acl);
+                if (who.canRead(d.doc.acl)) continue;
+                CHECK(p.dump().find(d.doc.id + "\"") == std::string::npos);
+                CHECK(p.dump().find(d.doc.title) == std::string::npos);
+            }
+            CHECK(p["readable"] == readable);
+            Browser signedIn(s);
+            REQUIRE(signedIn.login(name)->status == 200);
+            const json own = json::parse(signedIn.post("/api/search", {{"query", q}})->body);
+            CHECK(p["weak"] == own["weak"]);
+            REQUIRE(p["results"].size() == own["results"].size());
+            for (size_t i = 0; i < own["results"].size(); ++i)
+                for (const char* key : {"id", "score"}) CHECK(p["results"][i][key] == own["results"][i][key]);
+            influenced += name == "sam.okafor" && p["filtered"] != p["results"];
+        }
+    }
+    CHECK(influenced > 0);  // the usual design does let hidden documents through, or there would be nothing to show
+
+    CHECK(ask(b, 5)->status == 400);
+    CHECK(ask(b, std::string(3000, 'a'))->status == 400);
+    CHECK(ask(b, "salary", "sam.okafor", "nobody.here")->status == 400);
+    Vault other(s.dir, kPass);
+    other.updatePolicy([](Policy& p) { p.setPassword("victoria.reyes", "no longer the public one"); });
+    CHECK(ask(b, "salary")->status == 400);
+    CHECK(ask(b, "salary", "sam.okafor", "maya.chen")->status == 200);
+    Browser alex(s);
+    alex.login("alex.kim");
+    const json log = json::parse(alex.get("/api/audit")->body)["records"];
+    CHECK(std::any_of(log.begin(), log.end(), [](auto& r) { return r["action"] == "compare" && r["actor"] == "victoria.reyes" && r["detail"]["query"] == "Brightwater"; }));
+}
+
 TEST_CASE("the number of results can be chosen, and each names its passage") {
     Running s;
     Browser b(s);

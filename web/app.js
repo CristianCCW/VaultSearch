@@ -39,8 +39,8 @@ async function call(path, body) {
 }
 
 function only(id) {
-  for (const m of ["login", "setup", "search", "audit"]) $(m).hidden = m !== id;
-  $("bar").hidden = id === "login" || id === "setup";
+  for (const m of ["login", "setup", "search", "audit", "compare"]) $(m).hidden = m !== id;
+  $("bar").hidden = ["login", "setup", "compare"].includes(id);
 }
 
 function clearResults() {
@@ -55,6 +55,7 @@ function clearResults() {
   $("related").textContent = "";
   $("query").value = "";
   $("audit-rows").replaceChildren();
+  document.querySelectorAll(".answer").forEach((a) => a.replaceChildren());
   for (const id of ["doc-title", "doc-meta", "doc-summary", "doc-text", "audit-status", "who-name"]) $(id).textContent = "";
   if ($("doc").open) $("doc").close();
 }
@@ -64,7 +65,7 @@ function showLogin(message = "") {
   only("login");
   $("password").value = "";
   $("login-error").textContent = message;
-  $("user").focus();
+  if ($("demo").hidden) $("user").focus();  // the demo offers people above the form
 }
 
 // Personal mode: choose a passphrase for a new library, or unlock an existing one.
@@ -467,6 +468,94 @@ $("doc").addEventListener("close", () => {
   $("original").textContent = $("doc-text").textContent = "";
 });
 
+// Demo: one question for two people, and what a usual design would have shown them.
+const COMPARE = [
+  "What do engineers earn here?",
+  "Is anyone going to be laid off?",
+  "Are we buying another company?",
+  "Which hotel price is allowed on a business trip?",
+];
+const sides = [...document.querySelectorAll(".side")];
+const plural = (n, one, many = one + "s") => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+
+function offerCompare({ users, password }) {
+  sides.forEach((side, i) => {
+    const pick = el("select");
+    pick.setAttribute("aria-label", i ? "Second person" : "First person");
+    pick.append(...users.map((u) => Object.assign(el("option", `${u.display}, ${u.title.toLowerCase()}`), { value: u.name })));
+    pick.value = i ? "victoria.reyes" : "sam.okafor";
+    pick.addEventListener("change", () => compare());
+    side.append(pick, el("div", undefined, "answer"));
+  });
+  $("compare-examples").append(...COMPARE.map((q) => {
+    const b = el("button", q, "quiet");
+    b.type = "button";
+    b.addEventListener("click", () => { $("compare-query").value = q; compare(); });
+    return b;
+  }));
+  $("compare-open").addEventListener("click", () => {
+    only("compare");
+    $("compare-title").focus();
+    if (!$("compare-query").value) $("compare-query").value = COMPARE[0];
+    compare();
+  });
+  $("compare-close").addEventListener("click", () => showLogin());
+  $("compare-form").addEventListener("submit", (e) => { e.preventDefault(); compare(); });
+
+  async function compare() {
+    const query = $("compare-query").value.trim();
+    if (!query) return;
+    const mine = ++latest;
+    $("compare-status").textContent = "Searching…";
+    try {
+      const [left, right] = sides.map((s) => s.querySelector("select").value);
+      const { documents, people } = await call("/api/demo/compare", { query, left, right });
+      if (mine !== latest) return;
+      people.forEach((p, i) => answer(sides[i], p, documents, query, false));
+      $("compare-status").textContent = "";
+    } catch (e) {
+      if (mine === latest) $("compare-status").textContent = e.message;
+    }
+  }
+
+  function answer(side, person, documents, query, usual) {
+    const { results, filtered } = person, name = users.find((u) => u.name === person.user).display.split(" ")[0];
+    const rank = new Map(results.map((h, i) => [h.id, i])), hidden = documents - person.readable;
+    const moved = filtered.filter((h, i) => rank.get(h.id) !== i).length;
+    const scores = filtered.filter((h) => rank.has(h.id) && results[rank.get(h.id)].score !== h.score).length;
+    const box = el("div", undefined, "answer");
+    const facts = el("p", undefined, "meta");
+    facts.append(el("span", person.clearance, "level " + person.clearance), `may open ${person.readable.toLocaleString("en")} of ${plural(documents, "document")}`);
+    const list = el("ol");
+    (usual ? filtered : results).forEach((h, i) => {
+      const li = el("li"), at = rank.get(h.id);
+      li.append(el("span", h.title, "name"), " ", el("span", h.classification, "level " + h.classification));
+      if (usual && at !== i) li.append(el("span", at === undefined ? "VaultSearch: not among the first 10" : `VaultSearch: number ${at + 1}`, "moved"));
+      list.append(li);
+    });
+    const verdict = usual ? `One index for everybody, forbidden results removed. This is what ${name} would see.`
+      : person.weak ? `Nothing ${name} may open answers this. The closest:` : `What ${name} sees:`;
+    box.append(facts, el("p", verdict, usual ? "verdict usual" : "verdict"), list);
+    const note = el("div", undefined, "leak");
+    note.append(el("p", !hidden ? `Nothing is hidden from ${name}.`
+      : moved ? `In a usual search, the ${plural(hidden, "document")} hidden from ${name} would change ${plural(moved, "place")} in this list.`
+      : scores ? `In a usual search the order would be the same this time, but the documents hidden from ${name} would change ${plural(scores, "score")}.`
+      : "In a usual search this list would be the same."));
+    if (moved) {
+      const flip = el("button", usual ? "Back to VaultSearch" : "Show that list", "quiet");
+      flip.type = "button";
+      flip.addEventListener("click", () => { answer(side, person, documents, query, !usual); side.querySelector(".leak button").focus(); });
+      note.append(flip);
+    }
+    const enter = el("button", `Sign in as ${name}`, "quiet");
+    enter.type = "button";
+    enter.addEventListener("click", async () => { await login(person.user, password); if (!$("search").hidden) { $("query").value = query; search(); } });
+    note.append(enter);
+    box.append(note);
+    side.querySelector(".answer").replaceWith(box);
+  }
+}
+
 const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...EXAMPLES.map((q) => {
   const b = el("button", q);
   b.type = "button";
@@ -484,6 +573,8 @@ const offerExamples = () => $("suggestions").append(el("p", "For example:"), ...
     $("demo").hidden = !demo.enabled;
     if (demo.enabled) {  // they fit the demo documents only
       offerExamples();
+      offerCompare(demo);
+      $("login").insertBefore($("demo"), $("login-form"));
       $("query").placeholder = "Ask a question or type an identifier such as AC-2(1)";
     }
     $("demo-list").replaceChildren(...demo.users.map((u) => {

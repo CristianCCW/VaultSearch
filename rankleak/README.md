@@ -46,6 +46,10 @@ print(compare(search_full, search_without_hidden, queries))
 
 Both search as the same person. Every difference is an influence of hidden documents.
 
+## Fixing a leak
+
+[FIXES.md](FIXES.md) compares six common designs on Elasticsearch and OpenSearch. A filter on a shared index leaks. An index per access rule does not.
+
 ## What an answer means
 
 - **LEAK**: the made-up word was above the real one on every one of the planted pages, and the control words showed no such difference.

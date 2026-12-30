@@ -69,7 +69,8 @@ footer{margin-top:56px;padding:22px 20px 44px;border-top:1px solid var(--l)}
 <ul>
 <li><strong>Compute the statistics from what the reader may open.</strong> VaultSearch keeps one small index per access rule and adds up the counts of the ones a person may read. Results are the same as if the hidden documents did not exist, and tests check that, including this attack.</li>
 <li><strong>Or give each group its own index.</strong> Simple when groups rarely overlap.</li>
-<li><strong>Hiding scores is not enough.</strong> The order is.</li>
+<li><strong>Hiding scores is not enough.</strong> The order gives it away.</li>
+<li><strong>On Elasticsearch or OpenSearch</strong>, a filter or a filtered alias on a shared index leaks, and an index per access rule does not. <a href="https://github.com/CristianCCW/VaultSearch/blob/main/rankleak/FIXES.md">Six designs, tested on real servers</a>.</li>
 <li><strong>Test it.</strong> Search as a low-privilege user, delete the documents they cannot open, search again. Any difference is a leak. <a href="https://github.com/CristianCCW/VaultSearch/tree/main/rankleak">rankleak</a> does this for your own test system. It is one Python file.</li>
 </ul>
 <p>The price: an index per rule suits organisations with a limited number of rules, not a system in which every document has its own list of readers. Response time is another channel, and it is not covered by the tests above.</p>
